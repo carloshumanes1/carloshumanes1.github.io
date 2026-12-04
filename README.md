@@ -55,6 +55,14 @@ usuario (Git Credential Manager); lanzarlo desde el Terminal de la app o una con
 sandbox de Claude (ahí GCM se cuelga y puede borrar la credencial). Dominio propio (opcional): fichero `CNAME`
 con el dominio + registro DNS, y cambiar `canonical`/`og:url`/`og:image` en el `<head>`.
 
+## tumbao/
+App aparte, no enlazada desde las dos caras: **https://carloshumanes1.github.io/tumbao/** (caja de ritmos, acordes,
+ácido y voz con autotune para hacer temas desde el iPhone). Es la misma página que el artefacto de Claude, pero
+aquí puede abrir el micrófono para grabar la voz encima del tema. Se instala desde Safari con Compartir → Añadir a
+pantalla de inicio. Todo es estático: `index.html`, `autotune.js`, `samples/` (MP3 CC0 y CC BY, créditos en la
+pestaña Mezcla), `manifest.json`, iconos y `sw.js` (solo cachea lo de `/tumbao/`). OJO: carga las fuentes de
+Google Fonts, y si `publicar.py` borra lo que no está en la carpeta de origen, hay que copiar `tumbao/` también allí.
+
 ## Reglas de contenido
 Todas las cifras salen de `dj_accesible/docs/ESTUDIO_MERCADO_2026-11-24.md` y de los
 guiones de `dj_accesible/presentaciones/guiones/`. No inventar datos: si cambia un precio,
