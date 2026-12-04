@@ -2065,7 +2065,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   function renderCan() {
     const c = state.can, ready = !!(c && canBuf && canGrid && !canBusy);
-    $('live-can').lastElementChild.textContent = $('tema-can').lastElementChild.textContent = c ? 'Puesta' : 'Canción';
+    $('live-can').lastElementChild.textContent = $('tema-can').lastElementChild.textContent = c ? 'Puesta' : state.mixOthers ? 'Otra app' : 'Canción';
     $('can-info').textContent = c
       ? '«' + c.name + '», ' + Math.floor(c.dur / 60) + ':' + String(Math.round(c.dur % 60)).padStart(2, '0') + '. Suena de fondo en Directo y en Hacer tema, con el compás 1 en su primer «uno».'
       : 'Elige una canción que tengas en Archivos (mp3, m4a o wav). Tumbao le saca el tempo, el compás, el tono, los acordes, el bajo y la melodía; luego puedes tocar encima o pedirle su versión. Va bien con música de tempo fijo; con directos o cambios de tempo se descuadra.';
@@ -4125,6 +4125,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function defaultHint() {
     if (anyLoading()) return 'Cargando samples…';
     if (loadFailed) return 'No se pudieron cargar algunos samples; suenan sintes en su lugar.';
+    if (state.mixOthers && playing) return 'Modo «música de otra app» puesto: si no oyes Tumbao, quita el silencio del iPhone o apaga ese modo en Canción.';
     switch (state.tab) {
       case 'live': {
         const from = 'el compás ' + (state.song.cursor + 1);
