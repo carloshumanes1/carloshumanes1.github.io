@@ -441,6 +441,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   font: inherit; font-size: 16px; padding: 0 12px; min-width: 0; -webkit-user-select: text; user-select: text;
 }
 .save-row .btn, .sheet .filebtn { height: 46px; padding: 0 18px; background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 700; }
+#voz-mon { height: 46px; flex: none; }
+#voz-mon[hidden] { display: none; }
 .sheet .micbtn { width: 100%; background: var(--rec); border-color: var(--rec); color: #fff; }
 .sheet .micbtn + .filebtn { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .sheet .micbtn[hidden] + .filebtn { background: var(--ink); border-color: var(--ink); color: var(--bg); }
@@ -748,6 +750,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   <p id="voz-info"></p>
   <input class="vh" id="voz-file" type="file" accept="audio/*,video/*">
   <button class="filebtn micbtn" id="voz-mic" hidden>Grabar con el micro</button>
+  <button class="opt tool" id="voz-mon" aria-pressed="true" hidden><small class="cap">Mientras grabas</small><span>Oírme por los cascos</span></button>
   <label class="filebtn" for="voz-file" id="voz-pick">Elegir grabación</label>
   <p id="voz-status" aria-live="polite"></p>
   <div id="voz-ctl" hidden>
@@ -1019,7 +1022,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       on: { chords: true, bass: true, acid: true },
       acid: defaultAcid(),
       live: { latch: true, withBass: true, all: false },
-      voz: null, expLead: 0,
+      voz: null, expLead: 0, monitor: true,
       // Canción: eventos grabados en Directo. p y d van en semicorcheas desde el compás 1
       song: { ev: [], mute: {}, quant: 1, metro: true, cursor: 0 },
       tema: emptyTema(),
@@ -1050,6 +1053,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     Object.assign(s, sanitizeBank(raw));
     if (raw.live && typeof raw.live === 'object') s.live = { latch: raw.live.latch !== false, withBass: raw.live.withBass !== false, all: !!raw.live.all };
     s.voz = sanitizeVoz(raw.voz);
+    s.monitor = raw.monitor !== false;
     s.expLead = Number.isInteger(raw.expLead) && raw.expLead >= 0 && raw.expLead <= 2000 ? raw.expLead : 0;
     if (raw.song && typeof raw.song === 'object' && Array.isArray(raw.song.ev)) {
       const num = n => typeof n === 'number' && isFinite(n);
@@ -2711,9 +2715,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       renderVoz(); return;
     }
     const sr = ctx.sampleRate, src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
-    mute.gain.value = 0; // el micro no se oye por los cascos: solo se graba
+    mute.gain.value = 0; // por aquí solo se graba; lo que oyes de ti va por el monitor
+    const mon = ctx.createGain(); // tu voz directa a los cascos mientras grabas (no entra en la mezcla ni en «Sacar tema»)
+    mon.gain.value = state.monitor ? state.mix.voz : 0;
     const track = stream.getAudioTracks()[0], set = track && track.getSettings ? track.getSettings() : {};
-    const me = { stream, src, node, mute, chunks: [], n: 0, t0: Infinity, bar: state.song.cursor, s0: 0, max: Math.round(sr * 240),
+    const me = { stream, src, node, mute, mon, chunks: [], n: 0, t0: Infinity, bar: state.song.cursor, s0: 0, max: Math.round(sr * 240),
       lat: (ctx.outputLatency || 0) + (ctx.baseLatency || 0) + (typeof set.latency === 'number' ? set.latency : 0) };
     node.onaudioprocess = e => {
       if (me.n >= me.max) return;
@@ -2722,19 +2728,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       me.t0 = Math.min(me.t0, ctx.currentTime - me.n / sr); // cuándo empezó la primera muestra, según el reloj del audio
     };
     src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+    src.connect(mon); mon.connect(ctx.destination);
     mic = me; micPass = true; vozBusy = '';
     closeSheet();
     start();
     if (!playing) { micFinish(); return; }
     me.s0 = songT0 + (startN - songN0) * stepDur(); // cuándo cae el primer compás, tras la claqueta
-    setHint('Grabando la voz desde el compás ' + (me.bar + 1) + ': un compás de claqueta y entras. Toca Parar al acabar.');
+    setHint('Grabando la voz desde el compás ' + (me.bar + 1) + ': un compás de claqueta y entras. ' + (state.monitor ? 'Te oyes por los cascos. ' : '') + 'Toca Parar al acabar.');
     renderSong();
   }
   function micFinish() { // se paró el tema: la toma pasa a ser la pista de voz, cuadrada en su compás
     const me = mic, sr = ctx.sampleRate;
     mic = null; micPass = false;
     me.node.onaudioprocess = null;
-    try { me.src.disconnect(); me.node.disconnect(); me.mute.disconnect(); } catch (e) { /* ya suelto */ }
+    try { me.src.disconnect(); me.node.disconnect(); me.mute.disconnect(); me.mon.disconnect(); } catch (e) { /* ya suelto */ }
     me.stream.getTracks().forEach(t => t.stop());
     const skip = me.s0 ? Math.round((me.s0 + me.lat - me.t0) * sr) : me.n; // lo de antes del primer compás (claqueta) no se guarda
     const len = me.n - skip;
@@ -2755,9 +2762,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('tema-voz').lastElementChild.textContent = mic ? 'Grabando' : v ? 'Voz puesta' : 'Voz';
     $('voz-info').textContent = v
       ? '«' + v.name + '», ' + Math.round(v.dur) + ' s. Afinada a ' + modeLabel() + ', el tono del tema.'
-      : canMic ? 'Ponte los cascos, deja el cursor en el compás donde quieras entrar y toca «Grabar con el micro»: suena un compás de claqueta, luego el tema, y tu voz se graba encima. Al parar se afina al tono del tema (' + modeLabel() + ').'
+      : canMic ? 'Ponte los cascos, deja el cursor en el compás donde quieras entrar y toca «Grabar con el micro»: suena un compás de claqueta, luego el tema, y tu voz se graba encima. Te oyes sin afinar; al parar se afina al tono del tema (' + modeLabel() + ').'
       : 'Dentro de Claude esta página no puede abrir el micrófono, tampoco con cascos. Graba la voz en otra app encima de la base (abajo la sacas en audio), guárdala en Archivos y elígela aquí: se afina al tono del tema (' + modeLabel() + ') y entra en el compás donde esté el cursor.';
     $('voz-mic').hidden = !canMic;
+    $('voz-mon').hidden = !canMic;
+    $('voz-mon').setAttribute('aria-pressed', state.monitor ? 'true' : 'false');
+    $('voz-mon').firstElementChild.textContent = state.monitor ? 'Mientras grabas · solo con cascos' : 'Mientras grabas · apagado';
+    $('voz-mon').lastElementChild.textContent = state.monitor ? 'Oírme: sí' : 'Oírme: no';
     $('voz-mic').textContent = v ? 'Grabar otra toma con el micro' : 'Grabar con el micro';
     renderExp();
     $('voz-pick').textContent = v ? 'Cambiar grabación' : 'Elegir grabación';
@@ -3584,6 +3595,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('tema-voz').addEventListener('click', () => { renderVoz(); openSheet('voz'); if (vozRaw && vozFor !== tuneKey() && !vozBusy) retune(); });
     $('voz-done').addEventListener('click', closeSheet);
     $('voz-mic').addEventListener('click', micStart);
+    $('voz-mon').addEventListener('click', () => { state.monitor = !state.monitor; if (mic) mic.mon.gain.value = state.monitor ? state.mix.voz : 0; save(); renderVoz(); });
     $('voz-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importVoz(f); });
     $('voz-tune').addEventListener('click', () => { state.voz.tune = (state.voz.tune + 1) % 3; if (vozPrev) previewVoz(); save(); renderVoz(); retune(); });
     $('voz-play').addEventListener('click', () => { if (playing) stop(); previewVoz(); });
