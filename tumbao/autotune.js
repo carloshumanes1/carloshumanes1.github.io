@@ -107,7 +107,8 @@
   }
 
   // Reconstruye la voz con el tono nuevo: recorta un grano por ciclo y los recoloca al ritmo de la nota buscada.
-  function tune(x, sr, det, pcs, hard) {
+  function tune(x, sr, det, pcs, hard, semis) { // semis: semitonos que se sube o baja además de afinar
+    const kk = Math.pow(2, (semis || 0) / 12);
     const N = x.length, out = new Float32Array(N), F = det.f0.length;
     if (!F) { out.set(x); return out; }
     const fout = targets(det, pcs, hard).fout;
@@ -139,7 +140,7 @@
     while (ts < N) {
       while (i + 1 < M && marks[i + 1] <= ts) i++;
       const j = i + 1 < M && marks[i + 1] - ts < ts - marks[i] ? i + 1 : i;
-      const P = per[j], fo = voi[j] ? fout[frameAt(marks[j])] : 0;
+      const P = per[j], fo = voi[j] ? fout[frameAt(marks[j])] * kk : 0;
       const Tt = fo > 0 ? sr / fo : P;
       const L = Math.ceil(P), o = Math.round(ts), sc = Math.min(1.6, Tt / P), shift = marks[j] - ts;
       for (let k = -L; k <= L; k++) {

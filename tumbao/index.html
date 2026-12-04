@@ -172,11 +172,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 #rec[aria-pressed="true"] .dot { background: #fff; }
 
 /* Pestañas */
-.tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; border-bottom: 2px solid var(--line); }
+.tabs { display: grid; grid-template-columns: repeat(7, auto); justify-content: space-between; gap: 0; border-bottom: 2px solid var(--line); }
 .tabs button {
   height: 36px;
   font-weight: 700;
-  font-size: min(3.1vw, 12.5px);
+  font-size: min(3vw, 12.5px);
+  padding: 0 2px;
   color: var(--muted);
   border-bottom: 3px solid transparent;
   margin-bottom: -2px;
@@ -376,7 +377,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .opt.tool[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .opt.tool[aria-pressed="true"] small { color: inherit; opacity: 0.7; }
 .tema { display: grid; grid-template-columns: 44px 1fr; gap: 6px; flex: none; }
-.tema-labs { display: grid; grid-template-rows: 16px repeat(7, 30px) 14px 14px; gap: 2px; }
+.tema-labs { display: grid; grid-template-rows: 16px repeat(8, 30px) 14px 14px; gap: 2px; }
 .tema-labs .lab.muted { text-decoration: line-through; opacity: 0.5; }
 .tema-labs .lab { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .tema-labs .lab.dim { opacity: 0.3; }
@@ -399,6 +400,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .opts.five { grid-template-columns: repeat(5, 1fr); gap: 5px; }
 /* Patrones numerados: ocho huecos por pestaña */
 .slots { display: grid; grid-template-columns: auto repeat(8, 1fr); gap: 4px; align-items: center; flex: none; }
+.slots.send { grid-template-columns: repeat(8, 1fr) auto; }
+.slots .totema { height: 34px; padding: 0 9px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); font-size: 12px; white-space: nowrap; }
 .slots small { font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding-right: 4px; }
 .slots button { height: 34px; border-radius: 10px; border: 1px dashed var(--line); font-weight: 700; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .slots button.has { border-style: solid; background: var(--surface); color: var(--ink); }
@@ -519,6 +522,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     <button role="tab" id="tab-drums" data-tab="drums" aria-controls="panel-drums">Batería</button>
     <button role="tab" id="tab-chords" data-tab="chords" aria-controls="panel-chords">Acordes</button>
     <button role="tab" id="tab-bass" data-tab="bass" aria-controls="panel-bass">Bajo</button>
+    <button role="tab" id="tab-mel" data-tab="mel" aria-controls="panel-mel">Melodía</button>
     <button role="tab" id="tab-acid" data-tab="acid" aria-controls="panel-acid">Ácido</button>
     <button role="tab" id="tab-mix" data-tab="mix" aria-controls="panel-mix">Mezcla</button>
   </div>
@@ -590,7 +594,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <div class="tema-scroll" id="tema-scroll">
         <div class="tema-inner" id="tema-inner">
           <canvas id="tema-ruler" aria-label="Regla de compases: toca para empezar desde ahí, desliza para moverte"></canvas>
-          <canvas id="tema-canvas" aria-label="Arreglo: seis pistas por compases"></canvas>
+          <canvas id="tema-canvas" aria-label="Arreglo: las pistas por compases"></canvas>
           <div class="song-cursor" id="tema-cursor"></div>
           <div class="song-head" id="tema-head" hidden></div>
         </div>
@@ -603,7 +607,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
   <!-- Batería -->
   <section class="panel" id="panel-drums" role="tabpanel" aria-labelledby="tab-drums">
-    <div class="slots" id="slots-d" role="group" aria-label="Patrones de batería"></div>
+    <div class="slots send" id="slots-d" role="group" aria-label="Patrones de batería"></div>
     <nav class="chips" id="presets" aria-label="Kit y ritmos de ejemplo">
       <button class="kit" id="kit"><small>Kit</small><span id="kit-val">Boom bap</span></button>
     </nav>
@@ -617,7 +621,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
   <!-- Acordes -->
   <section class="panel" id="panel-chords" role="tabpanel" aria-labelledby="tab-chords" hidden>
-    <div class="slots" id="slots-c" role="group" aria-label="Patrones de acordes"></div>
+    <div class="slots send" id="slots-c" role="group" aria-label="Patrones de acordes"></div>
     <div class="wheel" id="wheel" aria-label="Rueda de acordes, 4 compases de 4 tiempos"></div>
     <div class="opts">
       <div class="stepper" role="group" aria-label="Tono">
@@ -638,7 +642,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
   <!-- Bajo -->
   <section class="panel" id="panel-bass" role="tabpanel" aria-labelledby="tab-bass" hidden>
-    <div class="slots" id="slots-b" role="group" aria-label="Patrones de bajo"></div>
+    <div class="slots send" id="slots-b" role="group" aria-label="Patrones de bajo"></div>
     <div class="opts two">
       <button class="opt" id="bass-sound"><small class="cap">Sonido</small><span id="bass-sound-val">Contrabajo</span></button>
       <button class="opt" id="bass-on" aria-pressed="true"><small class="cap">Pista</small><span>Suena</span></button>
@@ -652,9 +656,25 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     <div class="pads one" id="bass-pads" aria-label="Notas del bajo de cada compás"></div>
   </section>
 
+  <!-- Melodía: una voz que canta por encima (flautas y demás), dentro del tono -->
+  <section class="panel" id="panel-mel" role="tabpanel" aria-labelledby="tab-mel" hidden>
+    <div class="slots send" id="slots-m" role="group" aria-label="Patrones de melodía"></div>
+    <div class="opts">
+      <button class="opt" id="mel-inst"><small class="cap">Sonido</small><span></span></button>
+      <button class="opt" id="mel-oct"><small class="cap">Altura</small><span></span></button>
+      <button class="opt" id="mel-on" aria-pressed="true"><small class="cap">Pista</small><span>Suena</span></button>
+    </div>
+    <nav class="chips" id="mel-pats" aria-label="Melodías de ejemplo"></nav>
+    <div class="seq" aria-label="Melodía, 16 pasos">
+      <div class="ruler" aria-hidden="true"><div></div><div class="groups" id="ruler-mel"></div></div>
+      <div class="grid" id="mel-grid"></div>
+    </div>
+    <p class="hint" data-hint aria-live="polite"></p>
+  </section>
+
   <!-- Ácido: sinte de línea ácida con su pantallita -->
   <section class="panel" id="panel-acid" role="tabpanel" aria-labelledby="tab-acid" hidden>
-    <div class="slots" id="slots-a" role="group" aria-label="Patrones de ácido"></div>
+    <div class="slots send" id="slots-a" role="group" aria-label="Patrones de ácido"></div>
     <div class="opts four">
       <button class="opt" id="acid-wave"><small class="cap">Onda</small><span></span></button>
       <button class="opt" id="acid-oct"><small class="cap">Altura</small><span></span></button>
@@ -676,6 +696,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <div class="fader"><label for="mix-drums">Batería</label><input type="range" id="mix-drums" min="0" max="100" step="1"><output id="mix-drums-out" for="mix-drums"></output></div>
       <div class="fader"><label for="mix-chords">Acordes</label><input type="range" id="mix-chords" min="0" max="100" step="1"><output id="mix-chords-out" for="mix-chords"></output></div>
       <div class="fader"><label for="mix-bass">Bajo</label><input type="range" id="mix-bass" min="0" max="100" step="1"><output id="mix-bass-out" for="mix-bass"></output></div>
+      <div class="fader"><label for="mix-mel">Melodía</label><input type="range" id="mix-mel" min="0" max="100" step="1"><output id="mix-mel-out" for="mix-mel"></output></div>
       <div class="fader"><label for="mix-acid">Ácido</label><input type="range" id="mix-acid" min="0" max="100" step="1"><output id="mix-acid-out" for="mix-acid"></output></div>
       <div class="fader"><label for="mix-voz">Voz</label><input type="range" id="mix-voz" min="0" max="100" step="1"><output id="mix-voz-out" for="mix-voz"></output></div>
       <div class="fader"><label for="mix-vinyl">Vinilo</label><input type="range" id="mix-vinyl" min="0" max="100" step="1"><output id="mix-vinyl-out" for="mix-vinyl"></output></div>
@@ -691,7 +712,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <ul>
         <li>Kit Hard techno: bombo y rumble sintetizados aquí; el resto, samples de Sonic Pi y VCSL saturados. El ácido es un sinte hecho en el navegador.</li>
         <li>Baterías, bajo synth y vinilo: samples de <a href="https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples">Sonic Pi</a> (freesound.org), dominio público CC0.</li>
-        <li>Piano, piano FM, vibráfono, palmas, aro, shaker y pandereta: <a href="https://github.com/sgossner/VCSL">VCSL</a> de Versilian Studios, CC0.</li>
+        <li>Flauta dulce, ocarina, campanas (glockenspiel), arpa, órgano, piano, piano FM, vibráfono, palmas, aro, shaker y pandereta: <a href="https://github.com/sgossner/VCSL">VCSL</a> de Versilian Studios, CC0.</li>
         <li>Contrabajo: <a href="https://github.com/sfzinstruments/karoryfer.meatbass">Meatbass</a> de Karoryfer Samples, CC0.</li>
         <li>Wurlitzer EP200: samples de <a href="http://www.sullivang.net/">Greg Sullivan</a>, licencia <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Recortados, alargados en bucle y convertidos a MP3.</li>
       </ul>
@@ -757,6 +778,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   <label class="filebtn" for="voz-file" id="voz-pick">Elegir grabación</label>
   <p id="voz-status" aria-live="polite"></p>
   <div id="voz-ctl" hidden>
+    <h3>Efecto de la voz</h3>
+    <nav class="chips" id="voz-fx" aria-label="Efecto de la voz"></nav>
     <div class="opts">
       <button class="opt" id="voz-tune"><small class="cap">Autotune</small><span></span></button>
       <button class="opt" id="voz-play"><small class="cap">Sin la base</small><span>Oír sola</span></button>
@@ -855,7 +878,33 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     fm: { name: 'Piano FM', win: 56, root: 44, gain: 0.58, notes: [[44, 0], [48, 0], [52, 0], [56, 0], [60, 0], [64, 0], [68, 0], [72, 0], [76, 0]] },
     vibra: { name: 'Vibráfono', win: 60, root: 53, gain: 0.62, notes: [[57, 0], [60, 0], [64, 0], [67, 0], [71, 0], [74, 0], [77, 0], [81, 0]] },
   };
-  const INST_ORDER = ['wurli', 'piano', 'fm', 'vibra'];
+  Object.assign(INST, {
+    arpa: { name: 'Arpa', win: 55, root: 43, gain: 0.6, notes: [[45, 6], [52, 5], [59, 13], [62, 13], [65, 1], [69, 10], [72, 11], [76, 13], [79, 5]] },
+    organo: { name: 'Órgano', win: 55, root: 43, gain: 0.45, mg: 3.6, sus: true, notes: [[44, 2], [48, 1], [52, 0], [56, 1], [60, 0], [64, 1], [68, 0], [72, 1], [76, 0], [80, 1], [84, 0]] },
+    cuerdas: { name: 'Cuerdas', win: 55, root: 43, gain: 0.5, sus: true, synth: 'strings' },
+    pad: { name: 'Pad suave', win: 55, root: 43, gain: 0.6, sus: true, synth: 'pad' },
+    // Para melodías: mel = octavas que sube para caer en la zona buena del instrumento
+    flauta: { name: 'Flauta', gain: 1.25, sus: true, mel: 12, notes: [[72, -2], [76, -8], [80, -1], [84, 0], [88, -4], [91, -7], [94, -10], [96, -9]] },
+    ocarina: { name: 'Ocarina', gain: 1.9, sus: true, mel: 0, notes: [[69, 7], [73, -12], [76, -4], [78, -13], [80, -21], [82, -21], [84, -18]] },
+    glock: { name: 'Campanas', gain: 0.72, mel: 24, notes: [[79, -8], [84, -12], [91, -12], [96, -15], [103, -16], [108, -24]] },
+    silbido: { name: 'Silbido', gain: 0.38, sus: true, mel: 12, synth: 'whistle' },
+  });
+  const INST_ORDER = ['wurli', 'piano', 'fm', 'vibra', 'arpa', 'organo', 'cuerdas', 'pad'];
+  INST.vibra.mg = 1.6; // mg: empujón de volumen cuando hace de melodía (una sola nota)
+  const MEL_ORDER = ['flauta', 'ocarina', 'glock', 'arpa', 'vibra', 'silbido', 'organo', 'piano'];
+  // Melodía: ocho notas del tono (una octava), una por paso; pasos seguidos en la misma fila = nota larga
+  const MEL_COLOR = '#FFE45C';
+  const MEL_ROWS = [7, 6, 5, 4, 3, 2, 1, 0].map(d => ({ id: 'm' + d, deg: d, color: DEG_COLOR[d % 7] }));
+  const MEL_KEYS = MEL_ROWS.map(r => r.id);
+  const MEL_OCTS = ['Grave', 'Media', 'Aguda'];
+  const MEL_PATS = [ // [paso, grado, pasos que dura]
+    { id: 'gancho', name: 'Gancho', n: [[0, 4, 2], [3, 4, 1], [4, 2, 2], [8, 3, 2], [11, 2, 1], [12, 0, 4]] },
+    { id: 'trap', name: 'Flauta trap', n: [[0, 4, 1], [2, 4, 1], [3, 5, 1], [4, 4, 2], [8, 2, 1], [10, 2, 1], [11, 3, 1], [12, 2, 4]] },
+    { id: 'sube', name: 'Sube', n: [[0, 0, 2], [2, 1, 2], [4, 2, 2], [6, 4, 2], [8, 7, 4], [12, 4, 4]] },
+    { id: 'triste', name: 'Triste', n: [[0, 7, 3], [4, 6, 2], [6, 4, 2], [8, 5, 4], [12, 4, 4]] },
+    { id: 'eco', name: 'Eco', n: [[0, 2, 1], [4, 2, 1], [8, 4, 1], [12, 2, 1]] },
+    { id: 'larga', name: 'Notas largas', n: [[0, 2, 8], [8, 4, 8]] },
+  ];
   // Ritmo del acorde dentro del compás: [paso, duración en pasos]
   const CPATS = [
     { name: 'Largo', hits: [[0, 16]] },
@@ -931,6 +980,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     { id: 'p', code: 'PERC', name: 'percusión', type: 'd', slots: ['p1', 'p2', 'p3'], color: '#B58CFF' },
     { id: 'c', code: 'ACR', name: 'acordes', type: 'c', color: '#FF6AA8' },
     { id: 'b', code: 'BAJ', name: 'bajo', type: 'b', color: '#4DB5FF' },
+    { id: 'm', code: 'MEL', name: 'melodía', type: 'm', color: MEL_COLOR },
     { id: 'a', code: 'ÁCD', name: 'ácido', type: 'a', color: ACID_COLOR },
   ];
   const LANE_C = TLANES.find(L => L.id === 'c');
@@ -951,10 +1001,21 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const acidRows = src => Object.fromEntries(ACID_KEYS.map(k => [k, row16().map((_, i) => !!(src && Array.isArray(src[k]) && src[k][i]))]));
   const acidPat = p => Object.fromEntries(ACID_KEYS.map(k => [k, row16(p[k])]));
   const defaultAcid = () => ({ pat: acidRows(null), wave: 0, oct: 1, decay: 1, cut: 0.38, res: 0.72, env: 0.55, drive: 0.35, xy: 0 });
+  // Efectos de la voz: filtro, saturación, eco al tempo, reverb y, si hace falta, una segunda voz una octava abajo
+  const VOZ_FX = [
+    { id: 'limpia', name: 'Limpia', hp: 70, lp: 16000, drive: 0, rev: 0, revT: 1.2, dly: 0, steps: 4, fb: 0, low: 0, main: 1 },
+    { id: 'astro', name: 'Astro · tipo Travis Scott', tune: 2, hp: 150, lp: 9000, drive: 2.2, rev: 0.42, revT: 3.4, dly: 0.3, steps: 4, fb: 0.45, low: 0.34, main: 1 },
+    { id: 'melo', name: 'Trap melódico', tune: 2, hp: 120, lp: 12000, drive: 0.8, rev: 0.22, revT: 1.8, dly: 0.2, steps: 3, fb: 0.3, low: 0, main: 1 },
+    { id: 'demonio', name: 'Demonio', hp: 60, lp: 5200, drive: 1.6, rev: 0.28, revT: 2.6, dly: 0, steps: 4, fb: 0, low: 1, main: 0.18 },
+    { id: 'telefono', name: 'Teléfono', tune: 1, hp: 520, lp: 2800, drive: 5, rev: 0.04, revT: 0.8, dly: 0, steps: 4, fb: 0, low: 0, main: 1 },
+    { id: 'estadio', name: 'Estadio', hp: 110, lp: 11000, drive: 0, rev: 0.55, revT: 4.6, dly: 0.32, steps: 4, fb: 0.5, low: 0, main: 1 },
+    { id: 'eco', name: 'Eco largo', hp: 100, lp: 13000, drive: 0, rev: 0.12, revT: 1.6, dly: 0.5, steps: 6, fb: 0.62, low: 0, main: 1 },
+  ];
+  const fxOf = () => VOZ_FX.find(f => state.voz && f.id === state.voz.fx) || VOZ_FX[0];
   function sanitizeVoz(v) { // la pista de voz: aquí solo sus ajustes, el audio va aparte
     if (!v || typeof v !== 'object' || !(v.dur > 0)) return null;
     const int = (n, lo, hi, d) => (Number.isInteger(n) && n >= lo && n <= hi ? n : d);
-    return { name: String(v.name || 'Voz').slice(0, 60), dur: Math.min(600, +v.dur), bar: int(v.bar, 0, MAX_BARS - 1, 0), off: int(v.off, -2000, 2000, 0), tune: int(v.tune, 0, 2, 2) };
+    return { name: String(v.name || 'Voz').slice(0, 60), dur: Math.min(600, +v.dur), bar: int(v.bar, 0, MAX_BARS - 1, 0), off: int(v.off, -2000, 2000, 0), tune: int(v.tune, 0, 2, 2), fx: VOZ_FX.some(f => f.id === v.fx) ? v.fx : 'limpia' };
   }
   function sanitizeAcid(a) {
     const d = defaultAcid();
@@ -964,9 +1025,17 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     return { pat: acidRows(a.pat), wave: int(a.wave, 1, d.wave), oct: int(a.oct, 2, d.oct), decay: int(a.decay, 2, d.decay),
       cut: unit(a.cut, d.cut), res: unit(a.res, d.res), env: unit(a.env, d.env), drive: unit(a.drive, d.drive), xy: int(a.xy, 1, 0) };
   }
-  const TYPES = ['d', 'c', 'b', 'a'];
-  const TYPE_NAME = { d: 'batería', c: 'acordes', b: 'bajo', a: 'ácido' };
-  const TYPE_COLOR = { d: '#FF5A2E', c: '#FF6AA8', b: '#4DB5FF', a: ACID_COLOR };
+  const TYPES = ['d', 'c', 'b', 'm', 'a'];
+  const TYPE_NAME = { d: 'batería', c: 'acordes', b: 'bajo', m: 'melodía', a: 'ácido' };
+  const TYPE_COLOR = { d: '#FF5A2E', c: '#FF6AA8', b: '#4DB5FF', m: MEL_COLOR, a: ACID_COLOR };
+  const melRows = src => Object.fromEntries(MEL_KEYS.map(k => [k, row16().map((_, i) => !!(src && Array.isArray(src[k]) && src[k][i]))]));
+  function melPat(p) { const out = melRows(null); for (const [st, deg, len] of p.n) for (let i = 0; i < len && st + i < STEPS; i++) out['m' + deg][st + i] = true; return out; }
+  const defaultMel = () => ({ pat: melRows(null), oct: 1, inst: 'flauta' });
+  function sanitizeMel(m) {
+    const d = defaultMel();
+    if (!m || typeof m !== 'object') return d;
+    return { pat: melRows(m.pat), oct: [0, 1, 2].includes(m.oct) ? m.oct : 1, inst: MEL_ORDER.includes(m.inst) ? m.inst : d.inst };
+  }
   const NSLOTS = 8;
   const boolRows = (src, keys) => Object.fromEntries(keys.map(k => [k, row16().map((_, i) => !!(src && Array.isArray(src[k]) && src[k][i]))]));
   const emptyBank = () => ({ bank: Object.fromEntries(TYPES.map(t => [t, new Array(NSLOTS).fill(null)])), slot: Object.fromEntries(TYPES.map(t => [t, 0])) });
@@ -979,6 +1048,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       c: x => ({ chords: [0, 1, 2, 3].map(i => (Array.isArray(x.chords) ? int(x.chords[i], 0, 6, null) : null)), color: int(x.color, 0, 2, 1), inst: INST[x.inst] ? x.inst : 'wurli', cpat: int(x.cpat, 0, CPATS.length - 1, 0) }),
       b: x => ({ bass: boolRows(x.bass, ['r', 'f', 'o']), bassSound: BASS_SOUNDS[x.bassSound] ? x.bassSound : 'upright' }),
       a: x => ({ pat: acidRows(x.pat), oct: int(x.oct, 0, 2, 1) }),
+      m: x => sanitizeMel(x),
     };
     for (const t of TYPES) {
       const src = Array.isArray(raw.bank[t]) ? raw.bank[t] : [];
@@ -987,7 +1057,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     return out;
   }
-  const emptyTema = () => ({ clips: { d: [], c: [], b: [], a: [] }, lanes: Object.fromEntries(TLANES.map(L => [L.id, []])), ov: Object.fromEntries(TLANES.map(L => [L.id, {}])), mute: {} });
+  const emptyTema = () => ({ clips: { d: [], c: [], b: [], m: [], a: [] }, lanes: Object.fromEntries(TLANES.map(L => [L.id, []])), ov: Object.fromEntries(TLANES.map(L => [L.id, {}])), mute: {} });
   function sanitizeTema(t) {
     const out = emptyTema();
     if (!t || typeof t !== 'object' || !t.clips || !t.lanes) return out;
@@ -999,6 +1069,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     out.clips.d = list(t.clips.d).map(c => ref(c) || { kit: KITS[c.kit] ? c.kit : 'boom', pattern: rows(c.pattern, SLOTS) });
     out.clips.c = list(t.clips.c).map(c => ref(c) || Object.assign(harm(c), { color: int(c.color, 0, 2, 1), inst: INST[c.inst] ? c.inst : 'wurli', cpat: int(c.cpat, 0, CPATS.length - 1, 0) }));
     out.clips.a = list(t.clips.a).map(c => ref(c) || { key: int(c.key, 0, 11, 9), mode: c.mode === 'maj' ? 'maj' : 'min', oct: int(c.oct, 0, 2, 1), pat: acidRows(c.pat) });
+    out.clips.m = list(t.clips.m).map(c => ref(c) || Object.assign({ key: int(c.key, 0, 11, 9), mode: c.mode === 'maj' ? 'maj' : 'min' }, sanitizeMel(c)));
     out.clips.b = list(t.clips.b).map(c => ref(c) || Object.assign(harm(c), { bass: rows(c.bass, ['r', 'f', 'o']), bassSound: BASS_SOUNDS[c.bassSound] ? c.bassSound : 'upright' }));
     for (const L of TLANES) {
       const n = out.clips[L.type].length;
@@ -1010,7 +1081,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (src && typeof src === 'object') for (const k of Object.keys(src)) {
         const bar = +k, o = src[k];
         if (!Number.isInteger(bar) || a[bar] === null || a[bar] === undefined || !o || typeof o !== 'object') continue;
-        out.ov[L.id][bar] = L.type === 'd' ? rows(o, L.slots) : L.type === 'a' ? acidRows(o) : L.type === 'b' ? rows(o, ['r', 'f', 'o']) : { deg: int(o.deg, 0, 6, null), alt: !!o.alt };
+        out.ov[L.id][bar] = L.type === 'd' ? rows(o, L.slots) : L.type === 'a' ? acidRows(o) : L.type === 'm' ? melRows(o) : L.type === 'b' ? rows(o, ['r', 'f', 'o']) : { deg: int(o.deg, 0, 6, null), alt: !!o.alt };
       }
     }
     return out;
@@ -1022,15 +1093,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       kit: p.kit, pattern: presetPattern(p), mutes: {}, preset: p.id,
       key: 9, mode: 'min', chords: [0, 5, 2, 6], color: 1, inst: 'wurli', cpat: 0,
       bassSound: 'upright', bass: { r: row16([0, 10]), f: row16(), o: row16([7]) },
-      on: { chords: true, bass: true, acid: true },
-      acid: defaultAcid(),
+      on: { chords: true, bass: true, acid: true, mel: true },
+      acid: defaultAcid(), mel: defaultMel(),
       live: { latch: true, withBass: true, all: false },
       voz: null, expLead: 0, monitor: true,
       // Canción: eventos grabados en Directo. p y d van en semicorcheas desde el compás 1
       song: { ev: [], mute: {}, quant: 1, metro: true, cursor: 0 },
       tema: emptyTema(),
       bank: emptyBank().bank, slot: emptyBank().slot,
-      mix: { drums: 0.9, chords: 0.75, bass: 0.85, acid: 0.8, voz: 0.9, vinyl: 0.35, vinylOn: false },
+      mix: { drums: 0.9, chords: 0.75, bass: 0.85, acid: 0.8, mel: 0.8, voz: 0.9, vinyl: 0.35, vinylOn: false },
     };
   }
   const clamp01 = (n, d) => (typeof n === 'number' && n >= 0 && n <= 1 ? n : d);
@@ -1051,7 +1122,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     s.mutes = {};
     if (raw.mutes && typeof raw.mutes === 'object') for (const slot of SLOTS) if (raw.mutes[slot] || raw.mutes[alias[slot]]) s.mutes[slot] = true;
     if (raw.v !== 2) { s.kit = 'synth'; s.preset = null; return s; }
-    s.tab = ['tema', 'live', 'drums', 'chords', 'bass', 'acid', 'mix'].includes(raw.tab) ? raw.tab : 'drums';
+    s.tab = ['tema', 'live', 'drums', 'chords', 'bass', 'mel', 'acid', 'mix'].includes(raw.tab) ? raw.tab : 'drums';
     s.tema = sanitizeTema(raw.tema);
     Object.assign(s, sanitizeBank(raw));
     if (raw.live && typeof raw.live === 'object') s.live = { latch: raw.live.latch !== false, withBass: raw.live.withBass !== false, all: !!raw.live.all };
@@ -1084,9 +1155,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       s.bass = { r: row16(), f: row16(), o: row16() };
       for (const k of ['r', 'f', 'o']) if (Array.isArray(raw.bass[k])) for (let i = 0; i < STEPS; i++) s.bass[k][i] = !!raw.bass[k][i];
     }
-    if (raw.on) s.on = { chords: raw.on.chords !== false, bass: raw.on.bass !== false, acid: raw.on.acid !== false };
+    if (raw.on) s.on = { chords: raw.on.chords !== false, bass: raw.on.bass !== false, acid: raw.on.acid !== false, mel: raw.on.mel !== false };
     s.acid = sanitizeAcid(raw.acid);
-    if (raw.mix) s.mix = { drums: clamp01(raw.mix.drums, d.mix.drums), chords: clamp01(raw.mix.chords, d.mix.chords), bass: clamp01(raw.mix.bass, d.mix.bass), acid: clamp01(raw.mix.acid, d.mix.acid), voz: clamp01(raw.mix.voz, d.mix.voz), vinyl: clamp01(raw.mix.vinyl, d.mix.vinyl), vinylOn: !!raw.mix.vinylOn };
+    s.mel = sanitizeMel(raw.mel);
+    if (raw.mix) s.mix = { drums: clamp01(raw.mix.drums, d.mix.drums), chords: clamp01(raw.mix.chords, d.mix.chords), bass: clamp01(raw.mix.bass, d.mix.bass), acid: clamp01(raw.mix.acid, d.mix.acid), mel: clamp01(raw.mix.mel, d.mix.mel), voz: clamp01(raw.mix.voz, d.mix.voz), vinyl: clamp01(raw.mix.vinyl, d.mix.vinyl), vinylOn: !!raw.mix.vinylOn };
     return s;
   }
 
@@ -1143,7 +1215,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const keyLabel = () => noteName(state.key) + (state.mode === 'min' ? 'm' : '');
 
   // ---------- Audio ----------
-  let ctx = null, master = null, synthBus = null, drumBus = null, chordBus = null, bassBus = null, vinylBus = null, acidBus = null, vozBus = null;
+  let ctx = null, master = null, synthBus = null, drumBus = null, chordBus = null, bassBus = null, vinylBus = null, acidBus = null, vozBus = null, melBus = null;
+  let vfx = null; // cadena de efectos de la voz
   let acid = null; // la voz del ácido: un solo oscilador que no se apaga, como en una 303
   let noiseBuf = null, openHatGain = null, shaper = null, vinylSrc = null;
   let pending = [];      // toques hechos antes de que iOS desbloquee el audio
@@ -1167,9 +1240,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     outNode = limiter;
     synthBus = ctx.createGain();
     synthBus.gain.value = 0.65;
-    drumBus = ctx.createGain(); chordBus = ctx.createGain(); bassBus = ctx.createGain(); vinylBus = ctx.createGain(); acidBus = ctx.createGain(); vozBus = ctx.createGain();
-    [drumBus, chordBus, bassBus, vinylBus, acidBus, vozBus].forEach(b => b.connect(master));
+    drumBus = ctx.createGain(); chordBus = ctx.createGain(); bassBus = ctx.createGain(); vinylBus = ctx.createGain(); acidBus = ctx.createGain(); vozBus = ctx.createGain(); melBus = ctx.createGain();
+    [drumBus, chordBus, bassBus, vinylBus, acidBus, vozBus, melBus].forEach(b => b.connect(master));
     synthBus.connect(drumBus);
+    { // voz: entrada → filtros → saturación → seca + eco + reverb → pista de voz
+      const g = () => ctx.createGain(), bq = type => { const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = 0.6; return f; };
+      const x = vfx = { main: g(), low: g(), hp: bq('highpass'), lp: bq('lowpass'), sh: ctx.createWaveShaper(), dlyS: g(), dly: ctx.createDelay(2.5), fb: g(), fbLp: bq('lowpass'), revS: g(), rev: ctx.createConvolver(), revs: {}, revT: 0 };
+      x.sh.oversample = '2x'; x.fbLp.frequency.value = 2600;
+      x.main.connect(x.hp); x.low.connect(x.hp);
+      x.hp.connect(x.lp).connect(x.sh).connect(vozBus);
+      x.sh.connect(x.dlyS).connect(x.dly).connect(vozBus);
+      x.dly.connect(x.fbLp).connect(x.fb).connect(x.dly);
+      x.sh.connect(x.revS).connect(x.rev).connect(vozBus);
+      x.dly.connect(x.revS);
+    }
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -1189,8 +1273,39 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     chordBus.gain.value = state.mix.chords;
     bassBus.gain.value = state.mix.bass;
     acidBus.gain.value = state.mix.acid;
+    melBus.gain.value = state.mix.mel;
     vozBus.gain.value = solo && solo !== 'voz' ? 0 : state.mix.voz * 0.85;
+    applyVozFx();
     vinylBus.gain.value = solo ? 0 : state.mix.vinyl * 0.6;
+  }
+
+  function revImpulse(sec) { // sala hecha con ruido que se apaga y se va oscureciendo
+    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c);
+      let y = 0;
+      for (let i = 0; i < n; i++) {
+        const p = i / n, a = 0.12 + 0.75 * Math.pow(1 - p, 2); // cada vez deja pasar menos agudos
+        y += a * ((Math.random() * 2 - 1) - y);
+        d[i] = y * Math.pow(1 - p, 2.4) * (i < 400 ? i / 400 : 1);
+      }
+    }
+    return b;
+  }
+  function applyVozFx() {
+    if (!ctx || !vfx) return;
+    const f = fxOf(), x = vfx, t = ctx.currentTime;
+    x.main.gain.setTargetAtTime(f.main, t, 0.02); x.low.gain.setTargetAtTime(f.low, t, 0.02);
+    x.hp.frequency.setTargetAtTime(f.hp, t, 0.02); x.lp.frequency.setTargetAtTime(f.lp, t, 0.02);
+    if (x.drive !== f.drive) {
+      x.drive = f.drive;
+      if (!f.drive) x.sh.curve = null;
+      else { const c = new Float32Array(1024), k = 1 + f.drive * 2; for (let i = 0; i < 1024; i++) c[i] = Math.tanh(k * (i / 511.5 - 1)) / Math.tanh(k) * (1 - 0.06 * f.drive); x.sh.curve = c; }
+    }
+    x.dlyS.gain.setTargetAtTime(f.dly, t, 0.02); x.fb.gain.setTargetAtTime(f.fb, t, 0.02);
+    x.dly.delayTime.setTargetAtTime(Math.min(2.4, f.steps * stepDur()), t, 0.03);
+    x.revS.gain.setTargetAtTime(f.rev, t, 0.02);
+    if (f.rev && x.revT !== f.revT) { x.revT = f.revT; x.rev.buffer = x.revs[f.revT] || (x.revs[f.revT] = revImpulse(f.revT)); }
   }
 
   function startSilentLoop() {
@@ -1274,14 +1389,14 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (!KITS[kit].sampled) return Promise.resolve();
     return loadSet('kit:' + kit, Object.fromEntries(SLOTS.map(s => [s, kit + '-' + s])));
   }
-  const loadInst = id => loadSet('inst:' + id, Object.fromEntries(INST[id].notes.map(n => [n[0], id + '-' + n[0]])));
+  const loadInst = id => (INST[id].synth ? Promise.resolve() : loadSet('inst:' + id, Object.fromEntries(INST[id].notes.map(n => [n[0], id + '-' + n[0]]))));
   function loadBass(id) {
     const b = BASS_SOUNDS[id];
     return b.set ? loadSet('bass:' + id, Object.fromEntries(b.notes.map(n => [n[0], b.set + '-' + n[0]]))) : Promise.resolve();
   }
   const loadVinyl = () => loadSet('vinyl', { loop: 'vinyl' });
   function loadCurrent() {
-    loadKit(state.kit); loadInst(state.inst); loadBass(state.bassSound);
+    loadKit(state.kit); loadInst(state.inst); loadInst(state.mel.inst); loadBass(state.bassSound);
     if (state.mix.vinylOn) loadVinyl();
     loadTemaSets();
   }
@@ -1290,6 +1405,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     c.d.forEach(x => { if (x.kit) loadKit(x.kit); }); c.c.forEach(x => { if (x.inst) loadInst(x.inst); }); c.b.forEach(x => { if (x.bassSound) loadBass(x.bassSound); });
     const k = state.bank; // y los de los patrones numerados
     k.d.forEach(x => { if (x) loadKit(x.kit); }); k.c.forEach(x => { if (x) loadInst(x.inst); }); k.b.forEach(x => { if (x) loadBass(x.bassSound); });
+    k.m.forEach(x => { if (x) loadInst(x.inst); }); c.m.forEach(x => { if (x.inst) loadInst(x.inst); });
   }
 
   // --- Voces sostenidas
@@ -1320,6 +1436,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (!v) continue;
       try {
         if (v.src) v.src.playbackRate.setTargetAtTime(v.rate * k, now, 0.012);
+        else if (v.oscs) v.oscs.forEach(o => o.detune.setTargetAtTime((o.det || 0) + cents, now, 0.012));
         else if (v.osc) v.osc.detune.setTargetAtTime(cents, now, 0.012);
       } catch (e) { /* la nota ya terminó */ }
     }
@@ -1358,12 +1475,48 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     o.start(t); o.stop(t + dur + 0.5);
     return Object.assign(track(g, t + dur + 0.5), { osc: o });
   }
-  function chordNote(midi, t, dur, gain, inst) {
-    inst = inst || state.inst;
-    const I = INST[inst], name = 'inst:' + inst;
-    return ready(name)
-      ? sampleNote(name, I.notes, midi, t, dur, gain * I.gain, chordBus, 0.09)
-      : synthNote(midi, t, dur, gain * 0.3, chordBus);
+  function synthInst(kind, midi, t, dur, gain, bus) { // sonidos hechos aquí, sin samples: cuerdas, pad y silbido
+    const g = ctx.createGain(), f = ctx.createBiquadFilter(), oscs = [];
+    const mk = (type, det, lvl) => { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.value = hz(midi); o.detune.value = det; o.det = det; og.gain.value = lvl; o.connect(og).connect(f); oscs.push(o); };
+    let att = 0.01, rel = 0.1;
+    f.type = 'lowpass';
+    if (kind === 'strings') { mk('sawtooth', -9, 0.5); mk('sawtooth', 8, 0.5); f.frequency.value = Math.min(5200, hz(midi) * 4 + 700); f.Q.value = 0.4; att = 0.09; rel = 0.2; gain *= 0.42; }
+    else if (kind === 'pad') { mk('triangle', -6, 0.6); mk('sine', 5, 0.5); mk('sawtooth', 0, 0.1); f.frequency.value = 1500; att = 0.2; rel = 0.35; gain *= 0.7; }
+    else { mk('sine', 0, 1); mk('sine', 1200, 0.05); f.frequency.value = 7000; att = 0.04; rel = 0.08; gain *= 0.8; }
+    dur = Math.max(dur, att);
+    const end = t + dur + rel * 7;
+    if (kind === 'whistle') { // vibrato que entra poco a poco, como al silbar
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t + 0.12); lg.gain.linearRampToValueAtTime(16, t + 0.4);
+      lfo.connect(lg); oscs.forEach(o => lg.connect(o.detune)); lfo.start(t); lfo.stop(end);
+    }
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + att);
+    g.gain.setTargetAtTime(0, t + dur, rel);
+    f.connect(g).connect(bus);
+    oscs.forEach(o => { o.start(t); o.stop(end); });
+    return Object.assign(track(g, end), { osc: oscs[0], oscs });
+  }
+  function instNote(inst, midi, t, dur, gain, bus, rel) {
+    const I = INST[inst] || INST.wurli, name = 'inst:' + inst;
+    if (I.synth) return synthInst(I.synth, midi, t, dur, gain * I.gain, bus);
+    return ready(name) ? sampleNote(name, I.notes, midi, t, dur, gain * I.gain, bus, rel) : synthNote(midi, t, dur, gain * 0.3, bus);
+  }
+  const chordNote = (midi, t, dur, gain, inst) => instNote(inst || state.inst, midi, t, dur, gain, chordBus, 0.09);
+  // --- Melodía
+  const melCfg = () => ({ key: state.key, mode: state.mode, oct: state.mel.oct, inst: state.mel.inst, pat: state.mel.pat });
+  const melMidi = (cfg, deg) => fold(cfg.key, 60) + 12 * (cfg.oct - 1) + ((INST[cfg.inst] || {}).mel || 0) + SCALES[cfg.mode][deg % 7] + 12 * Math.floor(deg / 7);
+  const melName = (cfg, deg) => noteName((cfg.key + SCALES[cfg.mode][deg % 7]) % 12, cfg);
+  function melNote(midi, t, dur, inst) { // los que no se sostienen (campanas, arpa…) suenan hasta apagarse solos
+    return instNote(inst, midi, Math.max(t, ctx.currentTime), (INST[inst] || {}).sus ? Math.max(0.06, dur) : Math.max(1.1, dur), (INST[inst] || {}).mg || 1, melBus, 0.07);
+  }
+  function melStep(cfg, st, t, sd) {
+    let row = null;
+    for (const r of MEL_ROWS) if (cfg.pat[r.id][st]) { row = r; break; }
+    if (!row || (st > 0 && cfg.pat[row.id][st - 1])) return; // silencio, o una nota que ya viene sonando
+    let n = 1;
+    while (st + n < STEPS && cfg.pat[row.id][st + n]) n++;
+    melNote(melMidi(cfg, row.deg), t, n * sd - 0.025, cfg.inst);
   }
   function playVoicing(v, t, dur, inst) {
     t = Math.max(t, ctx.currentTime);
@@ -1388,27 +1541,29 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     return Object.assign(track(g, t + dur + 0.4), { osc: o });
   }
   // --- Voz: una grabación traída de fuera, afinada a la escala del tema y colocada en un compás
-  let vozRaw = null, vozSR = 0, vozRawId = 0, vozDet = null, vozBuf = null, vozJob = 0, vozFor = '', vozBusy = '', vozNote = '';
+  let vozRaw = null, vozSR = 0, vozRawId = 0, vozDet = null, vozBuf = null, vozLow = null, vozLowFor = '', vozJob = 0, vozFor = '', vozBusy = '', vozNote = '';
   let vozRec = null;  // el archivo original, para guardarlo en este dispositivo
   let vozSrc = null, vozPrev = null, songT0 = 0, songN0 = 0;
   const TUNES = ['Sin afinar', 'Suave', 'Duro'];
   const modeLabel = () => noteName(state.key) + (state.mode === 'min' ? ' menor' : ' mayor');
   const tuneKey = () => (state.voz ? [state.voz.tune, state.key, state.mode, vozRawId].join(':') : '');
+  const vozStale = () => vozFor !== tuneKey() || (fxOf().low > 0 && vozLowFor !== tuneKey()); // hay que volver a preparar la voz
   function setVozRaw(buf) {
     const n = Math.min(buf.length, Math.floor(buf.sampleRate * 240)), x = new Float32Array(n);
     for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / buf.numberOfChannels; }
     let pk = 0;
     for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(x[i]));
     if (pk > 1e-4) { const g = 0.9 / pk; for (let i = 0; i < n; i++) x[i] *= g; }
-    vozRaw = x; vozSR = buf.sampleRate; vozRawId++; vozDet = null; vozBuf = null; vozFor = '';
+    vozRaw = x; vozSR = buf.sampleRate; vozRawId++; vozDet = null; vozBuf = null; vozFor = ''; vozLow = null; vozLowFor = '';
     return n / buf.sampleRate;
   }
   async function retune() { // deja en vozBuf la voz tal como debe sonar ahora
     if (!vozRaw || !state.voz || !ctx) return;
     const job = ++vozJob, id = vozRawId, key = tuneKey(), v = state.voz;
-    let out = vozRaw;
+    let out = vozRaw, low = null;
+    const needLow = fxOf().low > 0;
     try {
-      if (v.tune > 0) {
+      if (v.tune > 0 || needLow) {
         vozBusy = 'Afinando la voz…'; renderVoz();
         if (!vozDet) {
           const det = await Autotune.detect(vozRaw, vozSR, p => { if (job === vozJob) { vozBusy = 'Afinando la voz… ' + Math.round(p * 100) + ' %'; renderVoz(); } });
@@ -1418,38 +1573,50 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         await new Promise(res => setTimeout(res, 0));
         const pcs = new Array(12).fill(false);
         SCALES[state.mode].forEach(iv => { pcs[(state.key + iv) % 12] = true; });
-        out = Autotune.tune(vozRaw, vozSR, vozDet, pcs, v.tune === 2);
+        if (v.tune > 0) out = Autotune.tune(vozRaw, vozSR, vozDet, pcs, v.tune === 2);
+        if (needLow) {
+          vozBusy = 'Preparando la voz grave…'; renderVoz();
+          await new Promise(res => setTimeout(res, 0));
+          if (job !== vozJob || id !== vozRawId) return;
+          low = Autotune.tune(vozRaw, vozSR, vozDet, pcs, v.tune === 2, -12);
+        }
       }
       if (job !== vozJob) return;
-      const b = ctx.createBuffer(1, out.length, vozSR);
-      b.getChannelData(0).set(out);
-      vozBuf = b; vozFor = key;
+      const mk = a => { const b = ctx.createBuffer(1, a.length, vozSR); b.getChannelData(0).set(a); return b; };
+      vozBuf = mk(out); vozFor = key;
+      if (low) { vozLow = mk(low); vozLowFor = key; } else if (vozLowFor !== key) vozLow = null;
     } catch (e) { vozNote = 'No se pudo afinar esta grabación.'; }
     vozBusy = ''; renderVoz();
     if (playing && engine === 'song') { stopVoz(); startVoz(); }
   }
   function startVoz() { // la voz entra en su compás, o ya empezada si se toca desde más adelante
     if (!state.voz || !ctx || micPass || (exp && !exp.voz)) return;
-    if (vozRaw && vozFor !== tuneKey() && !vozBusy) retune(); // cambió el tono del tema: se vuelve a afinar
+    if (vozRaw && vozStale() && !vozBusy) retune(); // cambió el tono del tema: se vuelve a afinar
     if (!vozBuf) return;
+    applyVozFx();
     const v = state.voz, tv = songT0 + (v.bar * STEPS - songN0) * stepDur() + v.off / 1000;
     const now = ctx.currentTime, late = now - tv;
     if (late >= vozBuf.duration) return;
-    const src = ctx.createBufferSource();
-    src.buffer = vozBuf; src.connect(vozBus);
-    if (late > 0) src.start(now, late); else src.start(tv);
+    const src = vozPlay(late > 0 ? now : tv, Math.max(0, late));
     src.onended = () => { if (vozSrc === src) vozSrc = null; };
     vozSrc = src;
   }
+  function vozPlay(when, from) { // la voz y, si la hay, su doble grave, por la cadena de efectos
+    const mk = (buf, to) => { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(to); s.start(when, from); return s; };
+    const src = mk(vozBuf, vfx.main);
+    src.twin = vozLow && vozLowFor === vozFor && from < vozLow.duration ? mk(vozLow, vfx.low) : null;
+    return src;
+  }
+  const vozHalt = src => { for (const s of [src, src.twin]) if (s) try { s.stop(); } catch (e) { /* ya paró */ } };
   function stopVoz() {
-    if (vozSrc) { try { vozSrc.stop(); } catch (e) { /* ya paró */ } vozSrc = null; }
+    if (vozSrc) { vozHalt(vozSrc); vozSrc = null; }
   }
   function previewVoz() {
-    if (vozPrev) { try { vozPrev.stop(); } catch (e) { /* ya paró */ } vozPrev = null; renderVoz(); return; }
+    if (vozPrev) { vozHalt(vozPrev); vozPrev = null; renderVoz(); return; }
     if (!vozBuf) return;
     whenRunning(() => {
-      const src = ctx.createBufferSource();
-      src.buffer = vozBuf; src.connect(vozBus); src.start();
+      applyVozFx();
+      const src = vozPlay(ctx.currentTime, 0);
       src.onended = () => { if (vozPrev === src) { vozPrev = null; renderVoz(); } };
       vozPrev = src; renderVoz();
     });
@@ -1483,7 +1650,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       return;
     }
     if (!(dur > 0.2)) { vozBusy = ''; vozNote = 'Esa grabación está vacía.'; vozRaw = null; renderVoz(); return; }
-    state.voz = { name: String(file.name || 'Voz').slice(0, 60), dur, bar: at ? at.bar : state.song.cursor, off: 0, tune: state.voz ? state.voz.tune : 2 };
+    state.voz = { name: String(file.name || 'Voz').slice(0, 60), dur, bar: at ? at.bar : state.song.cursor, off: 0, tune: state.voz ? state.voz.tune : 2, fx: state.voz ? state.voz.fx : 'limpia' };
     const lead = !at && state.song.cursor === 0 ? state.expLead : 0; // grabada encima de la base que se sacó: se le quita el silencio del principio
     if (lead) { state.voz.off = -lead; vozNote = 'Ajuste fino a −' + lead + ' ms para que cuadre con la base que sacaste. Si no la grabaste encima de esa base, ponlo a 0.'; }
     vozRec = data.byteLength <= 25e6 ? { name: state.voz.name, data } : null;
@@ -1493,7 +1660,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     await retune();
   }
   async function restoreVoz(key) { // al abrir la página o un tema guardado
-    vozJob++; stopVoz(); vozRaw = null; vozBuf = null; vozDet = null; vozRec = null; vozBusy = ''; vozNote = '';
+    vozJob++; stopVoz(); vozRaw = null; vozBuf = null; vozLow = null; vozDet = null; vozRec = null; vozBusy = ''; vozNote = '';
     if (!state.voz) { renderVoz(); return; }
     const want = state.voz;
     const rec = ctx ? await idb.get(key) : null;
@@ -1516,7 +1683,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function removeVoz() {
     if (vozPrev) previewVoz();
     vozJob++; stopVoz();
-    state.voz = null; vozRaw = null; vozBuf = null; vozDet = null; vozRec = null; vozBusy = ''; vozNote = '';
+    state.voz = null; vozRaw = null; vozBuf = null; vozLow = null; vozDet = null; vozRec = null; vozBusy = ''; vozNote = '';
     idb.del('cur');
     save(); renderSong();
   }
@@ -1751,6 +1918,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       playDrum(slot, t);
     }
     if (state.on.acid) acidStep(acidCfg(), st, t, sd);
+    if (state.on.mel) melStep(melCfg(), st, t, sd);
     const deg = state.chords[bar];
     if (deg === null) return;
     if (state.on.chords) chordStep(state, deg, st, t, sd);
@@ -1767,7 +1935,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (!clip) return null; // número sin patrón todavía: silencio
     const ov = T.ov[L.id][bar];
     if (L.type === 'd') return { clip, pattern: ov ? Object.assign({}, clip.pattern, ov) : clip.pattern };
-    if (L.type === 'a') return { clip, cfg: ov ? Object.assign({}, clip, { pat: ov }) : clip };
+    if (L.type === 'a' || L.type === 'm') return { clip, cfg: ov ? Object.assign({}, clip, { pat: ov }) : clip };
     let rs = bar; // la rueda de 4 compases cuenta desde donde empieza el clip
     while (rs > 0 && lane[rs - 1] === vi) rs--;
     const base = clip.chords[(bar - rs) % BARS];
@@ -1787,6 +1955,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (!x) continue;
       if (L.type === 'd') { for (const slot of L.slots) if (x.pattern[slot][st]) playDrum(slot, t, x.clip.kit); continue; }
       if (L.type === 'a') { acidStep(x.cfg, st, t, sd); continue; }
+      if (L.type === 'm') { melStep(x.cfg, st, t, sd); continue; }
       if (x.deg === null) continue;
       if (L.type === 'c') chordStep(x.cfg, x.deg, st, t, sd); else bassStep(x.cfg, x.deg, st, t, sd);
     }
@@ -1972,8 +2141,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // ---------- Interfaz ----------
   const $ = id => document.getElementById(id);
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const pads = {}, rulers = { drums: [], bass: [], acid: [] };
-  let drumGrid = null, bassGrid = null, acidGrid = null;
+  const pads = {}, rulers = { drums: [], bass: [], acid: [], mel: [] };
+  let drumGrid = null, bassGrid = null, acidGrid = null, melGrid = null;
   const xyPads = [];
   let selSlot = null;      // compás de la rueda que se está editando
   const slotEls = [], chordPadEls = [], bassPadEls = [], liveChordEls = [];
@@ -2068,17 +2237,39 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
   function build() {
     const numRow = (el, label, onPick) => { // fila de ocho números
-      const lab = document.createElement('small'); lab.textContent = label; el.appendChild(lab);
+      if (label) { const lab = document.createElement('small'); lab.textContent = label; el.appendChild(lab); }
       for (let i = 0; i < NSLOTS; i++) { const b = document.createElement('button'); b.textContent = String(i + 1); b.dataset.n = i; el.appendChild(b); }
-      el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) onPick(+b.dataset.n); });
+      el.addEventListener('click', e => { const b = e.target.closest('button'); if (b && +b.dataset.n >= 0) onPick(+b.dataset.n); });
     };
-    for (const t of TYPES) { $('slots-' + t).style.setProperty('--c', TYPE_COLOR[t]); numRow($('slots-' + t), 'Patrón', n => setSlot(t, n)); }
+    for (const t of TYPES) {
+      const el = $('slots-' + t);
+      el.style.setProperty('--c', TYPE_COLOR[t]); numRow(el, '', n => setSlot(t, n));
+      const go = document.createElement('button'); // lleva los patrones de esta pestaña al arreglo
+      go.className = 'totema'; go.id = 'totema-' + t; go.textContent = 'Al tema'; go.dataset.n = '-1';
+      go.setAttribute('aria-label', 'Llevar los patrones de ' + TYPE_NAME[t] + ' al tema');
+      el.appendChild(go);
+    }
     numRow($('fill-nums'), 'Añadir', n => fillAdd(n));
     for (const f of FILL_LANES) { const b = document.createElement('button'); b.textContent = f[1]; b.dataset.l = f[0]; $('fill-lanes').appendChild(b); }
     $('fill-lanes').addEventListener('click', e => { const b = e.target.closest('button'); if (b) fillPick(b.dataset.l); });
     buildRuler($('ruler-drums'), rulers.drums);
     buildRuler($('ruler-bass'), rulers.bass);
     buildRuler($('ruler-acid'), rulers.acid);
+    buildRuler($('ruler-mel'), rulers.mel);
+    const melTry = v => { if (!playing) whenRunning(() => { melNote(melMidi(melCfg(), +v.slice(1)), ctx.currentTime, 0.4, state.mel.inst); }); };
+    melGrid = makeGrid($('mel-grid'), MEL_ROWS, { get: (v, s) => state.mel.pat[v][s], set: setMelCell, audition: melTry, label: melTry,
+      fill: (v, apply, text) => withUndo('Melodía, ' + melName(melCfg(), +v.slice(1)) + ': ' + text, apply) });
+    const mp = $('mel-pats');
+    for (const p of MEL_PATS) {
+      const b = document.createElement('button');
+      b.textContent = p.name; b.id = 'mpat-' + p.id;
+      b.addEventListener('click', () => withUndo('Melodía: ' + p.name + '.', () => { state.mel.pat = melPat(p); state.on.mel = true; }));
+      mp.appendChild(b);
+    }
+    const mr = document.createElement('button');
+    mr.textContent = 'Al azar'; mr.id = 'mpat-rnd';
+    mr.addEventListener('click', () => withUndo('Melodía al azar.', () => { state.mel.pat = randomMel(); state.on.mel = true; }));
+    mp.appendChild(mr);
     const acidTry = v => { // escuchar una nota suelta al pintarla
       const m = acidNoteAt(acidCfg(), 0, v);
       if (m !== null && !playing) whenRunning(() => { acidHit(m, ctx.currentTime, 0.2, false, false, false); });
@@ -2461,6 +2652,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       return { kit: state.kit, pattern };
     }
     if (type === 'a') return { key: state.key, mode: state.mode, oct: state.acid.oct, pat: acidRows(state.acid.pat) };
+    if (type === 'm') return { key: state.key, mode: state.mode, oct: state.mel.oct, inst: state.mel.inst, pat: melRows(state.mel.pat) };
     const harm = { key: state.key, mode: state.mode, chords: state.chords.slice() };
     if (type === 'c') return Object.assign(harm, { color: state.color, inst: state.inst, cpat: state.cpat });
     return Object.assign(harm, { bass: { r: state.bass.r.slice(), f: state.bass.f.slice(), o: state.bass.o.slice() }, bassSound: state.bassSound });
@@ -2471,6 +2663,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (type === 'd') return { kit: state.kit, pattern: j(state.pattern), mutes: j(state.mutes), preset: state.preset };
     if (type === 'c') return { chords: state.chords.slice(), color: state.color, inst: state.inst, cpat: state.cpat };
     if (type === 'b') return { bass: j(state.bass), bassSound: state.bassSound };
+    if (type === 'm') return { pat: melRows(state.mel.pat), oct: state.mel.oct, inst: state.mel.inst };
     return { pat: acidRows(state.acid.pat), oct: state.acid.oct };
   }
   function applySlot(type, x) {
@@ -2478,6 +2671,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (type === 'd') Object.assign(state, { kit: x.kit, pattern: j(x.pattern), mutes: j(x.mutes), preset: x.preset });
     else if (type === 'c') Object.assign(state, { chords: x.chords.slice(), color: x.color, inst: x.inst, cpat: x.cpat });
     else if (type === 'b') Object.assign(state, { bass: j(x.bass), bassSound: x.bassSound });
+    else if (type === 'm') state.mel = { pat: j(x.pat), oct: x.oct, inst: x.inst };
     else Object.assign(state.acid, { pat: j(x.pat), oct: x.oct });
   }
   const slotFilled = (type, n) => n === state.slot[type] || !!state.bank[type][n];
@@ -2487,6 +2681,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (!x) return null;
     if (type === 'd') { const pattern = {}; for (const sl of SLOTS) pattern[sl] = x.mutes[sl] ? row16() : x.pattern[sl]; return { kit: x.kit, pattern }; }
     if (type === 'a') return { key: state.key, mode: state.mode, oct: x.oct, pat: x.pat };
+    if (type === 'm') return { key: state.key, mode: state.mode, oct: x.oct, inst: x.inst, pat: x.pat };
     if (type === 'c') return { key: state.key, mode: state.mode, chords: x.chords, color: x.color, inst: x.inst, cpat: x.cpat };
     return { key: state.key, mode: state.mode, chords: state.chords, bass: x.bass, bassSound: x.bassSound };
   }
@@ -2513,7 +2708,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     setHint('Solo hay un patrón de ' + TYPE_NAME[type] + '. Crea más en su pestaña tocando los números del 1 al 8.');
   }
   function renderSlots() {
-    for (const t of TYPES) $('slots-' + t).querySelectorAll('button').forEach((b, i) => {
+    for (const t of TYPES) $('slots-' + t).querySelectorAll('button:not(.totema)').forEach((b, i) => {
       const on = i === state.slot[t], has = slotFilled(t, i);
       b.classList.toggle('has', has);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -2537,7 +2732,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   function compactTema() { // quita variantes sin usar, así las letras no se disparan
     const T = state.tema;
-    for (const type of ['d', 'c', 'b', 'a']) {
+    for (const type of TYPES) {
       const lanes = TLANES.filter(L => L.type === type), used = new Set(), map = {}, next = [];
       lanes.forEach(L => T.lanes[L.id].forEach(v => { if (v !== null) used.add(v); }));
       T.clips[type].forEach((c, i) => { if (used.has(i)) { map[i] = next.length; next.push(c); } });
@@ -2552,6 +2747,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       ['d', 'Batería', '#FF5A2E', KITS[state.kit].name + ' · ' + hits + ' golpes por compás'],
       ['c', 'Acordes', '#FF6AA8', state.chords.map(d => (d === null ? '—' : chordInfo(d).name)).join('  ') + ' · ' + INST[state.inst].name],
       ['b', 'Bajo', '#4DB5FF', BASS_SOUNDS[state.bassSound].name + ' · ' + notes + ' notas por compás'],
+      ['m', 'Melodía', MEL_COLOR, INST[state.mel.inst].name + ' · ' + MEL_ROWS.reduce((n, r) => n + state.mel.pat[r.id].filter((v, i, a) => v && !(i && a[i - 1])).length, 0) + ' notas por compás'],
       ['a', 'Ácido', ACID_COLOR, ACID_OCTS[state.acid.oct] + ' · ' + ACID_ROWS.reduce((n, r) => n + state.acid.pat[r.id].filter(Boolean).length, 0) + ' notas por compás'],
     ];
     const tpl = songEndBar() ? '' : '<button class="tpl" id="tema-tpl">Plantilla hard techno · 32 compases para empezar</button>';
@@ -2567,6 +2763,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (L.type === 'd') return !L.slots.some(sl => !state.mutes[sl] && state.pattern[sl].some(Boolean));
     if (L.type === 'c') return state.chords.every(d => d === null);
     if (L.type === 'a') return !ACID_ROWS.some(r => state.acid.pat[r.id].some(Boolean));
+    if (L.type === 'm') return !MEL_ROWS.some(r => state.mel.pat[r.id].some(Boolean));
     return !['r', 'f', 'o'].some(k => state.bass[k].some(Boolean));
   }
   function copyClip(L, v, bar) {
@@ -2583,12 +2780,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     for (let n = 0; n < NSLOTS && free < 0; n++) if (!slotFilled(L.type, n)) free = n;
     if (ov && L.type === 'd') Object.assign(c.pattern, JSON.parse(JSON.stringify(ov)));
     if (ov && L.type === 'b') c.bass = JSON.parse(JSON.stringify(ov));
-    if (ov && L.type === 'a') c.pat = JSON.parse(JSON.stringify(ov));
+    if (ov && (L.type === 'a' || L.type === 'm')) c.pat = JSON.parse(JSON.stringify(ov));
     withUndo(free < 0 ? 'Compás copiado encima de tu patrón de ahora (no quedan números libres).' : 'Compás copiado al patrón ' + (free + 1) + '. Píntalo donde quieras.', () => {
       if (free >= 0) switchSlot(L.type, free);
       if (L.type === 'd') Object.assign(state, { pattern: c.pattern, kit: c.kit, mutes: {}, preset: null });
       else if (L.type === 'c') Object.assign(state, { key: c.key, mode: c.mode, chords: c.chords, color: c.color, inst: c.inst, cpat: c.cpat });
       else if (L.type === 'a') { Object.assign(state, { key: c.key, mode: c.mode }); Object.assign(state.acid, { pat: c.pat, oct: c.oct }); }
+      else if (L.type === 'm') { Object.assign(state, { key: c.key, mode: c.mode }); state.mel = { pat: c.pat, oct: c.oct, inst: c.inst }; }
       else Object.assign(state, { bass: c.bass, bassSound: c.bassSound });
       loadCurrent();
     });
@@ -2613,7 +2811,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // --- Rellenar: una secuencia de números (1, 2, 3…) repartida por una pista desde el cursor
   const FILL_LANES = [
     ['a', 'Ácido', 'a', ['a']], ['D', 'Batería entera', 'd', ['k', 's', 'h', 'p']], ['k', 'Bombo', 'd', ['k']], ['s', 'Caja', 'd', ['s']],
-    ['h', 'HH', 'd', ['h']], ['p', 'Perc', 'd', ['p']], ['c', 'Acordes', 'c', ['c']], ['b', 'Bajo', 'b', ['b']],
+    ['h', 'HH', 'd', ['h']], ['p', 'Perc', 'd', ['p']], ['c', 'Acordes', 'c', ['c']], ['b', 'Bajo', 'b', ['b']], ['m', 'Melodía', 'm', ['m']],
   ];
   const FILL_PER = [1, 2, 4, 8];
   const fill = { lane: 'a', seq: [], per: 1, note: '', from: null };
@@ -2664,6 +2862,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (playing) stop();
     const txt = seq.map(n => (n === null ? '–' : n + 1)).join(' · ');
     closeSheet();
+    if (state.tab !== 'tema') goTab('tema'); // venías de «Al tema»: se ve dónde ha quedado
     withUndo(f[1] + ' con ' + txt + ': compases ' + (start + 1) + ' a ' + end + '.', () => {
       const lanes = TLANES.filter(L => f[3].includes(L.id));
       for (let b = start; b < end; b++) {
@@ -2859,6 +3058,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('voz-ctl').hidden = !v;
     if (!v) return;
     $('voz-tune').lastElementChild.textContent = TUNES[v.tune];
+    $('voz-fx').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.fx === fxOf().id ? 'true' : 'false'));
     $('voz-play').lastElementChild.textContent = vozPrev ? 'Parar' : 'Oír sola';
     $('voz-bar').textContent = String(v.bar + 1);
     $('voz-off').textContent = (v.off > 0 ? '+' : '') + v.off + ' ms';
@@ -2982,6 +3182,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('bar-sub').textContent = L.type === 'c'
       ? 'Toca un acorde: cambia solo en este compás y el bajo le sigue. Mantén y mueve el dedo a los lados para estirarlo.'
       : L.type === 'a' ? 'Una nota por paso; ACEN la marca y LIGA la une con la siguiente. Solo cambia este compás.'
+      : L.type === 'm' ? 'Una nota por paso; pasos seguidos en la misma fila hacen una nota larga. Solo cambia este compás.'
       : 'Pinta los pasos: lo que cambies solo suena en este compás.';
     renderBarEdit();
     $('bar-back').hidden = false; $('bar-sheet').hidden = false;
@@ -3053,18 +3254,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       return;
     }
     // Batería y bajo: una rejilla de 16 pasos solo para este compás
-    const isBass = L.type === 'b', isAcid = L.type === 'a';
-    const excl = isBass ? BASS_ROWS : isAcid ? ACID_ROWS : []; // filas de altura: una nota por paso
+    const isBass = L.type === 'b', isMel = L.type === 'm', isAcid = L.type === 'a' || isMel;
+    const melDefs = isMel ? MEL_ROWS.map(r => ({ id: r.id, deg: r.deg, color: r.color, code: melName(clip, r.deg), name: 'nota ' + melName(clip, r.deg) })) : null;
+    const excl = isBass ? BASS_ROWS : isMel ? MEL_ROWS : isAcid ? ACID_ROWS : []; // filas de altura: una nota por paso
     const orig = isBass ? clip.bass : isAcid ? clip.pat : Object.fromEntries(L.slots.map(sl => [sl, clip.pattern[sl]]));
     const cur = () => T.ov[L.id][bar] || orig;
     const own = () => (T.ov[L.id][bar] = T.ov[L.id][bar] || JSON.parse(JSON.stringify(orig)));
     const kit = KITS[clip.kit || state.kit];
-    const defs = isBass ? BASS_ROWS : isAcid ? ACID_ALL : L.slots.map(sl => ({ id: sl, color: SLOT_COLOR[sl], code: kit.slots[sl][1], name: kit.slots[sl][0] }));
+    const defs = isBass ? BASS_ROWS : isMel ? melDefs : isAcid ? ACID_ALL : L.slots.map(sl => ({ id: sl, color: SLOT_COLOR[sl], code: kit.slots[sl][1], name: kit.slots[sl][0] }));
     const name = id => defs.find(r => r.id === id).name;
     const seq = document.createElement('div'); seq.className = 'seq';
     const el = document.createElement('div'); el.className = isAcid ? 'grid' : 'grid tall'; el.id = 'bar-grid';
     seq.appendChild(el); body.appendChild(seq);
     const audition = id => whenRunning(() => {
+      if (isMel) { if (!playing && !barLoop) melNote(melMidi(clip, +id.slice(1)), ctx.currentTime, 0.4, clip.inst); return; }
       if (isAcid) { const m = acidNoteAt(clip, 0, id); if (m !== null && !playing) acidHit(m, ctx.currentTime, 0.2, false, false, false); return; }
       if (!isBass) { playDrum(id, ctx.currentTime, clip.kit); return; }
       const now = temaBar(L, bar), deg = now.deg === null ? 0 : now.deg;
@@ -3268,7 +3471,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     });
   }
   function renderMix() {
-    for (const k of ['drums', 'chords', 'bass', 'acid', 'voz', 'vinyl']) {
+    for (const k of ['drums', 'chords', 'bass', 'mel', 'acid', 'voz', 'vinyl']) {
       const v = Math.round(state.mix[k] * 100);
       $('mix-' + k).value = v;
       $('mix-' + k + '-out').textContent = v;
@@ -3297,7 +3500,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('bpm-val').textContent = state.bpm;
     $('swing-val').textContent = SWING[state.swing].label;
     $('rec').setAttribute('aria-pressed', state.rec ? 'true' : 'false');
-    renderTabs(); renderSlots(); renderDrums(); renderChords(); renderBass(); renderAcid(); renderMix(); renderSong(); renderTransport();
+    renderTabs(); renderSlots(); renderDrums(); renderChords(); renderBass(); renderMel(); renderAcid(); renderMix(); renderSong(); renderTransport();
     applyMix();
   }
 
@@ -3306,14 +3509,16 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       const o = shownStep % STEPS;
       for (const s of SLOTS) drumGrid.cells[s][o].classList.remove('now');
       for (const r of BASS_ROWS) bassGrid.cells[r.id][o].classList.remove('now');
-      rulers.drums[o].classList.remove('now'); rulers.bass[o].classList.remove('now'); rulers.acid[o].classList.remove('now');
+      rulers.drums[o].classList.remove('now'); rulers.bass[o].classList.remove('now'); rulers.acid[o].classList.remove('now'); rulers.mel[o].classList.remove('now');
+      for (const r of MEL_ROWS) melGrid.cells[r.id][o].classList.remove('now');
       for (const r of ACID_ALL) acidGrid.cells[r.id][o].classList.remove('now');
     }
     shownStep = step;
     const bar = step < 0 ? -1 : Math.floor(step / STEPS), st = step % STEPS;
     slotEls.forEach((el, i) => el.style.setProperty('--p', i === bar ? (st + 1) / STEPS : 0));
     if (step < 0) return;
-    rulers.drums[st].classList.add('now'); rulers.bass[st].classList.add('now'); rulers.acid[st].classList.add('now');
+    rulers.drums[st].classList.add('now'); rulers.bass[st].classList.add('now'); rulers.acid[st].classList.add('now'); rulers.mel[st].classList.add('now');
+    for (const r of MEL_ROWS) melGrid.cells[r.id][st].classList.add('now');
     for (const r of ACID_ALL) acidGrid.cells[r.id][st].classList.add('now');
     for (const r of BASS_ROWS) bassGrid.cells[r.id][st].classList.add('now');
     for (const s of SLOTS) {
@@ -3352,6 +3557,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         if (selSlot !== null) return 'Compás ' + (selSlot + 1) + ': toca un acorde para ponerlo en la rueda.';
         return 'Toca un compás de la rueda para cambiarlo. Mantén un pad y mueve el dedo a los lados para estirar el acorde.';
       case 'bass': return 'El bajo sigue la raíz de cada acorde. Pinta cuándo suena. Doble toque en el nombre de una fila la rellena.';
+      case 'mel': return 'Pinta la melodía: una nota por paso, y arrastra en la misma fila para alargarla. Las notas son las del tono (' + modeLabel() + ').';
       case 'acid': return 'Pinta una nota por paso, con acentos y ligados. Doble toque en el nombre de una fila la rellena. Mueve el dedo por la pantalla para abrir el filtro.';
       case 'mix': return 'Ajusta cuánto suena cada pista.';
       case 'tema':
@@ -3547,6 +3753,36 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
 
   // --- Bajo
+  function setMelCell(v, s, on) {
+    const p = state.mel.pat;
+    if (p[v][s] === on) return;
+    if (on) for (const r of MEL_ROWS) if (r.id !== v && p[r.id][s]) { p[r.id][s] = false; melGrid.renderCell(r.id, s, 'nota'); }
+    p[v][s] = on;
+    melGrid.renderCell(v, s, 'nota ' + melName(melCfg(), +v.slice(1)));
+    save(); if (state.tab === 'tema') renderBrush();
+  }
+  function randomMel() { // paseo por la escala con notas de distinta duración
+    const p = melRows(null);
+    let deg = [0, 2, 4][Math.floor(Math.random() * 3)], st = 0;
+    while (st < STEPS) {
+      const len = [1, 1, 2, 2, 2, 3, 4][Math.floor(Math.random() * 7)];
+      if (Math.random() < 0.82) for (let i = 0; i < len && st + i < STEPS; i++) p['m' + deg][st + i] = true;
+      st += len + (Math.random() < 0.3 ? 1 : 0); // a veces deja un hueco para que respire
+      deg = Math.min(7, Math.max(0, deg + [-2, -1, -1, 1, 1, 2, 3, -3][Math.floor(Math.random() * 8)]));
+    }
+    return p;
+  }
+  function renderMel() {
+    const cfg = melCfg();
+    $('mel-inst').lastElementChild.textContent = INST[state.mel.inst].name;
+    $('mel-oct').lastElementChild.textContent = MEL_OCTS[state.mel.oct];
+    setToggle('mel-on', state.on.mel, 'Suena', 'Callada');
+    for (const r of MEL_ROWS) {
+      const nm = melName(cfg, r.deg);
+      melGrid.labs[r.id].textContent = nm; melGrid.labs[r.id].setAttribute('aria-label', 'Escuchar la nota ' + nm);
+      for (let st = 0; st < STEPS; st++) melGrid.renderCell(r.id, st, 'nota ' + nm);
+    }
+  }
   function setBassCell(v, s, on) {
     if (state.bass[v][s] === on) return;
     if (on) for (const r of BASS_ROWS) if (r.id !== v && state.bass[r.id][s]) { state.bass[r.id][s] = false; bassGrid.renderCell(r.id, s, r.name); }
@@ -3653,9 +3889,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('live-all').addEventListener('click', () => { state.live.all = !state.live.all; renderLive(); save(); });
     // Guardar tema, voz y borrar todo
     $('tema-fill').addEventListener('click', () => {
-      const guess = { drums: 'D', chords: 'c', bass: 'b', acid: 'a' }[lastTab];
+      const guess = { drums: 'D', chords: 'c', bass: 'b', mel: 'm', acid: 'a' }[lastTab];
       if (guess && fill.from !== lastTab) { fill.from = lastTab; fillPick(guess); } // propone la pista de la pestaña de la que vienes
       fill.note = ''; renderFill(); openSheet('fill');
+    });
+    for (const t of TYPES) $('totema-' + t).addEventListener('click', () => { // «Al tema»: la hoja de Rellenar ya con esta pista y sus patrones puestos en orden
+      fill.lane = { d: 'D', c: 'c', b: 'b', m: 'm', a: 'a' }[t]; fill.from = lastTab; fill.per = t === 'c' ? 4 : 1; fill.note = '';
+      fill.seq = [];
+      for (let n = 0; n < NSLOTS; n++) if (slotFilled(t, n)) fill.seq.push(n);
+      renderFill(); openSheet('fill');
     });
     $('fill-done').addEventListener('click', closeSheet);
     $('fill-all').addEventListener('click', () => {
@@ -3676,11 +3918,25 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('tema-save').addEventListener('click', () => { saveNote = ''; openSheet('save'); refreshTemas(); });
     $('save-done').addEventListener('click', closeSheet);
     $('save-form').addEventListener('submit', e => { e.preventDefault(); $('save-name').blur(); saveTema($('save-name').value); });
-    $('tema-voz').addEventListener('click', () => { renderVoz(); openSheet('voz'); if (vozRaw && vozFor !== tuneKey() && !vozBusy) retune(); });
+    $('tema-voz').addEventListener('click', () => { renderVoz(); openSheet('voz'); if (vozRaw && vozStale() && !vozBusy) retune(); });
     $('voz-done').addEventListener('click', closeSheet);
     $('voz-mic').addEventListener('click', micStart);
     $('voz-mon').addEventListener('click', () => { state.monitor = !state.monitor; if (mic) mic.mon.gain.value = state.monitor ? state.mix.voz : 0; save(); renderVoz(); });
     $('voz-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importVoz(f); });
+    for (const f of VOZ_FX) {
+      const b = document.createElement('button');
+      b.textContent = f.name; b.dataset.fx = f.id; b.id = 'vfx-' + f.id;
+      $('voz-fx').appendChild(b);
+    }
+    $('voz-fx').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || !state.voz) return;
+      const f = VOZ_FX.find(x => x.id === b.dataset.fx);
+      state.voz.fx = f.id;
+      if (f.tune !== undefined) state.voz.tune = f.tune; // cada efecto trae su afinado; luego se puede cambiar
+      save(); renderVoz(); applyVozFx();
+      if (vozStale()) { if (vozPrev) previewVoz(); retune(); }
+    });
     $('voz-tune').addEventListener('click', () => { state.voz.tune = (state.voz.tune + 1) % 3; if (vozPrev) previewVoz(); save(); renderVoz(); retune(); });
     $('voz-play').addEventListener('click', () => { if (playing) stop(); previewVoz(); });
     $('voz-del').addEventListener('click', removeVoz);
@@ -3849,6 +4105,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       else if (state.tab === 'chords') withUndo('Rueda vaciada.', () => { state.chords = [null, null, null, null]; selSlot = 0; });
       else if (state.tab === 'bass') withUndo('Bajo borrado.', () => { state.bass = { r: row16(), f: row16(), o: row16() }; });
       else if (state.tab === 'acid') withUndo('Línea de ácido borrada.', () => { state.acid.pat = acidRows(null); });
+      else if (state.tab === 'mel') withUndo('Melodía borrada.', () => { state.mel.pat = melRows(null); });
       else if (state.tab === 'live') {
         if (playing) stop();
         if (!state.song.ev.length) { liveIdx = 0; liveLast = null; renderLive(); setHint('La canción ya está vacía. Armonía vuelve al primer compás.'); }
@@ -3900,6 +4157,14 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       renderChords(); save(); setHint();
     });
     $('chords-on').addEventListener('click', () => { state.on.chords = !state.on.chords; renderChords(); save(); });
+    $('mel-inst').addEventListener('click', () => {
+      state.mel.inst = MEL_ORDER[(MEL_ORDER.indexOf(state.mel.inst) + 1) % MEL_ORDER.length];
+      const cfg = melCfg();
+      loadInst(state.mel.inst).then(() => { if (!playing && state.tab === 'mel' && state.mel.inst === cfg.inst) whenRunning(() => { melNote(melMidi(cfg, 0), ctx.currentTime, 0.5, cfg.inst); melNote(melMidi(cfg, 4), ctx.currentTime + 0.28, 0.6, cfg.inst); }); });
+      renderMel(); save(); setHint();
+    });
+    $('mel-oct').addEventListener('click', () => { state.mel.oct = (state.mel.oct + 1) % 3; renderMel(); save(); });
+    $('mel-on').addEventListener('click', () => { state.on.mel = !state.on.mel; renderMel(); save(); });
     $('chords-rand').addEventListener('click', randomProg);
     $('bass-sound').addEventListener('click', nextBassSound);
     $('bass-on').addEventListener('click', () => { state.on.bass = !state.on.bass; renderBass(); save(); });
@@ -3914,7 +4179,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (nb) cycleSlot(nb.dataset.slot);
     });
 
-    for (const k of ['drums', 'chords', 'bass', 'acid', 'voz', 'vinyl']) {
+    for (const k of ['drums', 'chords', 'bass', 'mel', 'acid', 'voz', 'vinyl']) {
       $('mix-' + k).addEventListener('input', e => {
         state.mix[k] = Math.min(1, Math.max(0, e.target.value / 100));
         $('mix-' + k + '-out').textContent = Math.round(state.mix[k] * 100);
