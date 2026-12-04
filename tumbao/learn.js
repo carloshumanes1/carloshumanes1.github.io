@@ -65,7 +65,7 @@
         while (job.t < ctx.currentTime + 0.12) {
           if (spec.once && job.n >= bars * 16 * spec.once) { clearInterval(job.timer); loopJob = null; seqTimers.push(setTimeout(() => { if (liveBtn) { liveBtn.classList.remove('on'); liveBtn = null; } root.querySelectorAll('.now').forEach(x => x.classList.remove('now')); }, 300)); return; }
           const st = job.n % 16, bar = Math.floor(job.n / 16) % bars, t = job.t + (st % 2 ? sd * (spec.swing || 0) : 0);
-          if (L.d) for (const s in job.rows) if (job.rows[s][st] && (!spec.active || spec.active.has(s))) A.playDrum(s, t, spec.kit);
+          if (L.d) for (const s in job.rows) if (job.rows[s][st] && (!spec.active || spec.active.has(s))) A.playDrum(s, t, spec.kit, true);
           if (C) {
             const alt = C.alts && C.alts[bar], cfg = { key: C.key, mode: alt ? (C.mode === 'maj' ? 'min' : 'maj') : C.mode, color: C.color, inst: C.inst, cpat: C.cpat };
             if (L.c) A.chordStep(cfg, C.degs[bar], st, t, sd);
