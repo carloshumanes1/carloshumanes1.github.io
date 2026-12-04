@@ -340,6 +340,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .pad.empty { --c: var(--cell); color: var(--muted); }
 .pad.inkpad { --c: var(--ink); color: var(--bg); }
 .pad.cur { outline: 3px solid var(--ink); outline-offset: 1px; }
+.pad.sug { outline: 4px solid #FFE45C; outline-offset: 1px; box-shadow: 0 0 0 7px rgba(255, 228, 92, 0.4); } /* el acorde que pide la canción */
+.jam { margin: 0; flex: none; font-weight: 700; font-size: 15px; }
+.jam[hidden], #can-ctl[hidden] { display: none; }
+#can-ctl { display: flex; flex-direction: column; gap: 8px; }
+#can-status, #can-info, #can-mixnote { margin: 0; }
 .pad.wide { grid-column: span 2; }
 .pad.wide b { font-size: min(4.8vw, 21px); }
 .pads.strip { flex: none; min-height: 0; max-height: none; height: 60px; grid-template-rows: 1fr; }
@@ -423,6 +428,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .sheet .chips { margin: 0 -14px; padding: 0 14px; }
 .brush .num { font-weight: 700; font-size: 11px; height: 24px; padding: 0 9px; border-radius: 9px; background: var(--c); color: #14172B; white-space: nowrap; }
 .opts.five .opt span { font-size: 12.5px; padding: 0 2px; }
+.opts.six { grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.opts.six .opt { padding-left: 0; padding-right: 0; }
+.opts.six .opt span { font-size: 11.5px; letter-spacing: -0.02em; }
+.opts.six .opt small { font-size: 8px; }
+.opts.one { grid-template-columns: 1fr; }
 .opts.five .opt small, .opts.four .opt small { font-size: 8.5px; }
 #tool-acid[aria-pressed="true"] { background: #C6F032; border-color: #C6F032; color: #14172B; }
 .xy-wrap { display: grid; grid-template-columns: 1fr 64px; gap: 6px; flex: none; }
@@ -539,8 +549,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
   <!-- Directo: todo a mano, sin secuenciador -->
   <section class="panel" id="panel-live" role="tabpanel" aria-labelledby="tab-live" hidden>
-    <div class="opts four">
+    <div class="opts five">
       <button class="opt" id="live-all"><small class="cap">Toco con</small><span></span></button>
+      <button class="opt" id="live-can"><small class="cap">Tu música</small><span>Canción</span></button>
       <button class="opt" id="song-metro" aria-pressed="true"><small class="cap">Metrónomo</small><span></span></button>
       <button class="opt" id="song-undo"><small class="cap">Última toma</small><span>Deshacer</span></button>
       <button class="opt" id="live-more" aria-expanded="false" aria-controls="live-opts"><small class="cap">Ajustes</small><span>Ver</span></button>
@@ -574,6 +585,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       </div>
     </div>
     <p class="hint" data-hint aria-live="polite"></p>
+    <p class="jam" id="jam-now" aria-live="polite" hidden></p>
     <div id="live-glide" hidden>
       <div class="opts">
         <button class="opt" id="glide-snd"><small class="cap">Sonido</small><span></span></button>
@@ -601,11 +613,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <button class="opt" id="tema-dup"><small class="cap">Todo ×2</small><span>Duplicar</span></button>
       <button class="opt tool" id="tool-acid" aria-pressed="false"><small class="cap">En vivo</small><span>Ácido</span></button>
     </div>
-    <div class="opts five" role="group" aria-label="Tema">
-      <button class="opt" id="tema-plant"><small class="cap">Canción</small><span>Plantilla</span></button>
-      <button class="opt" id="tema-fill"><small class="cap">1 · 2 · 3 · 4</small><span>Rellenar</span></button>
-      <button class="opt" id="tema-save"><small class="cap">Mis temas</small><span>Guardar</span></button>
-      <button class="opt" id="tema-voz"><small class="cap">Y audio</small><span>Voz</span></button>
+    <div class="opts six" role="group" aria-label="Tema">
+      <button class="opt" id="tema-plant"><small class="cap">Forma</small><span>Plantilla</span></button>
+      <button class="opt" id="tema-fill"><small class="cap">1 · 2 · 3</small><span>Rellenar</span></button>
+      <button class="opt" id="tema-can"><small class="cap">Fondo</small><span>Canción</span></button>
+      <button class="opt" id="tema-save"><small class="cap">Temas</small><span>Guardar</span></button>
+      <button class="opt" id="tema-voz"><small class="cap">Audio</small><span>Voz</span></button>
       <button class="opt" id="tema-wipe" aria-label="Borrar todo y empezar de cero"><small class="cap">De cero</small><span>Vaciar</span></button>
     </div>
     <div class="tema">
@@ -720,6 +733,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <div class="fader"><label for="mix-bass">Bajo</label><input type="range" id="mix-bass" min="0" max="100" step="1"><output id="mix-bass-out" for="mix-bass"></output></div>
       <div class="fader"><label for="mix-mel">Melodía</label><input type="range" id="mix-mel" min="0" max="100" step="1"><output id="mix-mel-out" for="mix-mel"></output></div>
       <div class="fader"><label for="mix-acid">Ácido</label><input type="range" id="mix-acid" min="0" max="100" step="1"><output id="mix-acid-out" for="mix-acid"></output></div>
+      <div class="fader"><label for="mix-can">Canción</label><input type="range" id="mix-can" min="0" max="100" step="1"><output id="mix-can-out" for="mix-can"></output></div>
       <div class="fader"><label for="mix-voz">Voz</label><input type="range" id="mix-voz" min="0" max="100" step="1"><output id="mix-voz-out" for="mix-voz"></output></div>
       <div class="fader"><label for="mix-vinyl">Vinilo</label><input type="range" id="mix-vinyl" min="0" max="100" step="1"><output id="mix-vinyl-out" for="mix-vinyl"></output></div>
     </div>
@@ -788,6 +802,34 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     <button class="opt" id="fill-loop"><small class="cap">Repitiéndola</small><span>Hasta el final</span></button>
   </div>
 </section>
+<section class="sheet" id="can-sheet" role="dialog" aria-modal="true" aria-labelledby="can-title" hidden>
+  <header>
+    <h2 id="can-title"><small>Tu música</small>Canción</h2>
+    <button class="btn" id="can-done">Cerrar</button>
+  </header>
+  <p id="can-info"></p>
+  <input class="vh" id="can-file" type="file" accept="audio/*,video/*">
+  <label class="filebtn" for="can-file" id="can-pick">Elegir canción</label>
+  <p id="can-status" aria-live="polite"></p>
+  <div id="can-ctl" hidden>
+    <div class="opts four">
+      <button class="opt" id="can-half"><small class="cap">Tempo</small><span>Mitad</span></button>
+      <button class="opt" id="can-double"><small class="cap">Tempo</small><span>Doble</span></button>
+      <button class="opt" id="can-shift"><small class="cap">El «uno»</small><span>Mover</span></button>
+      <button class="opt" id="can-rel"><small class="cap">Tono</small><span></span></button>
+    </div>
+    <div class="opts two">
+      <button class="opt" id="can-on" aria-pressed="true"><small class="cap">La canción</small><span>Suena</span></button>
+      <button class="opt" id="can-del"><small class="cap">Pista</small><span>Quitar canción</span></button>
+    </div>
+    <h3>Qué hago con ella</h3>
+    <button class="filebtn" id="can-jam">Tocar acordes encima</button>
+    <button class="filebtn" id="can-make">Sacar su bajo y su melodía · mi versión</button>
+  </div>
+  <h3>Música de otra app</h3>
+  <div class="opts one"><button class="opt" id="can-mix" aria-pressed="false"><small class="cap">Spotify, Apple Music… mientras toco</small><span></span></button></div>
+  <p id="can-mixnote">Para tocar encima de otra app: pon «Siguen sonando», dale al play allí y vuelve. Así Tumbao no oye esa música, así que el tono lo eliges tú en Acordes. En iPhone, con el interruptor de silencio puesto, Tumbao deja de sonar en este modo.</p>
+</section>
 <section class="sheet" id="tpl-sheet" role="dialog" aria-modal="true" aria-labelledby="tpl-title" hidden>
   <header>
     <h2 id="tpl-title"><small>Tema</small>Plantilla de canción</h2>
@@ -844,6 +886,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 </section>
 
 <script src="autotune.js"></script>
+<script src="songscan.js"></script>
 <script>
 (() => {
   'use strict';
@@ -1127,6 +1170,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     { id: 'eco', name: 'Eco largo', hp: 100, lp: 13000, drive: 0, rev: 0.12, revT: 1.6, dly: 0.5, steps: 6, fb: 0.62, low: 0, main: 1 },
   ];
   const fxOf = () => VOZ_FX.find(f => state.voz && f.id === state.voz.fx) || VOZ_FX[0];
+  function sanitizeCan(c) { // la canción de fondo: aquí solo dónde cae su compás; el audio va aparte
+    const num = n => typeof n === 'number' && isFinite(n);
+    if (!c || typeof c !== 'object' || !(c.dur > 0) || !num(c.beat) || c.beat < 0.25 || c.beat > 1.3 || !num(c.t0)) return null;
+    return { name: String(c.name || 'Canción').slice(0, 60), dur: Math.min(900, +c.dur), beat: c.beat, t0: Math.min(3, Math.max(0, c.t0)), shift: Number.isInteger(c.shift) && c.shift >= 0 && c.shift < 8 ? c.shift : 0, on: c.on !== false };
+  }
   function sanitizeVoz(v) { // la pista de voz: aquí solo sus ajustes, el audio va aparte
     if (!v || typeof v !== 'object' || !(v.dur > 0)) return null;
     const int = (n, lo, hi, d) => (Number.isInteger(n) && n >= lo && n <= hi ? n : d);
@@ -1214,12 +1262,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       on: { chords: true, bass: true, acid: true, mel: true },
       acid: defaultAcid(), mel: defaultMel(),
       live: { latch: true, withBass: true, all: false, glide: false }, glide: defaultGlide(),
-      voz: null, expLead: 0, monitor: true,
+      voz: null, expLead: 0, monitor: true, can: null, mixOthers: false,
       // Canción: eventos grabados en Directo. p y d van en semicorcheas desde el compás 1
       song: { ev: [], mute: {}, quant: 1, metro: true, cursor: 0 },
       tema: emptyTema(),
       bank: emptyBank().bank, slot: emptyBank().slot,
-      mix: { drums: 0.9, chords: 0.75, bass: 0.85, acid: 0.8, mel: 0.8, voz: 0.9, vinyl: 0.35, vinylOn: false },
+      mix: { drums: 0.9, chords: 0.75, bass: 0.85, acid: 0.8, mel: 0.8, voz: 0.9, can: 0.8, vinyl: 0.35, vinylOn: false },
     };
   }
   const clamp01 = (n, d) => (typeof n === 'number' && n >= 0 && n <= 1 ? n : d);
@@ -1234,7 +1282,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       const a = src[slot] || src[alias[slot]];
       if (Array.isArray(a)) for (let i = 0; i < STEPS; i++) s.pattern[slot][i] = !!a[i];
     }
-    s.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(Number(raw.bpm) || d.bpm)));
+    s.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round((Number(raw.bpm) || d.bpm) * 1000) / 1000)); // con decimales solo cuando lo marca una canción
     s.swing = [0, 1, 2].includes(raw.swing) ? raw.swing : 0;
     s.rec = !!raw.rec;
     s.mutes = {};
@@ -1246,6 +1294,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (raw.live && typeof raw.live === 'object') s.live = { latch: raw.live.latch !== false, withBass: raw.live.withBass !== false, all: !!raw.live.all, glide: !!raw.live.glide };
     s.glide = sanitizeGlide(raw.glide);
     s.voz = sanitizeVoz(raw.voz);
+    s.can = sanitizeCan(raw.can); s.mixOthers = !!raw.mixOthers;
+    if (!s.can) s.bpm = Math.round(s.bpm);
     s.monitor = raw.monitor !== false;
     s.expLead = Number.isInteger(raw.expLead) && raw.expLead >= 0 && raw.expLead <= 2000 ? raw.expLead : 0;
     if (raw.song && typeof raw.song === 'object' && Array.isArray(raw.song.ev)) {
@@ -1278,7 +1328,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (raw.on) s.on = { chords: raw.on.chords !== false, bass: raw.on.bass !== false, acid: raw.on.acid !== false, mel: raw.on.mel !== false };
     s.acid = sanitizeAcid(raw.acid);
     s.mel = sanitizeMel(raw.mel);
-    if (raw.mix) s.mix = { drums: clamp01(raw.mix.drums, d.mix.drums), chords: clamp01(raw.mix.chords, d.mix.chords), bass: clamp01(raw.mix.bass, d.mix.bass), acid: clamp01(raw.mix.acid, d.mix.acid), mel: clamp01(raw.mix.mel, d.mix.mel), voz: clamp01(raw.mix.voz, d.mix.voz), vinyl: clamp01(raw.mix.vinyl, d.mix.vinyl), vinylOn: !!raw.mix.vinylOn };
+    if (raw.mix) s.mix = { drums: clamp01(raw.mix.drums, d.mix.drums), chords: clamp01(raw.mix.chords, d.mix.chords), bass: clamp01(raw.mix.bass, d.mix.bass), acid: clamp01(raw.mix.acid, d.mix.acid), mel: clamp01(raw.mix.mel, d.mix.mel), can: clamp01(raw.mix.can, d.mix.can), voz: clamp01(raw.mix.voz, d.mix.voz), vinyl: clamp01(raw.mix.vinyl, d.mix.vinyl), vinylOn: !!raw.mix.vinylOn };
     return s;
   }
 
@@ -1335,7 +1385,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const keyLabel = () => noteName(state.key) + (state.mode === 'min' ? 'm' : '');
 
   // ---------- Audio ----------
-  let ctx = null, master = null, synthBus = null, drumBus = null, chordBus = null, bassBus = null, vinylBus = null, acidBus = null, vozBus = null, melBus = null;
+  let ctx = null, master = null, synthBus = null, drumBus = null, chordBus = null, bassBus = null, vinylBus = null, acidBus = null, vozBus = null, melBus = null, canBus = null;
   let vfx = null; // cadena de efectos de la voz
   let acid = null; // la voz del ácido: un solo oscilador que no se apaga, como en una 303
   let noiseBuf = null, openHatGain = null, shaper = null, vinylSrc = null;
@@ -1348,7 +1398,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* no disponible */ }
+    try { if (navigator.audioSession) navigator.audioSession.type = state && state.mixOthers ? 'ambient' : 'playback'; } catch (e) { /* no disponible */ }
     ctx = new AC({ latencyHint: 'interactive' });
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.12;
@@ -1360,8 +1410,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     outNode = limiter;
     synthBus = ctx.createGain();
     synthBus.gain.value = 0.65;
-    drumBus = ctx.createGain(); chordBus = ctx.createGain(); bassBus = ctx.createGain(); vinylBus = ctx.createGain(); acidBus = ctx.createGain(); vozBus = ctx.createGain(); melBus = ctx.createGain();
-    [drumBus, chordBus, bassBus, vinylBus, acidBus, vozBus, melBus].forEach(b => b.connect(master));
+    drumBus = ctx.createGain(); chordBus = ctx.createGain(); bassBus = ctx.createGain(); vinylBus = ctx.createGain(); acidBus = ctx.createGain(); vozBus = ctx.createGain(); melBus = ctx.createGain(); canBus = ctx.createGain();
+    [drumBus, chordBus, bassBus, vinylBus, acidBus, vozBus, melBus, canBus].forEach(b => b.connect(master));
     synthBus.connect(drumBus);
     { // voz: entrada → filtros → saturación → seca + eco + reverb → pista de voz
       const g = () => ctx.createGain(), bq = type => { const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = 0.6; return f; };
@@ -1395,6 +1445,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     acidBus.gain.value = state.mix.acid;
     melBus.gain.value = state.mix.mel;
     vozBus.gain.value = solo && solo !== 'voz' ? 0 : state.mix.voz * 0.85;
+    canBus.gain.value = solo || !state.can || !state.can.on ? 0 : state.mix.can * 0.8;
     applyVozFx();
     vinylBus.gain.value = solo ? 0 : state.mix.vinyl * 0.6;
   }
@@ -1856,6 +1907,179 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     save(); renderSong();
   }
 
+  // --- Canción: un audio tuyo de fondo. Se le saca tempo, compás, tono, bajo y melodía (songscan.js)
+  let canBuf = null, canRec = null, canPrep = null, canGrid = null, canArr = null, canSrc = null, canBusy = '', canNote = '', canJob = 0, jamBar = -1;
+  const canOff = () => state.can.t0 + (state.can.shift * state.can.beat) / 2; // segundo del audio donde empieza el compás 1
+  function keepCanTempo() { if (state.can) state.bpm = clampN(Math.round(60000 / state.can.beat) / 1000, BPM_MIN, BPM_MAX); }
+  function setCanBuf(buf) { // en mono y como mucho siete minutos, para no llenar la memoria del móvil
+    const n = Math.min(buf.length, Math.floor(buf.sampleRate * 420)), b = ctx.createBuffer(1, n, buf.sampleRate), x = b.getChannelData(0);
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / buf.numberOfChannels; }
+    canBuf = b;
+  }
+  function clearCan() { canJob++; stopCan(); canBuf = null; canRec = null; canPrep = null; canGrid = null; canArr = null; canBusy = ''; }
+  async function canScan(how) { // how: 'fresh' = busca tempo, compás y tono; 'tempo' = recoloca el compás; 'keep' = respeta lo guardado
+    const job = ++canJob, want = state.can, pc = p => { if (job === canJob) { canBusy = 'Escuchando la canción… ' + Math.round(p * 100) + ' %'; renderCan(); } };
+    try {
+      if (!canPrep) {
+        canBusy = 'Escuchando la canción…'; renderCan();
+        const P = await SongScan.prepare(canBuf.getChannelData(0), canBuf.sampleRate, p => pc(p * 0.6));
+        if (job !== canJob || state.can !== want) return;
+        canPrep = P;
+        if (how === 'fresh') { want.beat = P.beat; want.t0 = P.t0; }
+      }
+      const g = await SongScan.grid(canPrep, want.beat, want.t0, p => pc(0.6 + p * 0.4));
+      if (job !== canJob || state.can !== want) return;
+      canGrid = g;
+      if (how !== 'keep') want.shift = g.shift;
+      if (how === 'fresh') { state.key = g.key; state.mode = g.mode; }
+      canArr = SongScan.arrange(g, want.shift, state.key, state.mode);
+      keepCanTempo();
+      canBusy = '';
+      if (how === 'fresh') canNote = 'Lista: ' + bpmText() + ' de tempo, en ' + modeLabel() + ', ' + canArr.bars + ' compases. La app se ha puesto a ese tempo y en ese tono. Si el compás no cuadra al tocar, prueba «Mover» el uno o cambia el tempo a la mitad o al doble.';
+      save(); renderAll();
+    } catch (e) { if (job === canJob) { canBusy = ''; canNote = 'No se pudo analizar esta canción.'; renderCan(); } }
+  }
+  async function importCan(file) {
+    if (!ensureCtx() || !window.SongScan) { canNote = 'Este navegador no puede leer audio.'; renderCan(); return; }
+    if (playing) stop();
+    clearCan();
+    canNote = ''; canBusy = 'Leyendo la canción…'; renderCan();
+    let data = null, buf = null;
+    try {
+      data = await (file.arrayBuffer ? file.arrayBuffer() : new Response(file).arrayBuffer());
+      buf = await decode(data.slice(0));
+    } catch (e) { canBusy = ''; canNote = 'No se pudo leer ese archivo. Prueba con un mp3, un m4a o un wav que tengas en Archivos.'; renderCan(); return; }
+    if (!(buf.duration > 8)) { canBusy = ''; canNote = 'Ese audio es muy corto para sacarle el compás.'; renderCan(); return; }
+    setCanBuf(buf);
+    state.can = { name: String(file.name || 'Canción').replace(/\.[a-z0-9]{2,4}$/i, '').slice(0, 60), dur: canBuf.duration, beat: 0.5, t0: 0, shift: 0, on: true };
+    canRec = data.byteLength <= 40e6 ? { name: state.can.name, data } : null;
+    if (canRec) idb.put('can:cur', canRec); else idb.del('can:cur');
+    await canScan('fresh');
+    if (!canRec && !canBusy) { canNote += ' El archivo es muy grande: al recargar habrá que elegirlo otra vez.'; renderCan(); }
+  }
+  async function restoreCan(key) { // al abrir la página o un tema guardado
+    clearCan(); canNote = '';
+    if (!state.can) { idb.del('can:cur'); renderCan(); return; }
+    const want = state.can, rec = ctx ? await idb.get(key) : null;
+    if (state.can !== want) return;
+    try {
+      if (!rec || !rec.data) throw new Error('sin audio');
+      setCanBuf(await decode(rec.data.slice(0)));
+      if (state.can !== want) return;
+      canRec = rec;
+      if (key !== 'can:cur') idb.put('can:cur', rec);
+      renderAll();
+      await canScan('keep');
+    } catch (e) {
+      if (state.can !== want) return;
+      state.can = null; state.bpm = Math.round(state.bpm);
+      canNote = 'La canción de este tema no está en este dispositivo. Vuelve a elegirla.';
+      save(); renderAll();
+    }
+  }
+  function removeCan() {
+    if (playing) stop();
+    clearCan();
+    state.can = null; state.bpm = Math.round(state.bpm); canNote = '';
+    idb.del('can:cur');
+    save(); renderAll();
+  }
+  function startCan() { // el compás 1 del tema cae en el primer «uno» de la canción
+    if (!state.can || !state.can.on || !canBuf || !ctx) return;
+    const tc = songT0 - songN0 * stepDur() - canOff(), now = ctx.currentTime, late = now - tc;
+    if (late >= canBuf.duration) return;
+    const src = ctx.createBufferSource();
+    src.buffer = canBuf; src.connect(canBus);
+    if (late > 0) src.start(now, late); else src.start(tc);
+    src.onended = () => { if (canSrc === src) canSrc = null; };
+    canSrc = src;
+  }
+  function stopCan() {
+    if (canSrc) { try { canSrc.stop(); } catch (e) { /* ya paró */ } canSrc = null; }
+    jamBar = -1; jamShow(-1);
+  }
+  function jamShow(bar) { // en Directo: ilumina el acorde que lleva la canción en este compás y avisa del siguiente
+    const el = $('jam-now');
+    if (!el) return;
+    const on = !!(canArr && state.can && state.can.on && state.tab === 'live' && bar >= 0);
+    el.hidden = !on;
+    liveAllEls.forEach(x => x.classList.remove('sug')); liveChordEls.forEach(x => x.classList.remove('sug'));
+    if (!on) return;
+    const dg = b => (b < canArr.bars && canArr.root[b] >= 0 ? SongScan.degOf(canArr.root[b], state.key, state.mode) : -1);
+    const d = dg(bar);
+    let nb = bar + 1;
+    while (nb < canArr.bars && nb < bar + 8 && dg(nb) === d) nb++;
+    const nd = nb < canArr.bars ? dg(nb) : -1;
+    el.textContent = d < 0 ? 'Aquí la canción va sin bajo: toca lo que te pida.'
+      : 'Ahora ' + chordInfo(d).name + (nd >= 0 && nd !== d ? '  →  luego ' + chordInfo(nd).name + (nb - bar > 1 ? ' (en ' + (nb - bar) + ' compases)' : '') : '');
+    if (d >= 0) {
+      if (liveAllEls[d]) liveAllEls[d].classList.add('sug');
+      state.chords.forEach((c, i) => { if (c === d && liveChordEls[i]) liveChordEls[i].classList.add('sug'); });
+    }
+  }
+  function canMake() { // «mi versión»: acordes, bajo y melodía de la canción, con los sonidos de aquí y en su compás
+    const c = state.can;
+    if (!c || !canGrid || canBusy) return;
+    const A = SongScan.arrange(canGrid, c.shift, state.key, state.mode), n = Math.min(A.bars, MAX_BARS);
+    const deg = [];
+    let last = -1, nb = 0, nm = 0;
+    for (let b = 0; b < n; b++) { if (A.deg[b] >= 0) last = A.deg[b]; deg.push(last); if (A.hasBass[b]) nb++; if (A.mel[b]) nm++; }
+    const firstB = deg.findIndex(d => d >= 0);
+    if (firstB < 0 && !nm) { canNote = 'No he encontrado ni bajo ni melodía claros en esta canción.'; renderCan(); return; }
+    if (playing) stop();
+    closeSheet();
+    withUndo('Mi versión de «' + c.name + '»: acordes y bajo en ' + nb + ' compases, melodía en ' + nm + '. La canción sigue de fondo: bájala en Mezcla para oír solo la versión.', () => {
+      const T = state.tema, none = () => new Array(NSLOTS).fill(null);
+      for (const id of ['c', 'b', 'm']) { T.lanes[id] = []; T.ov[id] = {}; }
+      compactTema();
+      if (firstB >= 0) {
+        const cnt = {};
+        let top = null;
+        for (let b = firstB; b + 4 <= n; b += 4) { const k = deg.slice(b, b + 4).join(','); cnt[k] = (cnt[k] || 0) + 1; if (!top || cnt[k] > cnt[top]) top = k; }
+        const prog = top ? top.split(',').map(Number) : [deg[firstB], deg[firstB], deg[firstB], deg[firstB]]; // la vuelta de cuatro compases que más se repite
+        state.bank.c = none(); state.slot.c = 0; state.chords = prog; state.cpat = 0;
+        let end = n - 1;
+        while (end > firstB && !A.hasBass[end] && !A.mel[end]) end--;
+        const vc = refIndex('c', 0, true);
+        for (let b = firstB; b <= end; b++) { setLane('c', b, vc); if (deg[b] !== prog[(b - firstB) % 4]) T.ov.c[b] = { deg: deg[b], alt: false }; }
+        state.bank.b = none(); state.slot.b = 0;
+        state.bass = { r: row16(A.bassPat.r), f: row16(A.bassPat.f), o: row16(A.bassPat.o) };
+        const vb = refIndex('b', 0, true);
+        for (let b = 0; b < n; b++) if (A.hasBass[b]) setLane('b', b, vb);
+      }
+      if (nm) {
+        const rowsOf = r => { const o = melRows(null); r.forEach((v, i) => { if (v >= 0) o['m' + v][i] = true; }); return o; }, keyOf = r => Array.from(r).join(',');
+        const cnt = {};
+        let top = null;
+        for (let b = 0; b < n; b++) if (A.mel[b]) { const k = keyOf(A.mel[b]); cnt[k] = (cnt[k] || 0) + 1; if (!top || cnt[k] > cnt[top]) top = k; }
+        state.bank.m = none(); state.slot.m = 0;
+        state.mel.pat = rowsOf(top.split(',').map(Number)); // el compás de melodía que más se repite queda como patrón 1
+        const vm = refIndex('m', 0, true);
+        for (let b = 0; b < n; b++) if (A.mel[b]) { setLane('m', b, vm); if (keyOf(A.mel[b]) !== top) T.ov.m[b] = rowsOf(Array.from(A.mel[b])); }
+      }
+      state.on.chords = state.on.bass = state.on.mel = true;
+      state.song.cursor = 0; selSlot = null;
+      loadCurrent(); loadTemaSets();
+    });
+    if (state.tab !== 'tema') goTab('tema');
+  }
+  function renderCan() {
+    const c = state.can, ready = !!(c && canBuf && canGrid && !canBusy);
+    $('live-can').lastElementChild.textContent = $('tema-can').lastElementChild.textContent = c ? 'Puesta' : 'Canción';
+    $('can-info').textContent = c
+      ? '«' + c.name + '», ' + Math.floor(c.dur / 60) + ':' + String(Math.round(c.dur % 60)).padStart(2, '0') + '. Suena de fondo en Directo y en Hacer tema, con el compás 1 en su primer «uno».'
+      : 'Elige una canción que tengas en Archivos (mp3, m4a o wav). Tumbao le saca el tempo, el compás, el tono, los acordes, el bajo y la melodía; luego puedes tocar encima o pedirle su versión. Va bien con música de tempo fijo; con directos o cambios de tempo se descuadra.';
+    $('can-pick').textContent = c ? 'Cambiar canción' : 'Elegir canción';
+    $('can-status').textContent = canBusy || canNote;
+    $('can-ctl').hidden = !ready;
+    setToggle('can-mix', state.mixOthers, 'Siguen sonando', 'Se paran');
+    if (!ready) return;
+    $('can-half').firstElementChild.textContent = $('can-double').firstElementChild.textContent = 'Tempo ' + bpmText();
+    $('can-rel').lastElementChild.textContent = modeLabel();
+    $('can-shift').lastElementChild.textContent = 'Mover (' + (c.shift + 1) + '/8)';
+    setToggle('can-on', c.on, 'Suena', 'Callada');
+  }
+
   // --- Ácido: onda -> dos filtros resonantes -> volumen -> distorsión
   function acidVoice() {
     if (acid) return acid;
@@ -2136,6 +2360,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const quantPos = p => (state.song.quant === 1 ? Math.round(p) : state.song.quant === 2 ? Math.round(p / 2) * 2 : p);
   const maxTake = () => state.song.ev.reduce((m, e) => Math.max(m, e.take || 0), 0);
+  const canEndBar = () => (state.can && state.can.on && canBuf ? Math.min(MAX_BARS, Math.ceil((state.can.dur - canOff()) / (STEPS * stepDur()))) : 0);
+  const playEndBar = () => Math.max(songEndBar(), canEndBar()); // hasta dónde suena: lo tuyo o la canción de fondo
   function songEndBar() {
     let end = temaEndBar();
     for (const e of state.song.ev) {
@@ -2237,13 +2463,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       recPass = state.rec && state.tab === 'live';
       startN = state.song.cursor * STEPS;
       songN = recPass || micPass ? startN - STEPS : startN;
-      endN = songEndBar() * STEPS;
+      endN = playEndBar() * STEPS;
       if (recPass) takeId = maxTake() + 1;
       openChord = openBass = null;
       $('song-head').hidden = false; $('tema-head').hidden = false;
       songT0 = nextTime; songN0 = songN;
       if (vozPrev) previewVoz();
-      startVoz();
+      startVoz(); startCan();
     }
     startVinyl();
     schedule();
@@ -2268,7 +2494,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     clearInterval(timer);
     cancelAnimationFrame(raf);
     if (!natural) { voices.forEach(v => release(v, 0.04)); acidOff(); glideShow.length = 0; }
-    stopVoz();
+    stopVoz(); stopCan();
     stopVinyl();
     showStep(-1, false);
     $('song-head').hidden = true; $('tema-head').hidden = true;
@@ -2786,7 +3012,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const LANES = { d: 14, c: 38, b: 62, g: 86 }, LANE_H = 22;
   let drawnBars = 0, songPlayBar = 0;
   function viewBars() {
-    return Math.min(MAX_BARS, Math.max(24, songEndBar() + 8, state.song.cursor + 8, songPlayBar + 8));
+    return Math.min(MAX_BARS, Math.max(24, playEndBar() + 8, state.song.cursor + 8, songPlayBar + 8));
   }
   function drawSong() {
     songDirty = false;
@@ -2843,7 +3069,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     $('song-cursor').style.left = so.cursor * BARW + 'px';
     $('tema-cursor').style.left = so.cursor * TCW + 'px';
-    renderVoz();
+    renderVoz(); renderCan();
     $('tool-acid').setAttribute('aria-pressed', temaXY ? 'true' : 'false');
     $('tema-xy').hidden = !temaXY; $('brush').hidden = temaXY;
     if (!playing) { $('song-pos').textContent = String(so.cursor + 1); $('tema-pos').textContent = String(so.cursor + 1); }
@@ -2881,7 +3107,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       onTap();
     });
   }
-  const temaBars = () => Math.min(MAX_BARS, Math.max(32, songEndBar() + 16, state.song.cursor + 8, songPlayBar + 8));
+  const temaBars = () => Math.min(MAX_BARS, Math.max(32, playEndBar() + 16, state.song.cursor + 8, songPlayBar + 8));
   const letter = i => (i < 26 ? String.fromCharCode(65 + i) : '+');
   function drawTema() {
     const bars = temaBars(), w = bars * TCW, liveY = TLANES.length * (TLH + TGAP), vozY = liveY + 16, h = vozY + 14;
@@ -3174,7 +3400,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const f = fillLane(), type = f[2], start = state.song.cursor, per = fill.per, seq = fill.seq.slice();
     if (!seq.length) return;
     let end = start + seq.length * per;
-    if (loop) end = Math.max(end, songEndBar());
+    if (loop) end = Math.max(end, playEndBar());
     end = Math.min(end, MAX_BARS);
     if (playing) stop();
     const txt = seq.map(n => (n === null ? '–' : n + 1)).join(' · ');
@@ -3226,7 +3452,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
           const type = rec.mimeType || mime || 'audio/mp4';
           expBlob = new Blob(chunks, { type });
           if (!withVoz && me.t0 && me.s0) { state.expLead = clampN(Math.round((me.s0 - me.t0) * 1000), 0, 2000); save(); } // silencio que lleva la base antes del compás 1
-          expName = 'tumbao-' + (withVoz ? 'tema' : 'base') + '-' + state.bpm + 'bpm.' + (type.includes('mp4') ? 'm4a' : 'webm');
+          expName = 'tumbao-' + (withVoz ? 'tema' : 'base') + '-' + Math.round(state.bpm) + 'bpm.' + (type.includes('mp4') ? 'm4a' : 'webm');
           expNote = 'Listo: ' + (withVoz ? 'el tema entero' : 'la base') + ', ' + barsText(end) + ' a ' + state.bpm + '. Toca «Guardar audio».';
         } else expNote = 'Grabación parada: no se ha guardado nada.';
         renderExp();
@@ -3268,11 +3494,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const canMic = standalone && window.isSecureContext && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   let mic = null, micPass = false;
   // En iPhone la página suena en modo «solo reproducir» (para sonar con el interruptor de silencio); así el micro no abre: hay que pasar a «reproducir y grabar»
+  const baseSession = () => (state.mixOthers ? 'ambient' : 'playback'); // «ambient» deja sonar a las otras apps
   const audioSession = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* no disponible */ } };
   let micArmed = null; // micro ya abierto, a la espera de un toque para arrancar
   function micRelease() {
     if (micArmed) { micArmed.getTracks().forEach(t => t.stop()); micArmed = null; }
-    if (!mic) audioSession('playback');
+    if (!mic) audioSession(baseSession());
   }
   async function micOpen() {
     const gum = c => navigator.mediaDevices.getUserMedia(c);
@@ -3295,7 +3522,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         audioSession('play-and-record');
         stream = await micOpen();
       } catch (e) {
-        audioSession('playback');
+        audioSession(baseSession());
         vozBusy = '';
         const name = (e && e.name) || 'Error';
         vozNote = name === 'NotAllowedError' || name === 'SecurityError' ? 'No hay permiso para el micro. Dáselo a esta página (Ajustes → Safari → Micrófono, o el «aA» de la barra de direcciones) y vuelve a tocar.'
@@ -3341,7 +3568,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     me.node.onaudioprocess = null;
     try { me.src.disconnect(); me.node.disconnect(); me.mute.disconnect(); me.mon.disconnect(); } catch (e) { /* ya suelto */ }
     me.stream.getTracks().forEach(t => t.stop());
-    audioSession('playback');
+    audioSession(baseSession());
     const skip = me.s0 ? Math.round((me.s0 + me.lat - me.t0) * sr) : me.n; // lo de antes del primer compás (claqueta) no se guarda
     const len = me.n - skip;
     if (!(len > sr * 0.3)) return 'No ha dado tiempo a grabar nada: la voz entra después de la claqueta.';
@@ -3453,6 +3680,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     map[id] = rec;
     const okLocal = putLocal(map);
     if (state.voz && vozRec) idb.put('t:' + id, vozRec); else idb.del('t:' + id);
+    if (state.can && canRec) idb.put('t:' + id + ':can', canRec); else idb.del('t:' + id + ':can');
     let okCloud = false;
     if (cloud && rec.json.length < 230000) {
       try { await timeout(cloud.doc(id).set(rec), 10000); okCloud = true; } catch (e) { /* se queda en este dispositivo */ }
@@ -3475,12 +3703,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('save-name').value = t.name;
     loadCurrent(); renderAll(); save();
     setHint('Abierto «' + t.name + '».');
+    restoreCan('t:' + t.id + ':can');
     restoreVoz('t:' + t.id).then(() => { if (had && !state.voz) setHint('Abierto «' + t.name + '». Su voz no está en este dispositivo.'); });
   }
   async function deleteTema(t) {
     const map = localTemas();
     delete map[t.id]; putLocal(map);
-    idb.del('t:' + t.id);
+    idb.del('t:' + t.id); idb.del('t:' + t.id + ':can');
     if (cloud) { try { await timeout(cloud.doc(t.id).delete(), 10000); } catch (e) { /* ya no está */ } }
     saveNote = 'Borrado «' + t.name + '».';
     await refreshTemas();
@@ -3655,6 +3884,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (inCount) return;
     if (n === startN && recPass) setHint();
     const bar = Math.floor(bars);
+    if (state.can && bar !== jamBar) { jamBar = bar; jamShow(bar); }
     if (bar !== songPlayBar) {
       songPlayBar = bar;
       if (viewBars() !== drawnBars) drawSong();
@@ -3789,7 +4019,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     closeSheet();
     withUndo('Plantilla ' + S.name + ' cargada: ' + F.secs.map(x => x[0]).join(' · ') + '. ' + bars + ' compases a ' + S.bpm + '.', () => {
       const pad = list => list.concat(new Array(NSLOTS).fill(null)).slice(0, NSLOTS), rows = x => ({ r: row16(x.r), f: row16(x.f), o: row16(x.o) });
-      Object.assign(state, { bpm: S.bpm, swing: S.swing, mode: S.mode, mutes: {}, preset: null });
+      Object.assign(state, { bpm: S.bpm, swing: S.swing, mode: S.mode, mutes: {}, preset: null }); keepCanTempo();
       state.bank = {
         d: pad(S.d.map(x => ({ kit: S.kit, pattern: presetPattern({ steps: x }), mutes: {}, preset: null }))),
         c: pad(S.c.map(x => ({ chords: x.deg.slice(), color: x.color, inst: x.inst, cpat: x.cpat }))),
@@ -3824,7 +4054,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     });
   }
   function renderMix() {
-    for (const k of ['drums', 'chords', 'bass', 'mel', 'acid', 'voz', 'vinyl']) {
+    for (const k of ['drums', 'chords', 'bass', 'mel', 'acid', 'voz', 'can', 'vinyl']) {
       const v = Math.round(state.mix[k] * 100);
       $('mix-' + k).value = v;
       $('mix-' + k + '-out').textContent = v;
@@ -3850,7 +4080,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('play-txt').textContent = playing ? 'Parar' : 'Tocar';
   }
   function renderAll() {
-    $('bpm-val').textContent = state.bpm;
+    $('bpm-val').textContent = bpmText();
     $('swing-val').textContent = SWING[state.swing].label;
     $('rec').setAttribute('aria-pressed', state.rec ? 'true' : 'false');
     renderTabs(); renderSlots(); renderDrums(); renderChords(); renderBass(); renderMel(); renderAcid(); renderMix(); renderSong(); renderTransport();
@@ -3942,8 +4172,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         b.textContent = 'Deshacer'; b.id = 'undo';
         b.addEventListener('click', () => {
           if (!undoState) return;
-          const keep = { rec: state.rec, tab: state.tab };
+          const keep = { rec: state.rec, tab: state.tab, can: state.can, mixOthers: state.mixOthers }; // la canción de fondo no se deshace
           state = Object.assign(undoState, keep); undoState = null;
+          if (state.can) keepCanTempo(); else state.bpm = Math.round(state.bpm);
           loadCurrent(); renderAll(); save(); setHint();
         });
         el.appendChild(b);
@@ -3980,7 +4211,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   function loadPreset(p) {
     withUndo('Cargado: ' + p.name + ' a ' + p.bpm + ' bpm.', () => {
-      Object.assign(state, { pattern: presetPattern(p), kit: p.kit, bpm: p.bpm, swing: p.swing, mutes: {}, preset: p.id });
+      Object.assign(state, { pattern: presetPattern(p), kit: p.kit, bpm: p.bpm, swing: p.swing, mutes: {}, preset: p.id }); keepCanTempo();
       loadKit(p.kit);
     });
   }
@@ -3989,9 +4220,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     loadKit(state.kit);
     renderDrums(); save(); setHint();
   }
+  const bpmText = () => (Number.isInteger(state.bpm) ? String(state.bpm) : state.bpm.toFixed(1));
   function setBpm(n) {
+    if (state.can) { setHint('El tempo lo marca tu canción (' + bpmText() + '). Quítala en «Canción» para cambiarlo.'); return; }
     state.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(n)));
-    $('bpm-val').textContent = state.bpm;
+    $('bpm-val').textContent = bpmText();
     if (state.voz) drawTema(); // la voz no cambia de velocidad: ocupa otros compases
     save();
   }
@@ -4278,6 +4511,42 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       });
     }
     $('tema-plant').addEventListener('click', openTpl);
+    for (const id of ['live-can', 'tema-can']) $(id).addEventListener('click', () => { renderCan(); openSheet('can'); });
+    $('can-done').addEventListener('click', closeSheet);
+    $('can-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importCan(f); });
+    const canTempo = k => () => {
+      const c = state.can, bpm = 60 / (c.beat * k);
+      if (canBusy) return;
+      if (bpm < 55 || bpm > BPM_MAX) { canNote = 'A ' + Math.round(bpm) + ' la app no llega: el tempo va de 55 a ' + BPM_MAX + '.'; renderCan(); return; }
+      if (playing) stop();
+      c.beat *= k; c.t0 %= c.beat; canNote = '';
+      canScan('tempo');
+    };
+    $('can-half').addEventListener('click', canTempo(2));
+    $('can-double').addEventListener('click', canTempo(0.5));
+    $('can-shift').addEventListener('click', () => { // corre el compás 1 medio tiempo, hasta dar la vuelta
+      const c = state.can;
+      c.shift = (c.shift + 1) % 8;
+      if (canGrid) canArr = SongScan.arrange(canGrid, c.shift, state.key, state.mode);
+      canNote = 'El compás 1 empieza ahora medio tiempo más tarde. Dale a Tocar y comprueba que la claqueta cae con la canción.';
+      save(); renderAll();
+      if (playing && engine === 'song') { stopCan(); startCan(); }
+    });
+    $('can-rel').addEventListener('click', () => { // el relativo: mismas notas, otro centro (La menor ↔ Do mayor)
+      if (state.mode === 'min') { state.key = (state.key + 3) % 12; state.mode = 'maj'; } else { state.key = (state.key + 9) % 12; state.mode = 'min'; }
+      if (canGrid) canArr = SongScan.arrange(canGrid, state.can.shift, state.key, state.mode);
+      canNote = 'Tono cambiado a ' + modeLabel() + '. Para cualquier otro, cámbialo en Acordes.';
+      save(); renderAll();
+    });
+    $('can-on').addEventListener('click', () => { state.can.on = !state.can.on; if (playing && engine === 'song') { stopCan(); startCan(); } applyMix(); save(); renderAll(); });
+    $('can-del').addEventListener('click', removeCan);
+    $('can-jam').addEventListener('click', () => {
+      state.live.glide = false; state.live.all = true; state.can.on = true;
+      closeSheet(); goTab('live'); renderLive(); applyMix(); save();
+      setHint('Dale a Tocar: suena tu canción y se ilumina el acorde que lleva en cada compás. Todos los pads están en su tono, así que ninguno desentona.');
+    });
+    $('can-make').addEventListener('click', canMake);
+    $('can-mix').addEventListener('click', () => { state.mixOthers = !state.mixOthers; audioSession(baseSession()); save(); renderCan(); });
     $('tpl-done').addEventListener('click', closeSheet);
     $('tpl-load').addEventListener('click', loadSongTemplate);
     $('fill-all').addEventListener('click', () => {
@@ -4476,7 +4745,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         else {
           const pos = songPosNow();
           state.song.ev.forEach(e => { if (e.take === takeId) closeNote(e, pos); });
-          recPass = false; endN = songEndBar() * STEPS;
+          recPass = false; endN = playEndBar() * STEPS;
         }
       }
       save(); setHint(state.rec && state.tab !== 'drums' && state.tab !== 'live' ? 'Grabar apunta lo que toques en los pads de Directo o de Batería.' : undefined);
@@ -4565,7 +4834,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (nb) cycleSlot(nb.dataset.slot);
     });
 
-    for (const k of ['drums', 'chords', 'bass', 'mel', 'acid', 'voz', 'vinyl']) {
+    for (const k of ['drums', 'chords', 'bass', 'mel', 'acid', 'voz', 'can', 'vinyl']) {
       $('mix-' + k).addEventListener('input', e => {
         state.mix[k] = Math.min(1, Math.max(0, e.target.value / 100));
         $('mix-' + k + '-out').textContent = Math.round(state.mix[k] * 100);
@@ -4622,7 +4891,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (ensureCtx()) loadCurrent();
     const hot = window.claude && window.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => state);
-    restoreVoz('cur');
+    restoreVoz('cur'); restoreCan('can:cur');
     initCloud();
     if (standalone && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // como app: abre también sin conexión
   }
