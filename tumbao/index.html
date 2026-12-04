@@ -1987,6 +1987,14 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
   }
   // Rejilla de pasos: tocar cambia un paso; arrastrar pinta la fila
+  const ROW_FILLS = [
+    { name: 'uno cada dos pasos', on: st => st % 2 === 0 },
+    { name: 'uno por tiempo', on: st => st % 4 === 0 },
+    { name: 'uno cada dos tiempos', on: st => st % 8 === 0 },
+    { name: 'en todos los pasos', on: () => true },
+    { name: 'a contratiempo', on: st => st % 4 === 2 },
+    { name: 'fila vacía', on: () => false },
+  ];
   function makeGrid(el, rowDefs, model) {
     const cells = {}, rows = {}, labs = {};
     for (const r of rowDefs) {
@@ -1994,7 +2002,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       row.className = 'row'; row.style.setProperty('--c', r.color);
       const lab = document.createElement('button');
       lab.className = 'lab'; lab.id = el.id + '-lab-' + r.id;
-      lab.addEventListener('click', () => model.label(r.id));
+      let lastTap = 0;
+      lab.addEventListener('click', () => {
+        const now = performance.now(), twice = now - lastTap < 380;
+        lastTap = twice ? 0 : now;
+        model.label(r.id);
+        if (twice && model.fill) fillRow(r.id);
+      });
       row.appendChild(lab); labs[r.id] = lab;
       const groups = document.createElement('div'); groups.className = 'groups';
       cells[r.id] = [];
@@ -2010,6 +2024,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       row.appendChild(groups);
       el.appendChild(row); rows[r.id] = row;
     }
+    const fillRow = v => { // doble toque en el nombre: rellena la fila; cada doble toque pasa al reparto siguiente
+      const cur = ROW_FILLS.findIndex(f => { for (let st = 0; st < STEPS; st++) if (!!model.get(v, st) !== f.on(st)) return false; return true; });
+      const f = ROW_FILLS[(cur + 1) % ROW_FILLS.length], nx = ROW_FILLS[(cur + 2) % ROW_FILLS.length];
+      model.fill(v, () => { for (let st = 0; st < STEPS; st++) model.set(v, st, f.on(st)); }, f.name + '. Otro doble toque: ' + nx.name + '.');
+    };
     let paint = null;
     el.addEventListener('pointerdown', e => {
       const c = e.target.closest('.cell');
@@ -2061,7 +2080,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       const m = acidNoteAt(acidCfg(), 0, v);
       if (m !== null && !playing) whenRunning(() => { acidHit(m, ctx.currentTime, 0.2, false, false, false); });
     };
-    acidGrid = makeGrid($('acid-grid'), ACID_ALL, { get: (v, s) => state.acid.pat[v][s], set: setAcidCell, audition: acidTry, label: acidTry });
+    acidGrid = makeGrid($('acid-grid'), ACID_ALL, { get: (v, s) => state.acid.pat[v][s], set: setAcidCell, audition: acidTry, label: acidTry,
+      fill: (v, apply, text) => withUndo(ACID_ALL.find(r => r.id === v).name + ': ' + text, apply) });
     ACID_ALL.forEach(r => { acidGrid.labs[r.id].textContent = r.code; acidGrid.labs[r.id].setAttribute('aria-label', r.name); });
     const ap = $('acid-pats');
     for (const p of ACID_PATS) {
@@ -2080,12 +2100,14 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       set: setCell,
       audition: hit,
       label: toggleMute,
+      fill: (v, apply, text) => withUndo(slotLabel(v) + ': ' + text, apply),
     });
     bassGrid = makeGrid($('bass-grid'), BASS_ROWS, {
       get: (v, s) => state.bass[v][s],
       set: setBassCell,
       audition: v => auditionBass(BASS_ROWS.find(r => r.id === v).off),
       label: v => auditionBass(BASS_ROWS.find(r => r.id === v).off),
+      fill: (v, apply, text) => withUndo('Bajo, ' + BASS_ROWS.find(r => r.id === v).name + ': ' + text, apply),
     });
     BASS_ROWS.forEach(r => { bassGrid.labs[r.id].textContent = r.code; bassGrid.labs[r.id].setAttribute('aria-label', 'Escuchar ' + r.name); });
 
@@ -2555,6 +2577,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (!sheetOpen) return;
     if (vozPrev) previewVoz();
     if (exp) stop();
+    if (micArmed) micRelease();
     $('bar-back').hidden = true; $(sheetOpen + '-sheet').hidden = true;
     sheetOpen = null;
   }
@@ -2698,20 +2721,49 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const standalone = (() => { try { return window.self === window.top; } catch (e) { return false; } })();
   const canMic = standalone && window.isSecureContext && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   let mic = null, micPass = false;
+  // En iPhone la página suena en modo «solo reproducir» (para sonar con el interruptor de silencio); así el micro no abre: hay que pasar a «reproducir y grabar»
+  const audioSession = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* no disponible */ } };
+  let micArmed = null; // micro ya abierto, a la espera de un toque para arrancar
+  function micRelease() {
+    if (micArmed) { micArmed.getTracks().forEach(t => t.stop()); micArmed = null; }
+    if (!mic) audioSession('playback');
+  }
+  async function micOpen() {
+    const gum = c => navigator.mediaDevices.getUserMedia(c);
+    try { return await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+    catch (e) {
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;
+      return gum({ audio: true }); // segundo intento sin pedir nada especial
+    }
+  }
   async function micStart() {
     if (mic || vozBusy) return;
     if (playing) stop();
     if (vozPrev) previewVoz();
-    vozNote = ''; vozBusy = 'Pidiendo el micro…'; renderVoz();
-    let stream = null;
-    try {
-      await unlock();
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
-      if (ctx.state !== 'running') await ctx.resume();
-    } catch (e) {
-      if (stream) stream.getTracks().forEach(t => t.stop());
+    let stream = micArmed;
+    micArmed = null;
+    if (!stream) {
+      vozNote = ''; vozBusy = 'Pidiendo el micro…'; renderVoz();
+      try {
+        if (!ensureCtx()) throw new Error('sin audio');
+        audioSession('play-and-record');
+        stream = await micOpen();
+      } catch (e) {
+        audioSession('playback');
+        vozBusy = '';
+        const name = (e && e.name) || 'Error';
+        vozNote = name === 'NotAllowedError' || name === 'SecurityError' ? 'No hay permiso para el micro. Dáselo a esta página (Ajustes → Safari → Micrófono, o el «aA» de la barra de direcciones) y vuelve a tocar.'
+          : name === 'NotFoundError' ? 'No se encuentra ningún micro en este dispositivo.'
+          : 'No se ha podido abrir el micro (' + name + (e && e.message ? ': ' + String(e.message).slice(0, 80) : '') + ').';
+        renderVoz(); return;
+      }
       vozBusy = '';
-      vozNote = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'No hay permiso para el micro. Dáselo a esta página en los ajustes del navegador y vuelve a tocar.' : 'No se ha podido abrir el micro.';
+    }
+    // tras el aviso de permiso el audio puede quedarse en pausa y solo vuelve con un toque: se espera un poco y, si no, se pide ese toque
+    try { await Promise.race([unlock(), new Promise(res => setTimeout(res, 1200))]); } catch (e) { /* se mira el estado abajo */ }
+    if (ctx.state !== 'running') {
+      micArmed = stream;
+      vozNote = 'Micro listo. Toca «Empezar a grabar».';
       renderVoz(); return;
     }
     const sr = ctx.sampleRate, src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
@@ -2729,7 +2781,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     };
     src.connect(node); node.connect(mute); mute.connect(ctx.destination);
     src.connect(mon); mon.connect(ctx.destination);
-    mic = me; micPass = true; vozBusy = '';
+    mic = me; micPass = true; vozBusy = ''; vozNote = '';
     closeSheet();
     start();
     if (!playing) { micFinish(); return; }
@@ -2743,6 +2795,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     me.node.onaudioprocess = null;
     try { me.src.disconnect(); me.node.disconnect(); me.mute.disconnect(); me.mon.disconnect(); } catch (e) { /* ya suelto */ }
     me.stream.getTracks().forEach(t => t.stop());
+    audioSession('playback');
     const skip = me.s0 ? Math.round((me.s0 + me.lat - me.t0) * sr) : me.n; // lo de antes del primer compás (claqueta) no se guarda
     const len = me.n - skip;
     if (!(len > sr * 0.3)) return 'No ha dado tiempo a grabar nada: la voz entra después de la claqueta.';
@@ -2769,7 +2822,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('voz-mon').setAttribute('aria-pressed', state.monitor ? 'true' : 'false');
     $('voz-mon').firstElementChild.textContent = state.monitor ? 'Mientras grabas · solo con cascos' : 'Mientras grabas · apagado';
     $('voz-mon').lastElementChild.textContent = state.monitor ? 'Oírme: sí' : 'Oírme: no';
-    $('voz-mic').textContent = v ? 'Grabar otra toma con el micro' : 'Grabar con el micro';
+    $('voz-mic').textContent = micArmed ? 'Empezar a grabar' : v ? 'Grabar otra toma con el micro' : 'Grabar con el micro';
     renderExp();
     $('voz-pick').textContent = v ? 'Cambiar grabación' : 'Elegir grabación';
     $('voz-status').textContent = vozBusy || vozNote;
@@ -2999,6 +3052,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         touchBar();
       },
       audition, label: audition,
+      fill: (v, apply, text) => { apply(); $('bar-sub').textContent = name(v) + ': ' + text; },
     });
     for (const r of defs) {
       grid.labs[r.id].textContent = r.code; grid.labs[r.id].setAttribute('aria-label', 'Escuchar ' + r.name);
@@ -3267,8 +3321,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       case 'chords':
         if (selSlot !== null) return 'Compás ' + (selSlot + 1) + ': toca un acorde para ponerlo en la rueda.';
         return 'Toca un compás de la rueda para cambiarlo. Mantén un pad y mueve el dedo a los lados para estirar el acorde.';
-      case 'bass': return 'El bajo sigue la raíz de cada acorde. Pinta cuándo suena.';
-      case 'acid': return 'Pinta una nota por paso, con acentos y ligados. Mueve el dedo por la pantalla para abrir el filtro.';
+      case 'bass': return 'El bajo sigue la raíz de cada acorde. Pinta cuándo suena. Doble toque en el nombre de una fila la rellena.';
+      case 'acid': return 'Pinta una nota por paso, con acentos y ligados. Doble toque en el nombre de una fila la rellena. Mueve el dedo por la pantalla para abrir el filtro.';
       case 'mix': return 'Ajusta cuánto suena cada pista.';
       case 'tema':
         if (playing) return 'Sonando el tema. Puedes seguir pintando mientras suena.';
@@ -3279,7 +3333,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         if (playing && state.rec) return 'Grabando: lo que toques en los pads se queda en el patrón.';
         if (playing) return 'Sonando. Toca encima o cambia pasos en vivo.';
         if (state.rec) return 'Grabación lista. Dale a Tocar y marca el ritmo en los pads.';
-        return 'Toca los pads. Arrastra el dedo por la rejilla para pintar pasos.';
+        return 'Arrastra por la rejilla para pintar pasos. Doble toque en el nombre de una fila (HH, bombo…) la rellena: uno cada dos pasos, y así.';
     }
   }
   function setHint(text, withUndo) {
