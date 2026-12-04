@@ -107,6 +107,8 @@ a { color: inherit; }
   text-transform: uppercase;
 }
 .mark i { font-style: normal; color: #FF5A2E; }
+.mark .back { font-family: var(--font-body); font-weight: 700; font-size: 24px; color: var(--muted); margin-right: 3px; vertical-align: 2px; }
+#go-home { cursor: pointer; }
 .stepper {
   display: flex;
   align-items: stretch;
@@ -518,11 +520,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .credits h2 { margin: 6px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
 .credits ul { margin: 0; padding-left: 16px; }
 </style>
+<link rel="stylesheet" href="modes.css">
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <h1 class="mark">Tumba<i>o</i></h1>
+    <h1 class="mark" id="go-home" role="button" tabindex="0" aria-label="Tumbao: volver al inicio para elegir modo"><span class="back" aria-hidden="true">‹</span>Tumba<i>o</i></h1>
     <div class="stepper" role="group" aria-label="Tempo">
       <button class="nudge" id="bpm-down" aria-label="Bajar el tempo">−</button>
       <button class="mid" id="bpm-tap" aria-label="Marcar el tempo con toques"><span id="bpm-val">88</span><small>bpm · tap</small></button>
@@ -802,6 +805,27 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     <button class="opt" id="fill-loop"><small class="cap">Repitiéndola</small><span>Hasta el final</span></button>
   </div>
 </section>
+<section class="mode" id="home" aria-labelledby="home-title">
+  <div class="mode-in home-in">
+    <h1 class="mark big" id="home-title">Tumba<i>o</i></h1>
+    <p class="home-sub">¿Cómo quieres hacer música hoy?</p>
+    <button class="home-card" id="home-normal" style="--c:#FF5A2E">
+      <small>Modo</small><b>Normal</b>
+      <span>Pintas los ritmos en la rejilla, eliges acordes y montas el tema por compases. Todo cae a tiempo.</span>
+    </button>
+    <button class="home-card" id="home-manual" style="--c:#4DB5FF">
+      <small>Modo</small><b>Manual</b>
+      <span>Tocas tú. Le das a grabar y los bucles se quedan tal cual los tocas, sin cuantizar: acordes, batería, bajo y melodía.</span>
+    </button>
+    <button class="home-card" id="home-learn" style="--c:#9BD52B">
+      <small>Modo</small><b>Aprender</b>
+      <span>Armonía y géneros paso a paso, tocando y escuchando: escalas, acordes, progresiones y cómo se hace cada estilo.</span>
+    </button>
+    <p class="home-foot" id="home-foot"></p>
+  </div>
+</section>
+<section class="mode" id="man" aria-label="Modo manual" hidden></section>
+<section class="mode" id="learn" aria-label="Modo aprender" hidden></section>
 <section class="sheet" id="can-sheet" role="dialog" aria-modal="true" aria-labelledby="can-title" hidden>
   <header>
     <h2 id="can-title"><small>Tu música</small>Canción</h2>
@@ -887,6 +911,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
 <script src="autotune.js"></script>
 <script src="songscan.js"></script>
+<script src="manual.js"></script>
+<script src="learn.js"></script>
 <script>
 (() => {
   'use strict';
@@ -1295,6 +1321,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     s.glide = sanitizeGlide(raw.glide);
     s.voz = sanitizeVoz(raw.voz);
     s.can = sanitizeCan(raw.can); s.mixOthers = !!raw.mixOthers;
+    s.man = window.TumbaoManual ? window.TumbaoManual.sanitize(raw.man) : (raw.man || null); // lo grabado en modo manual
+    s.learn = window.TumbaoLearn ? window.TumbaoLearn.sanitize(raw.learn) : (raw.learn || null); // lecciones hechas
+    s.lastMode = ['normal', 'manual', 'learn'].includes(raw.lastMode) ? raw.lastMode : null;
     if (!s.can) s.bpm = Math.round(s.bpm);
     s.monitor = raw.monitor !== false;
     s.expLead = Number.isInteger(raw.expLead) && raw.expLead >= 0 && raw.expLead <= 2000 ? raw.expLead : 0;
@@ -3473,6 +3502,35 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     state.song.cursor = me.cursor;
     setTimeout(() => { try { me.rec.stop(); } catch (e) { exp = null; renderExp(); } }, natural ? 1500 : 0);
   }
+  function masterRecorder() { // graba lo que sale por el altavoz hasta que se llame a stop()
+    if (!window.MediaRecorder || !ctx || !outNode) return null;
+    const mime = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(m => MediaRecorder.isTypeSupported(m));
+    const dest = ctx.createMediaStreamDestination(), chunks = [];
+    let rec;
+    try { rec = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined); } catch (e) { return null; }
+    outNode.connect(dest);
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    try { rec.start(); } catch (e) { try { outNode.disconnect(dest); } catch (err) { /* suelto */ } return null; }
+    return { stop: () => new Promise(res => {
+      rec.onstop = () => { try { outNode.disconnect(dest); } catch (e) { /* suelto */ } res(chunks.length ? new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' }) : null); };
+      try { rec.stop(); } catch (e) { res(null); }
+    }) };
+  }
+  async function saveBlob(blob, base) { // devuelve el texto de lo que ha pasado
+    const name = base + '.' + (blob.type.includes('mp4') ? 'm4a' : 'webm');
+    try {
+      const d = dl || (window.claude && window.claude.use ? await window.claude.use('downloads') : null);
+      if (d) await d.save({ filename: name, data: blob });
+      else if (standalone) {
+        const file = new File([blob], name, { type: blob.type });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+        else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
+      } else throw new Error('sin descargas');
+      return 'Guardado como «' + name + '».';
+    } catch (e) {
+      return e && (e.code === 'declined' || e.name === 'AbortError') ? 'No se ha guardado. Puedes volver a intentarlo.' : 'Aquí no se ha podido guardar el archivo' + (e && e.code ? ' (' + e.code + ')' : '') + '.';
+    }
+  }
   async function saveExport() {
     if (!expBlob) return;
     try {
@@ -4856,6 +4914,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     // Teclado en ordenador
     const keyMap = Object.fromEntries(SLOTS.map(s => [SLOT_KEY[s], s]));
     document.addEventListener('keydown', e => {
+      if (uiMode !== 'normal') return;
       if (barEdit) { if (e.key === 'Escape') closeBarEdit(); return; } // la hoja abierta se queda con el teclado
       if (sheetOpen) { if (e.key === 'Escape') closeSheet(); return; }
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT') return;
@@ -4883,6 +4942,64 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
 
   // ---------- Arranque ----------
+  // --- Modos: inicio (elegir), normal (esta app), manual (bucles tocados a mano) y aprender (lecciones)
+  let uiMode = 'home';
+  const MODES = { manual: () => window.TumbaoManual, learn: () => window.TumbaoLearn };
+  function setMode(m) {
+    if (m !== 'home' && m !== 'normal' && !(MODES[m] && MODES[m]())) m = 'normal';
+    if (playing) stop();
+    stopBarLoop();
+    if (barEdit) closeBarEdit();
+    if (sheetOpen) closeSheet();
+    for (const k of Object.keys(MODES)) { const M = MODES[k](); if (M && uiMode === k && m !== k) M.leave(); }
+    uiMode = m;
+    $('home').hidden = m !== 'home'; $('man').hidden = m !== 'manual'; $('learn').hidden = m !== 'learn';
+    const app = document.querySelector('.app');
+    app.inert = m !== 'normal';
+    if (m !== 'normal') app.setAttribute('aria-hidden', 'true'); else app.removeAttribute('aria-hidden');
+    if (m === 'home') renderHome();
+    else { state.lastMode = m; save(); }
+    if (m === 'normal') { renderAll(); setHint(); glideFit(); }
+    if (MODES[m]) MODES[m]().enter();
+    window.scrollTo(0, 0);
+  }
+  function renderHome() {
+    const names = { normal: 'Normal', manual: 'Manual', learn: 'Aprender' };
+    for (const k of Object.keys(names)) $('home-' + k).classList.toggle('last', state.lastMode === k);
+    $('home-manual').hidden = !window.TumbaoManual; $('home-learn').hidden = !window.TumbaoLearn;
+    $('home-foot').textContent = (state.lastMode ? 'La última vez estuviste en ' + names[state.lastMode] + '. ' : '') + 'Para volver aquí, toca «‹» arriba a la izquierda. Lo que hagas en cada modo se guarda solo.';
+  }
+  const api = { // lo que usan manual.js y learn.js: el mismo motor de sonido que la app
+    get state() { return state; }, get ctx() { return ctx; },
+    STEPS, SLOTS, PAD_ORDER, SLOT_COLOR, KITS, KIT_ORDER, PRESETS, SWING, SCALES, ROMAN, DEG_COLOR, INST, INST_ORDER, MEL_ORDER, BASS_SOUNDS, BASS_ORDER, CPATS, MEL_PATS, SONG_STYLES, SONG_FORMS,
+    whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
+    playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep,
+    note: (inst, midi, t, dur, gain) => instNote(inst, midi, Math.max(t, ctx.currentTime), dur, gain === undefined ? 1 : gain, chordBus, 0.09),
+    save, setMode, masterRecorder, saveBlob,
+    hush: () => { voices.forEach(v => release(v, 0.05)); },
+    openTemplate(id) { // la plantilla de un género, ya en el modo normal
+      const S = SONG_STYLES.find(x => x.id === id);
+      if (!S) return;
+      setMode('normal');
+      tplSel.style = S.id; tplSel.form = S.form;
+      goTab('tema'); loadSongTemplate();
+    },
+    openPreset(id) { // un ritmo de batería en la rejilla
+      const p = PRESETS.find(x => x.id === id);
+      if (!p) return;
+      setMode('normal'); goTab('drums'); loadPreset(p);
+    },
+    openWheel(degs, mode, key, color) { // una progresión en la rueda de acordes
+      setMode('normal');
+      withUndo('Progresión puesta en la rueda. Dale a Tocar.', () => {
+        state.chords = degs.slice(0, BARS); state.mode = mode; state.on.chords = true;
+        if (key !== undefined) state.key = key;
+        if (color !== undefined) state.color = color;
+        selSlot = null;
+      });
+      goTab('chords');
+    },
+  };
   function boot(hotData) {
     state = sanitize(hotData) || loadStored() || defaultState();
     build();
@@ -4890,6 +5007,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     renderAll();
     setHint();
     if (ensureCtx()) loadCurrent();
+    if (window.TumbaoManual) window.TumbaoManual.init(api, $('man'));
+    if (window.TumbaoLearn) window.TumbaoLearn.init(api, $('learn'));
+    for (const k of ['normal', 'manual', 'learn']) $('home-' + k).addEventListener('click', () => { unlock().catch(() => {}); setMode(k); });
+    const goHome = () => setMode('home');
+    $('go-home').addEventListener('click', goHome);
+    $('go-home').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); } });
+    setMode('home');
     const hot = window.claude && window.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => state);
     restoreVoz('cur'); restoreCan('can:cur');
