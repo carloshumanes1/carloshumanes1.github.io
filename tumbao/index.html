@@ -1035,10 +1035,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const MEL_OCTS = ['Grave', 'Media', 'Aguda'];
   // Continuo: sonidos que se tocan deslizando. oscs = [onda, semitonos, desafinado, nivel]; f = filtro de abajo a arriba del dedo;
   // vib = vibrato (centésimas) abajo y arriba; lvl = volumen base + lo que suma subir el dedo
+  // wave = armónicos de la onda 'wave' (medidos en el sample de ocarina de Melodía: casi un seno puro); air = soplo abajo y arriba; trem = temblor del soplo
   const GLIDES = [
     { id: 'silbido', name: 'Silbido', y: 'vibrato', oscs: [['sine', 0, 0, 1], ['sine', 12, 0, 0.04]], f: [5000, 9000], q: 0.5, vib: [0, 32], lvl: [0.8, 0.2], att: 0.04, gain: 0.34 },
     { id: 'theremin', name: 'Theremin', y: 'brillo', oscs: [['sine', 0, 0, 1], ['triangle', 0, 0, 0.35], ['sawtooth', 0, 0, 0.07]], f: [600, 6500], q: 0.7, vib: [9, 9], lvl: [0.55, 0.45], att: 0.06, gain: 0.34 },
     { id: 'sierra', name: 'Sierra', y: 'filtro', oscs: [['sawtooth', 0, -7, 0.5], ['sawtooth', 0, 7, 0.5], ['square', -12, 0, 0.3]], f: [220, 7000], q: 7, vib: [0, 0], lvl: [0.8, 0.2], att: 0.01, gain: 0.17 },
+    { id: 'ocarina', name: 'Ocarina', y: 'soplo', oct: 1, oscs: [['wave', 0, 0, 1]], wave: [1, 0.022, 0.015, 0.003], f: [2600, 9000], q: 0.5, vib: [0, 12], lvl: [0.5, 0.5], att: 0.055, air: [0.004, 0.028], trem: 0.07, gain: 0.36 },
     { id: 'cuerdas', name: 'Cuerdas', y: 'brillo', oscs: [['sawtooth', 0, -9, 0.5], ['sawtooth', 0, 8, 0.5]], f: [350, 6000], q: 0.5, vib: [5, 5], lvl: [0.5, 0.5], att: 0.09, gain: 0.22 },
     { id: 'sub', name: '808', y: 'mordida', oct: -2, oscs: [['sine', 0, 0, 1], ['triangle', 0, 0, 0.4]], f: [140, 2400], q: 1, vib: [0, 0], lvl: [0.9, 0.1], att: 0.008, drive: 3, gain: 0.42 },
   ];
@@ -1761,12 +1763,28 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     mo.connect(gn(G.vib[1] - G.vib[0])).connect(vg.gain);
     for (const [type, semi, det, level] of G.oscs) {
       const o = ctx.createOscillator();
-      o.type = type; o.frequency.value = hz(base + 12 * (G.oct || 0) + semi); o.detune.value = det;
+      if (type === 'wave') {
+        if (!G.pw || G.pwCtx !== ctx) { const im = new Float32Array([0].concat(G.wave)); G.pw = ctx.createPeriodicWave(new Float32Array(im.length), im); G.pwCtx = ctx; }
+        o.setPeriodicWave(G.pw);
+      } else o.type = type;
+      o.frequency.value = hz(base + 12 * (G.oct || 0) + semi); o.detune.value = det;
       pitch.connect(o.detune); vg.connect(o.detune); o.connect(gn(level)).connect(pre); srcs.push(o);
     }
     f.type = 'lowpass'; f.frequency.value = G.f[0]; f.Q.value = G.q;
     mo.connect(gn(1200 * Math.log2(G.f[1] / G.f[0]))).connect(f.detune);
     lvl.gain.value = G.lvl[0]; mo.connect(gn(G.lvl[1])).connect(lvl.gain);
+    if (G.air) { // el aire del soplo: un golpe al atacar y más cuanto más arriba está el dedo
+      const ns = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ag = gn(G.air[0]);
+      ns.buffer = noiseBuf; ns.loop = true;
+      bp.type = 'bandpass'; bp.frequency.value = Math.min(9000, hz(base + 12 * (G.oct || 0)) * 2.2); bp.Q.value = 1.1;
+      ag.gain.setValueAtTime(G.air[0] + 0.05, t); ag.gain.setTargetAtTime(G.air[0], t + 0.012, 0.035);
+      mo.connect(gn(G.air[1] - G.air[0])).connect(ag.gain);
+      ns.connect(bp).connect(ag).connect(lvl); srcs.push(ns);
+    }
+    if (G.trem) for (const [rate, part] of [[4.3, 0.6], [6.9, 0.4]]) { // el soplo nunca es del todo firme
+      const l = ctx.createOscillator();
+      l.frequency.value = rate; l.connect(gn(G.trem * part)).connect(lvl.gain); srcs.push(l);
+    }
     pitch.offset.setValueAtTime(cents(midi), t); mo.offset.setValueAtTime(mod, t);
     env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(G.gain, t + G.att);
     f.connect(lvl).connect(env).connect(melBus);
