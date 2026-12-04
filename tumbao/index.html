@@ -378,6 +378,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .tema { display: grid; grid-template-columns: 44px 1fr; gap: 6px; flex: none; }
 .tema-labs { display: grid; grid-template-rows: 16px repeat(7, 30px) 14px 14px; gap: 2px; }
 .tema-labs .lab.muted { text-decoration: line-through; opacity: 0.5; }
+.tema-labs .lab { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.tema-labs .lab.dim { opacity: 0.3; }
+.tema-labs .lab.solo { background: var(--ink); color: var(--bg); border-radius: 7px; opacity: 1; text-decoration: none; margin-left: -5px; padding-left: 5px; }
 .tema-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-radius: 6px; min-width: 0; touch-action: pan-x; }
 .tema-scroll::-webkit-scrollbar { display: none; }
 .tema-inner { position: relative; }
@@ -1186,8 +1189,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     chordBus.gain.value = state.mix.chords;
     bassBus.gain.value = state.mix.bass;
     acidBus.gain.value = state.mix.acid;
-    vozBus.gain.value = state.mix.voz * 0.85;
-    vinylBus.gain.value = state.mix.vinyl * 0.6;
+    vozBus.gain.value = solo && solo !== 'voz' ? 0 : state.mix.voz * 0.85;
+    vinylBus.gain.value = solo ? 0 : state.mix.vinyl * 0.6;
   }
 
   function startSilentLoop() {
@@ -1779,7 +1782,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function temaStep(n, t) {
     const bar = Math.floor(n / STEPS), st = n % STEPS, sd = stepDur();
     for (const L of TLANES) {
-      if (state.tema.mute[L.id]) continue;
+      if (solo ? solo !== L.id : state.tema.mute[L.id]) continue;
       const x = temaBar(L, bar);
       if (!x) continue;
       if (L.type === 'd') { for (const slot of L.slots) if (x.pattern[slot][st]) playDrum(slot, t, x.clip.kit); continue; }
@@ -1839,12 +1842,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         return false;
       }
       if (n >= MAX_BARS * STEPS) { ending = true; setTimeout(() => stop(true), 0); return false; }
-      if (state.song.metro && !exp && n % 4 === 0) click(t, n % STEPS === 0);
+      if (state.song.metro && !exp && !solo && n % 4 === 0) click(t, n % STEPS === 0);
       temaStep(n, t);
       const sd = stepDur(), q = state.song.quant, mute = state.song.mute;
       for (const ev of state.song.ev) {
         const qp = quantPos(ev.p);
-        if (qp < n || qp >= n + 1 || mute[ev.k] || (recPass && ev.take === takeId)) continue;
+        if (qp < n || qp >= n + 1 || mute[ev.k] || (solo && solo !== 'dir') || (recPass && ev.take === takeId)) continue;
         const when = q ? t : raw + (qp - n) * sd;
         if (ev.k === 'd') playDrum(ev.s, when);
         else if (ev.k === 'c') playVoicing({ low: ev.low, upper: ev.up }, when, clampN(ev.d * sd - 0.03, 0.08, 8));
@@ -2122,15 +2125,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     TLANES.forEach(L => {
       const b = document.createElement('button');
       b.className = 'lab'; b.id = 'tema-mute-' + L.id; b.textContent = L.code; b.style.setProperty('--c', L.color);
-      b.addEventListener('click', () => { if (state.tema.mute[L.id]) delete state.tema.mute[L.id]; else state.tema.mute[L.id] = true; renderSong(); save(); });
+      soloPress(b, L.id, () => { if (state.tema.mute[L.id]) delete state.tema.mute[L.id]; else state.tema.mute[L.id] = true; renderSong(); save(); });
       tl.appendChild(b);
     });
-    const dir = document.createElement('span');
-    dir.className = 'lab'; dir.textContent = 'DIR'; dir.title = 'Lo grabado en Directo'; dir.style.setProperty('--c', 'var(--muted)');
-    tl.appendChild(dir);
-    const voz = document.createElement('span');
-    voz.className = 'lab'; voz.textContent = 'VOZ'; voz.title = 'Pista de voz'; voz.style.setProperty('--c', '#F45BFF');
-    tl.appendChild(voz);
+    for (const [id, code, color] of [['dir', 'DIR', 'var(--muted)'], ['voz', 'VOZ', '#F45BFF']]) {
+      const b = document.createElement('button');
+      b.className = 'lab'; b.id = 'tema-mute-' + id; b.textContent = code; b.style.setProperty('--c', color);
+      soloPress(b, id, () => setHint('Mantén pulsado el nombre de una pista para oírla sola.'));
+      tl.appendChild(b);
+    }
     const allBox = $('live-allbox'); // los 14 acordes para tocarlos en directo
     for (const alt of [false, true]) {
       const h = document.createElement('h3'); h.className = 'grp-title'; allBox.appendChild(h); liveAllTitles.push(h);
@@ -2352,13 +2355,38 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (!playing) { $('song-pos').textContent = String(so.cursor + 1); $('tema-pos').textContent = String(so.cursor + 1); }
     TLANES.forEach(L => {
       const el = $('tema-mute-' + L.id), m = !!state.tema.mute[L.id];
-      el.classList.toggle('muted', m);
-      el.setAttribute('aria-label', (m ? 'Activar' : 'Silenciar') + ' la pista de ' + L.name);
+      el.classList.toggle('muted', m && !solo);
+      el.setAttribute('aria-label', (m ? 'Activar' : 'Silenciar') + ' la pista de ' + L.name + '. Mantén pulsado para oírla sola.');
     });
+    for (const id of SOLO_IDS) { const el = $('tema-mute-' + id); el.classList.toggle('solo', solo === id); el.classList.toggle('dim', !!solo && solo !== id); }
+    $('tema-mute-dir').setAttribute('aria-label', 'Lo grabado en Directo. Mantén pulsado para oírlo solo.');
+    $('tema-mute-voz').setAttribute('aria-label', 'Pista de voz. Mantén pulsado para oírla sola.');
     drawSong(); drawTema(); renderBrush();
   }
   // --- Tema: dibujo del arreglo
   let tool = 'paint', temaDrawn = 0, temaXY = false;
+  // Solo: mantener pulsado el nombre de una pista del Tema la aísla; solo suena ella hasta que se toque cualquier nombre
+  let solo = null;
+  const SOLO_IDS = TLANES.map(L => L.id).concat(['dir', 'voz']);
+  const soloName = id => (id === 'dir' ? 'lo grabado en Directo' : id === 'voz' ? 'la voz' : 'la pista de ' + TLANES.find(L => L.id === id).name);
+  function setSolo(id) {
+    solo = solo === id ? null : id;
+    if (playing || barLoop) { voices.forEach(v => release(v, 0.04)); if (solo && solo !== 'a') acidOff(); } // corta lo que venía sonando de las otras
+    applyMix(); renderSong();
+    setHint(solo ? 'Solo suena ' + soloName(solo) + '. Toca el nombre de cualquier pista para volver a oírlo todo.' : 'Vuelven a sonar todas las pistas.');
+  }
+  function soloPress(b, id, onTap) { // pulsación larga = aislar; toque = lo de siempre (o salir del solo)
+    let timer = 0, held = false;
+    const clear = () => { clearTimeout(timer); timer = 0; };
+    b.addEventListener('pointerdown', () => { held = false; clear(); timer = setTimeout(() => { held = true; setSolo(id); }, 450); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, clear);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.addEventListener('click', () => {
+      if (held) { held = false; return; }
+      if (solo) { setSolo(solo); return; }
+      onTap();
+    });
+  }
   const temaBars = () => Math.min(MAX_BARS, Math.max(32, songEndBar() + 16, state.song.cursor + 8, songPlayBar + 8));
   const letter = i => (i < 26 ? String.fromCharCode(65 + i) : '+');
   function drawTema() {
@@ -2387,7 +2415,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     g.font = '700 11px sans-serif'; g.textBaseline = 'middle';
     TLANES.forEach((L, li) => {
       const y = li * (TLH + TGAP), lane = state.tema.lanes[L.id];
-      g.globalAlpha = state.tema.mute[L.id] ? 0.35 : 1;
+      g.globalAlpha = solo ? (solo === L.id ? 1 : 0.22) : state.tema.mute[L.id] ? 0.35 : 1;
       for (let b = 0; b < bars; b++) {
         const v = lane[b];
         if (v === null || v === undefined) { g.fillStyle = b % 4 === 0 ? cBeat : cCell; g.fillRect(b * TCW, y, TCW - 1, TLH); continue; }
@@ -2413,17 +2441,18 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     for (let b = 0; b < bars; b++) { g.fillStyle = b % 4 === 0 ? cBeat : cCell; g.fillRect(b * TCW, vozY, TCW - 1, 14); }
     if (state.voz) { // dónde cae la voz
       const barSec = STEPS * stepDur(), x0 = (state.voz.bar + state.voz.off / 1000 / barSec) * TCW;
-      g.globalAlpha = vozBuf ? 1 : 0.45;
+      g.globalAlpha = solo && solo !== 'voz' ? 0.22 : vozBuf ? 1 : 0.45;
       g.fillStyle = '#F45BFF'; g.fillRect(x0, vozY + 2, Math.max(4, (state.voz.dur / barSec) * TCW), 10);
       g.globalAlpha = 1;
     }
+    g.globalAlpha = solo && solo !== 'dir' ? 0.22 : 1;
     const mute = state.song.mute; // lo grabado en Directo, solo para verlo
     for (const e of state.song.ev) {
       if (mute[e.k]) continue;
       const x = (quantPos(e.p) / STEPS) * TCW;
       if (e.k === 'd') { g.fillStyle = SLOT_COLOR[e.s]; g.fillRect(x, liveY + 1 + SLOTS.indexOf(e.s) * 1.5, 2, 2); }
       else { g.fillStyle = e.k === 'c' ? (DEG_COLOR[e.c] || '#B58CFF') : '#4DB5FF'; g.fillRect(x, liveY + (e.k === 'c' ? 3 : 9), Math.max(2, ((e.d || 1) / STEPS) * TCW - 1), 3); }
-    }
+    }    g.globalAlpha = 1;
   }
   function snapshotOf(type) { // copia del patrón del editor, tal como se pega en el tema
     if (type === 'd') {
@@ -2657,6 +2686,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   function exportAudio(withVoz) {
     if (exp) { stop(); return; } // tocar otra vez lo cancela
+    if (solo) setSolo(solo); // el audio se saca con todas las pistas
     const end = songEndBar();
     if (!end) { expNote = 'El tema está vacío: pinta algo antes de sacarlo.'; renderExp(); return; }
     if (!window.MediaRecorder) { expNote = 'Este navegador no deja grabar el sonido de la página.'; renderExp(); return; }
