@@ -136,17 +136,18 @@
 /* Palmas: dos mitades, una por persona. La de arriba va girada para quien está enfrente. */
 #palmas { overflow: hidden; display: flex; flex-direction: column; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #palmas[hidden] { display: none; }
-.palm-half { flex: 1; min-height: 0; border: 0; border-radius: 0; margin: 0; padding: 0 18px; position: relative; display: flex; align-items: center; justify-content: space-between; touch-action: none;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, #fff) 0%, var(--c) 100%); color: #14172B !important; -webkit-tap-highlight-color: transparent; }
+.palm-half { flex: 1; min-height: 0; display: flex; }
 .palm-half.flip { transform: rotate(180deg); }
-.palm-half b { font-family: var(--font-display); font-weight: 400; font-size: min(13vw, 60px); text-transform: uppercase; opacity: 0.2; pointer-events: none; }
-.palm-half span { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.6; pointer-events: none; }
-.palm-half .palm-loud { font-size: 15px; opacity: 0.85; }
-.palm-half.hit { animation: palm-hit 0.16s ease-out; }
+.palm-zone { flex: 1; min-width: 0; border: 0; border-radius: 0; margin: 0; padding: 0 6px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.palm-zone.clara { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 28%, #fff) 0%, var(--c) 100%); color: #14172B !important; }
+.palm-zone.sorda { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 22%, #14172B) 0%, color-mix(in srgb, var(--c) 62%, #14172B) 100%); color: #fff !important; }
+.palm-zone b { font-family: var(--font-display); font-weight: 400; font-size: min(7.4vw, 40px); text-transform: uppercase; opacity: 0.85; pointer-events: none; }
+.palm-zone span { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.6; pointer-events: none; }
+.palm-zone.hit { animation: palm-hit 0.16s ease-out; }
 @keyframes palm-hit { from { filter: brightness(1.18); } to { filter: none; } }
 .palm-bar { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px; background: #14172B; color: #fff; }
 .palm-bar .btn { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 700; background: #fff; color: #14172B !important; border-color: #fff; }
 .palm-bar span { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
 .palm-wave { position: fixed; z-index: 41; border-radius: 50%; border: 5px solid #14172B; pointer-events: none; animation: palm-wave 0.38s ease-out forwards; }
 @keyframes palm-wave { from { transform: scale(0.25); } to { transform: scale(1); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .palm-wave { animation-duration: 0.01s; } .palm-half.hit { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .palm-wave { animation-duration: 0.01s; } .palm-zone.hit { animation: none; } }

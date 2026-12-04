@@ -830,7 +830,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     </button>
     <button class="home-card" id="home-palmas" style="--c:#FFB703">
       <small>Modo</small><b>Palmas</b>
-      <span>Dos personas y una pantalla: una mitad para cada una. Izquierda flojo, derecha fuerte.</span>
+      <span>Palmas flamencas para dos: media pantalla cada persona, con sordas y sonoras.</span>
     </button>
     <p class="home-foot" id="home-foot"></p>
   </div>
@@ -2278,15 +2278,19 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (slot === 'hatc' || slot === 'hato') { chokeHat(t); if (slot === 'hato') openHatGain = g; }
     src.start(t, e.off);
   }
-  function palmHit(level, who) { // modo Palmas: una palmada. level 0..1 va de sorda y floja a clara y fuerte; who distingue a las dos personas
+  // Modo Palmas: palmas flamencas grabadas, sordas (mano hueca) y sonoras (secas y agudas), con tres capas de fuerza cada una
+  const PALM_FILES = { s1: 'palma-sorda-1', s2: 'palma-sorda-2', s3: 'palma-sorda-3', c1: 'palma-clara-1', c2: 'palma-clara-2', c3: 'palma-clara-3' };
+  const loadPalmas = () => loadSet('palmas', PALM_FILES);
+  function palmHit(level, who, kind) { // una palmada. level 0..1 de floja a fuerte; kind 'sorda' o 'clara'; who distingue a las dos personas
     whenRunning(() => {
-      const t = ctx.currentTime, name = 'kit:boom';
-      if (!ready(name)) { loadKit('boom'); synthDrum('clap', t); return; }
-      const e = sets[name].bufs.clap, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      const t = ctx.currentTime, sorda = kind === 'sorda';
+      if (!ready('palmas')) { loadPalmas(); synthDrum('clap', t); return; }
+      const e = sets.palmas.bufs[(sorda ? 's' : 'c') + (level < 0.34 ? 1 : level < 0.7 ? 2 : 3)];
+      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
       src.buffer = e.buf;
-      src.playbackRate.value = (who ? 1.07 : 0.94) * (0.975 + Math.random() * 0.05); // cada mano suena un poco distinta, y nunca dos veces igual
-      f.type = 'lowpass'; f.frequency.value = 1500 * Math.pow(11, level); f.Q.value = 0.4;
-      g.gain.value = (0.13 + 0.87 * Math.pow(level, 1.4)) * (0.94 + Math.random() * 0.12);
+      src.playbackRate.value = (who ? 1.06 : 0.95) * (0.975 + Math.random() * 0.05); // cada persona suena un poco distinta, y nunca dos veces igual
+      f.type = 'lowpass'; f.frequency.value = (sorda ? 1000 * Math.pow(3.4, level) : 3600 * Math.pow(5, level)); f.Q.value = 0.4;
+      g.gain.value = (0.14 + 0.86 * Math.pow(level, 1.4)) * (sorda ? 1 : 0.86) * (0.94 + Math.random() * 0.12);
       src.connect(f).connect(g).connect(master);
       src.start(t, e.off);
     });
@@ -5409,7 +5413,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
     playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep,
     note: (inst, midi, t, dur, gain) => instNote(inst, midi, Math.max(t, ctx.currentTime), dur, gain === undefined ? 1 : gain, chordBus, 0.09),
-    save, setMode, masterRecorder, saveBlob, palm: palmHit,
+    save, setMode, masterRecorder, saveBlob, palm: palmHit, loadPalmas,
     hush: () => { voices.forEach(v => release(v, 0.05)); },
     openTemplate(id) { // la plantilla de un género, ya en el modo normal
       const S = SONG_STYLES.find(x => x.id === id);
