@@ -818,21 +818,26 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     <p class="home-sub">¿Cómo quieres hacer música hoy?</p>
     <button class="home-card" id="home-normal" style="--c:#FF5A2E">
       <small>Modo</small><b>Normal</b>
-      <span>Pintas los ritmos en la rejilla, eliges acordes y montas el tema por compases. Todo cae a tiempo.</span>
+      <span>Pintas los ritmos, eliges acordes y montas el tema por compases. Todo cae a tiempo.</span>
     </button>
     <button class="home-card" id="home-manual" style="--c:#4DB5FF">
       <small>Modo</small><b>Manual</b>
-      <span>Tocas tú. Le das a grabar y los bucles se quedan tal cual los tocas, sin cuantizar: acordes, batería, bajo y melodía.</span>
+      <span>Tocas tú. Los bucles se graban tal cual los tocas, sin cuantizar.</span>
     </button>
     <button class="home-card" id="home-learn" style="--c:#9BD52B">
       <small>Modo</small><b>Aprender</b>
-      <span>Armonía y géneros paso a paso, tocando y escuchando: escalas, acordes, progresiones y cómo se hace cada estilo.</span>
+      <span>Armonía y géneros paso a paso, tocando y escuchando.</span>
+    </button>
+    <button class="home-card" id="home-palmas" style="--c:#FFB703">
+      <small>Modo</small><b>Palmas</b>
+      <span>Dos personas y una pantalla: una mitad para cada una. Izquierda flojo, derecha fuerte.</span>
     </button>
     <p class="home-foot" id="home-foot"></p>
   </div>
 </section>
 <section class="mode" id="man" aria-label="Modo manual" hidden></section>
 <section class="mode" id="learn" aria-label="Modo aprender" hidden></section>
+<section class="mode" id="palmas" aria-label="Modo palmas" hidden></section>
 <section class="sheet" id="own-sheet" role="dialog" aria-modal="true" aria-labelledby="own-title" hidden>
   <header>
     <h2 id="own-title"><small>Tu sonido</small><span id="own-name"></span></h2>
@@ -952,6 +957,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 <script src="ownsound.js"></script>
 <script src="manual.js"></script>
 <script src="learn.js"></script>
+<script src="palmas.js"></script>
 <script>
 (() => {
   'use strict';
@@ -1365,7 +1371,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     s.can = sanitizeCan(raw.can); s.mixOthers = !!raw.mixOthers;
     s.man = window.TumbaoManual ? window.TumbaoManual.sanitize(raw.man) : (raw.man || null); // lo grabado en modo manual
     s.learn = window.TumbaoLearn ? window.TumbaoLearn.sanitize(raw.learn) : (raw.learn || null); // lecciones hechas
-    s.lastMode = ['normal', 'manual', 'learn'].includes(raw.lastMode) ? raw.lastMode : null;
+    s.lastMode = ['normal', 'manual', 'learn', 'palmas'].includes(raw.lastMode) ? raw.lastMode : null;
     if (!s.can) s.bpm = Math.round(s.bpm);
     s.monitor = raw.monitor !== false;
     s.expLead = Number.isInteger(raw.expLead) && raw.expLead >= 0 && raw.expLead <= 2000 ? raw.expLead : 0;
@@ -2271,6 +2277,19 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     src.connect(g).connect(drumBus);
     if (slot === 'hatc' || slot === 'hato') { chokeHat(t); if (slot === 'hato') openHatGain = g; }
     src.start(t, e.off);
+  }
+  function palmHit(level, who) { // modo Palmas: una palmada. level 0..1 va de sorda y floja a clara y fuerte; who distingue a las dos personas
+    whenRunning(() => {
+      const t = ctx.currentTime, name = 'kit:boom';
+      if (!ready(name)) { loadKit('boom'); synthDrum('clap', t); return; }
+      const e = sets[name].bufs.clap, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = e.buf;
+      src.playbackRate.value = (who ? 1.07 : 0.94) * (0.975 + Math.random() * 0.05); // cada mano suena un poco distinta, y nunca dos veces igual
+      f.type = 'lowpass'; f.frequency.value = 1500 * Math.pow(11, level); f.Q.value = 0.4;
+      g.gain.value = (0.13 + 0.87 * Math.pow(level, 1.4)) * (0.94 + Math.random() * 0.12);
+      src.connect(f).connect(g).connect(master);
+      src.start(t, e.off);
+    });
   }
   function synthDrum(slot, t) {
     const out = synthBus;
@@ -5359,7 +5378,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // ---------- Arranque ----------
   // --- Modos: inicio (elegir), normal (esta app), manual (bucles tocados a mano) y aprender (lecciones)
   let uiMode = 'home';
-  const MODES = { manual: () => window.TumbaoManual, learn: () => window.TumbaoLearn };
+  const MODES = { manual: () => window.TumbaoManual, learn: () => window.TumbaoLearn, palmas: () => window.TumbaoPalmas };
   function setMode(m) {
     if (m !== 'home' && m !== 'normal' && !(MODES[m] && MODES[m]())) m = 'normal';
     if (playing) stop();
@@ -5368,7 +5387,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (sheetOpen) closeSheet();
     for (const k of Object.keys(MODES)) { const M = MODES[k](); if (M && uiMode === k && m !== k) M.leave(); }
     uiMode = m;
-    $('home').hidden = m !== 'home'; $('man').hidden = m !== 'manual'; $('learn').hidden = m !== 'learn';
+    $('home').hidden = m !== 'home'; $('man').hidden = m !== 'manual'; $('learn').hidden = m !== 'learn'; $('palmas').hidden = m !== 'palmas';
     const app = document.querySelector('.app');
     app.inert = m !== 'normal';
     if (m !== 'normal') app.setAttribute('aria-hidden', 'true'); else app.removeAttribute('aria-hidden');
@@ -5379,9 +5398,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   function renderHome() {
-    const names = { normal: 'Normal', manual: 'Manual', learn: 'Aprender' };
+    const names = { normal: 'Normal', manual: 'Manual', learn: 'Aprender', palmas: 'Palmas' };
     for (const k of Object.keys(names)) $('home-' + k).classList.toggle('last', state.lastMode === k);
-    $('home-manual').hidden = !window.TumbaoManual; $('home-learn').hidden = !window.TumbaoLearn;
+    $('home-manual').hidden = !window.TumbaoManual; $('home-learn').hidden = !window.TumbaoLearn; $('home-palmas').hidden = !window.TumbaoPalmas;
     $('home-foot').textContent = (state.lastMode ? 'La última vez estuviste en ' + names[state.lastMode] + '. ' : '') + 'Para volver aquí, toca «‹» arriba a la izquierda. Lo que hagas en cada modo se guarda solo.';
   }
   const api = { // lo que usan manual.js y learn.js: el mismo motor de sonido que la app
@@ -5390,7 +5409,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
     playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep,
     note: (inst, midi, t, dur, gain) => instNote(inst, midi, Math.max(t, ctx.currentTime), dur, gain === undefined ? 1 : gain, chordBus, 0.09),
-    save, setMode, masterRecorder, saveBlob,
+    save, setMode, masterRecorder, saveBlob, palm: palmHit,
     hush: () => { voices.forEach(v => release(v, 0.05)); },
     openTemplate(id) { // la plantilla de un género, ya en el modo normal
       const S = SONG_STYLES.find(x => x.id === id);
@@ -5424,8 +5443,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (ensureCtx()) loadCurrent();
     if (window.TumbaoManual) window.TumbaoManual.init(api, $('man'));
     if (window.TumbaoLearn) window.TumbaoLearn.init(api, $('learn'));
+    if (window.TumbaoPalmas) window.TumbaoPalmas.init(api, $('palmas'));
     ownLoad();
-    for (const k of ['normal', 'manual', 'learn']) $('home-' + k).addEventListener('click', () => { unlock().catch(() => {}); setMode(k); });
+    for (const k of ['normal', 'manual', 'learn', 'palmas']) $('home-' + k).addEventListener('click', () => { unlock().catch(() => {}); setMode(k); });
     const goHome = () => setMode('home');
     $('go-home').addEventListener('click', goHome);
     $('go-home').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); } });

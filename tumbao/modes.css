@@ -5,15 +5,15 @@
 .mode .mark { cursor: pointer; }
 
 /* Inicio */
-.home-in { justify-content: center; gap: 12px; }
-.mark.big { font-size: min(15vw, 64px); text-align: left; cursor: default; }
+.home-in { justify-content: center; gap: 11px; }
+.mark.big { font-size: min(13vw, 54px); text-align: left; cursor: default; }
 .home-sub { margin: -4px 0 6px; font-size: 16px; font-weight: 600; color: var(--muted); }
-.home-card { text-align: left; border: 0; border-radius: 18px; padding: 16px 16px 18px; background: var(--c); color: #14172B; box-shadow: 0 6px 0 color-mix(in srgb, var(--c) 58%, #000); display: flex; flex-direction: column; gap: 3px; position: relative; }
+.home-card { text-align: left; border: 0; border-radius: 18px; padding: 12px 16px 13px; background: var(--c); color: #14172B; box-shadow: 0 6px 0 color-mix(in srgb, var(--c) 58%, #000); display: flex; flex-direction: column; gap: 3px; position: relative; }
 .home-card:active { transform: translateY(5px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c) 58%, #000); }
-.home-card small { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.7; }
-.home-card b { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; }
-.home-card span { font-size: 13.5px; line-height: 1.35; font-weight: 600; margin-top: 5px; max-width: 34em; }
-.home-card.last::after { content: "Último"; position: absolute; top: 14px; right: 14px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; background: #14172B; color: #fff; }
+.home-card small { display: none; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.7; }
+.home-card b { font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1; text-transform: uppercase; }
+.home-card span { font-size: 13px; line-height: 1.3; font-weight: 600; margin-top: 4px; max-width: 34em; }
+.home-card.last::after { content: "Último"; position: absolute; top: 12px; right: 14px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; background: #14172B; color: #fff; }
 .home-foot { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
 
 /* Manual */
@@ -132,3 +132,21 @@
 .l-facts small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .l-facts b { display: block; font-size: 14px; font-weight: 700; margin-top: 2px; line-height: 1.2; }
 .l-score { margin: 0; font-family: var(--font-display); font-size: 20px; }
+
+/* Palmas: dos mitades, una por persona. La de arriba va girada para quien está enfrente. */
+#palmas { overflow: hidden; display: flex; flex-direction: column; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#palmas[hidden] { display: none; }
+.palm-half { flex: 1; min-height: 0; border: 0; border-radius: 0; margin: 0; padding: 0 18px; position: relative; display: flex; align-items: center; justify-content: space-between; touch-action: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, #fff) 0%, var(--c) 100%); color: #14172B !important; -webkit-tap-highlight-color: transparent; }
+.palm-half.flip { transform: rotate(180deg); }
+.palm-half b { font-family: var(--font-display); font-weight: 400; font-size: min(13vw, 60px); text-transform: uppercase; opacity: 0.2; pointer-events: none; }
+.palm-half span { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.6; pointer-events: none; }
+.palm-half .palm-loud { font-size: 15px; opacity: 0.85; }
+.palm-half.hit { animation: palm-hit 0.16s ease-out; }
+@keyframes palm-hit { from { filter: brightness(1.18); } to { filter: none; } }
+.palm-bar { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px; background: #14172B; color: #fff; }
+.palm-bar .btn { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 700; background: #fff; color: #14172B !important; border-color: #fff; }
+.palm-bar span { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.palm-wave { position: fixed; z-index: 41; border-radius: 50%; border: 5px solid #14172B; pointer-events: none; animation: palm-wave 0.38s ease-out forwards; }
+@keyframes palm-wave { from { transform: scale(0.25); } to { transform: scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .palm-wave { animation-duration: 0.01s; } .palm-half.hit { animation: none; } }
