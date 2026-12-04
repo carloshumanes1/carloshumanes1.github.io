@@ -501,6 +501,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .sheet[hidden], .sheet-back[hidden] { display: none; }
 #own-wave { display: block; width: 100%; height: 76px; border-radius: 12px; background: var(--cell); flex: none; }
 #own-ctl { display: flex; flex-direction: column; gap: 8px; }
+#own-sheet > * { flex: none; } /* con la lista de guardados la ficha crece: que se desplace, no que se aplaste */
 #own-ctl[hidden], #own-pitch[hidden] { display: none; }
 .pad, .lab, #bass-sound { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .row .lab.own::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--rec); flex: none; margin-left: auto; }
@@ -855,7 +856,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <button class="opt" id="own-try"><small class="cap">Escuchar</small><span>Probar</span></button>
       <button class="opt" id="own-del"><small class="cap">Quitar el mío</small><span>Volver al original</span></button>
     </div>
+    <form class="save-row" id="own-save-form">
+      <input id="own-save-name" type="text" maxlength="24" placeholder="Nombre para guardarlo" aria-label="Nombre del sonido" autocomplete="off" enterkeyhint="done">
+      <button class="btn" type="submit">Guardar</button>
+    </form>
   </div>
+  <h3 id="own-lib-title" hidden>Mis sonidos guardados</h3>
+  <div class="save-list" id="own-lib"></div>
 </section>
 <section class="sheet" id="can-sheet" role="dialog" aria-modal="true" aria-labelledby="can-title" hidden>
   <header>
@@ -2898,7 +2905,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       pads[slot].forEach(el => {
         el.setAttribute('aria-label', label);
         el.classList.toggle('own', !!own[slot]);
-        el.innerHTML = '<kbd aria-hidden="true">' + SLOT_KEY[slot] + '</kbd><b>' + k[0] + '</b>' + (own[slot] ? '<small>' + (k[2] ? k[2] + ' · ' : '') + 'mío</small>' : k[2] ? '<small>' + k[2] + '</small>' : '');
+        el.innerHTML = '<kbd aria-hidden="true">' + SLOT_KEY[slot] + '</kbd><b>' + k[0] + '</b>' + (own[slot] ? '<small>' + (k[2] ? k[2] + ' · ' : '') + escH((own[slot].name || 'mío').slice(0, 14)) + '</small>' : k[2] ? '<small>' + k[2] + '</small>' : '');
       });
     }
     $('presets').querySelectorAll('button[data-p]').forEach(b =>
@@ -3713,7 +3720,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // --- Sonidos propios: mantén pulsado un pad, un nombre de fila o el sonido del bajo para grabar el tuyo.
   // Valen para todos los kits y se guardan en este dispositivo, no dentro de cada tema.
   const OWN_IDS = SLOTS.concat(['bass']), own = {}, NOTE_12 = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-  let ownId = null, ownCap = null, ownNote = '', ownBusy = '', ownSaveT = 0;
+  let ownId = null, ownCap = null, ownNote = '', ownBusy = '', ownSaveT = 0, ownLib = []; // ownLib: los guardados con nombre [{ id, name, kind, dur, pitch, at }]
+  const ownKind = id => (id === 'bass' ? 'bass' : 'drum');
+  const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ownName = id => (id === 'bass' ? 'Bajo' : slotLabel(id));
   const ownDur = o => (o.b - o.a) / o.sr;
   function ownPitchText(o) {
@@ -3741,16 +3750,18 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function ownStore(id) {
     const o = own[id];
     clearTimeout(ownSaveT);
-    ownSaveT = setTimeout(() => { if (own[id] === o) idb.put('own:' + id, { pcm: o.pcm, sr: o.sr, a: o.a, b: o.b, pitch: o.pitch, auto: o.auto }); }, 250);
+    ownSaveT = setTimeout(() => { if (own[id] === o) idb.put('own:' + id, { pcm: o.pcm, sr: o.sr, a: o.a, b: o.b, pitch: o.pitch, auto: o.auto, name: o.name || '' }); }, 250);
   }
   async function ownLoad() {
     for (const id of OWN_IDS) {
       const r = await idb.get('own:' + id);
       if (!r || !(r.pcm instanceof Float32Array) || !(r.sr >= 8000 && r.sr <= 96000) || r.pcm.length < 100) continue;
       const a = clampN(r.a | 0, 0, r.pcm.length - 50), b = clampN(r.b | 0, a + 50, r.pcm.length), num = v => (typeof v === 'number' && isFinite(v) ? v : null);
-      own[id] = { pcm: r.pcm, sr: r.sr, a, b, pitch: num(r.pitch), auto: num(r.auto), buf: null };
+      own[id] = { pcm: r.pcm, sr: r.sr, a, b, pitch: num(r.pitch), auto: num(r.auto), name: typeof r.name === 'string' ? r.name.slice(0, 24) : '', buf: null };
       ownBuild(id);
     }
+    const lib = await idb.get('ownlib');
+    ownLib = Array.isArray(lib) ? lib.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && (x.kind === 'drum' || x.kind === 'bass')) : [];
     ownSync(); renderDrums(); renderBass();
   }
   function ownSet(id, x, sr) { // una grabación nueva: se recorta sola y, si es el bajo, se busca su nota. Devuelve '' o por qué no vale
@@ -3759,7 +3770,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const max = id === 'bass' ? 6 : 3; // segundos que puede durar
     const m0 = Math.max(0, f.a - Math.round(sr * 0.15)), m1 = Math.min(x.length, f.b + Math.round(sr * 0.4), m0 + Math.round(sr * (max + 0.6)));
     const pcm = x.slice(m0, m1), a = f.a - m0, b = Math.min(pcm.length, f.b - m0, a + Math.round(sr * max)); // con margen, para poder mover los bordes
-    const o = own[id] = { pcm, sr, a, b, pitch: null, auto: null, buf: null };
+    const o = own[id] = { pcm, sr, a, b, pitch: null, auto: null, name: '', buf: null };
     if (id === 'bass') o.pitch = o.auto = TumbaoOwn.pitch(pcm.subarray(a, b), sr);
     ownBuild(id); ownSync(); ownStore(id);
     if (id === 'bass' && state.bassSound !== 'own') { state.bassSound = 'own'; save(); }
@@ -3838,6 +3849,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     let o = 0;
     for (const c of cap.chunks) { x.set(c, o); o += c.length; }
     const why = ownSet(cap.id, x.subarray(skip), sr);
+    if (!why) $('own-save-name').value = '';
     ownNote = why || ownOk(cap.id);
     renderOwn();
     if (!why) setTimeout(ownTry, 300);
@@ -3852,7 +3864,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       const ab = await (file.arrayBuffer ? file.arrayBuffer() : new Response(file).arrayBuffer()), buf = await decode(ab);
       const why = ownSet(id, TumbaoOwn.mono(buf, 30), buf.sampleRate);
       ownNote = why || ownOk(id);
-      if (!why) setTimeout(ownTry, 200);
+      if (!why) { $('own-save-name').value = String(file.name || '').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 24); setTimeout(ownTry, 200); }
     } catch (e) { ownNote = 'No se pudo leer ese archivo. Prueba con una nota de voz (m4a), un mp3 o un wav.'; }
     ownBusy = ''; renderOwn();
   }
@@ -3865,6 +3877,65 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (id === 'bass' && state.bassSound === 'own') { state.bassSound = 'upright'; loadBass('upright'); save(); }
     ownNote = id === 'bass' ? 'Quitado. El bajo vuelve a ser el contrabajo.' : 'Quitado: «' + ownName(id) + '» vuelve a sonar como en el kit.';
     renderDrums(); renderBass(); renderOwn();
+  }
+  // Guardados con nombre: una copia del sonido que luego se puede poner en cualquier pad (o en el bajo, si es de bajo)
+  async function ownSave(raw) {
+    const id = ownId, o = own[id], name = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+    if (!o) return;
+    if (!name) { ownNote = 'Escribe un nombre para guardarlo.'; renderOwn(); return; }
+    const kind = ownKind(id), same = ownLib.find(x => x.kind === kind && x.name.toLowerCase() === name.toLowerCase());
+    const key = same ? same.id : 's' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+    const ok = await idb.put('lib:' + key, { pcm: o.pcm, sr: o.sr, a: o.a, b: o.b, pitch: o.pitch, auto: o.auto });
+    if (ok === null) { ownNote = 'No se ha podido guardar en este dispositivo.'; renderOwn(); return; }
+    const meta = { id: key, name, kind, dur: ownDur(o), pitch: o.pitch, at: Date.now() };
+    if (same) Object.assign(same, meta); else ownLib.push(meta);
+    await idb.put('ownlib', ownLib);
+    o.name = name; ownStore(id);
+    ownNote = (same ? 'Actualizado «' : 'Guardado como «') + name + '». Está en la lista de abajo: mantén pulsado ' + (kind === 'bass' ? '«Sonido» en Bajo' : 'cualquier pad') + ' para volver a ponerlo.';
+    renderDrums(); renderOwn();
+  }
+  async function ownUse(item) {
+    const id = ownId, r = await idb.get('lib:' + item.id);
+    if (!r || !(r.pcm instanceof Float32Array) || r.pcm.length < 100) {
+      ownLib = ownLib.filter(x => x !== item); idb.put('ownlib', ownLib);
+      ownNote = 'Ese sonido ya no está en este dispositivo.'; renderOwn(); return;
+    }
+    const a = clampN(r.a | 0, 0, r.pcm.length - 50), b = clampN(r.b | 0, a + 50, r.pcm.length), num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+    own[id] = { pcm: r.pcm, sr: r.sr, a, b, pitch: num(r.pitch), auto: num(r.auto), name: item.name, buf: null };
+    ownBuild(id); ownSync(); ownStore(id);
+    if (id === 'bass' && state.bassSound !== 'own') { state.bassSound = 'own'; save(); }
+    ownNote = '«' + item.name + '» puesto en ' + (id === 'bass' ? 'el bajo' : '«' + ownName(id) + '»') + '.';
+    $('own-save-name').value = item.name;
+    renderDrums(); renderBass(); renderOwn(); ownTry();
+  }
+  async function ownLibDel(item) {
+    ownLib = ownLib.filter(x => x !== item);
+    await idb.del('lib:' + item.id); await idb.put('ownlib', ownLib);
+    ownNote = 'Borrado «' + item.name + '» de tus guardados. Si algún pad lo tiene puesto, lo conserva.';
+    renderOwn();
+  }
+  function renderOwnLib() {
+    const list = $('own-lib'), kind = ownKind(ownId), items = ownLib.filter(x => x.kind === kind).sort((a, b) => (b.at || 0) - (a.at || 0)), cur = own[ownId];
+    list.innerHTML = '';
+    $('own-lib-title').hidden = !items.length || !!ownCap;
+    if (ownCap) return;
+    for (const t of items) {
+      const row = document.createElement('div'); row.className = 'save-item';
+      const info = document.createElement('div'), name = document.createElement('b'), meta = document.createElement('small');
+      name.textContent = t.name; // nombres escritos a mano: nunca como HTML
+      meta.textContent = (+t.dur || 0).toFixed(2).replace('.', ',') + ' s' + (kind === 'bass' && typeof t.pitch === 'number' ? ' · ' + ownPitchText({ pitch: t.pitch }) : '');
+      info.appendChild(name); info.appendChild(meta);
+      const on = !!cur && cur.name === t.name, go = document.createElement('button'); go.className = 'go'; go.textContent = on ? 'Puesto' : 'Usar';
+      go.addEventListener('click', () => ownUse(t));
+      const del = document.createElement('button'); del.className = 'del'; del.textContent = 'Borrar';
+      del.addEventListener('click', () => {
+        if (del.dataset.sure) { ownLibDel(t); return; }
+        del.dataset.sure = '1'; del.textContent = '¿Seguro?';
+        setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; del.textContent = 'Borrar'; } }, 3000);
+      });
+      row.appendChild(info); row.appendChild(go); row.appendChild(del);
+      list.appendChild(row);
+    }
   }
   function ownTrim(which, v, done) {
     const o = own[ownId];
@@ -3890,6 +3961,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (uiMode !== 'normal') return;
     if (playing) stop();
     ownId = id; ownNote = ''; ownBusy = '';
+    $('own-save-name').value = (own[id] && own[id].name) || '';
     openSheet('own');
     renderOwn();
   }
@@ -3920,6 +3992,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       paintOwnRanges();
       if (bass) $('own-note').lastElementChild.textContent = ownPitchText(o);
     }
+    renderOwnLib();
     drawOwn();
   }
   function drawOwn() { // la forma del sonido; lo recortado queda apagado. Mientras grabas, el nivel del micro
@@ -4901,6 +4974,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       $('own-' + k).addEventListener('change', e => ownTrim(k, +e.target.value, true));
     }
     $('own-try').addEventListener('click', ownTry);
+    $('own-save-form').addEventListener('submit', e => { e.preventDefault(); $('own-save-name').blur(); ownSave($('own-save-name').value); });
     $('own-del').addEventListener('click', ownDel);
     $('own-low').addEventListener('click', () => ownTune(-1));
     $('own-high').addEventListener('click', () => ownTune(1));
