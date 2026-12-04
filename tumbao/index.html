@@ -393,6 +393,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 #tema-ruler { display: block; height: 16px; margin-bottom: 2px; touch-action: pan-x; cursor: pointer; }
 #tema-canvas { display: block; touch-action: none; }
 #tema-cursor, #tema-head { top: 18px; }
+/* Plantillas: la estructura de la canción, sección a sección */
+.tpl-prev { display: flex; flex-wrap: wrap; gap: 4px; }
+.tpl-prev b { background: var(--c); color: #14172B; border-radius: 8px; padding: 6px 9px; font-size: 12.5px; font-weight: 700; }
+.tpl-prev b small { font-weight: 500; margin-left: 5px; opacity: 0.75; }
+#tpl-info { margin: 0; }
 .brush { display: flex; flex-direction: column; gap: 2px; font-size: 12px; flex: none; }
 .brush h2 { margin: 2px 0 2px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .brush div { display: grid; grid-template-columns: 58px 1fr auto; gap: 8px; align-items: center; min-height: 24px; }
@@ -596,11 +601,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <button class="opt" id="tema-dup"><small class="cap">Todo ×2</small><span>Duplicar</span></button>
       <button class="opt tool" id="tool-acid" aria-pressed="false"><small class="cap">En vivo</small><span>Ácido</span></button>
     </div>
-    <div class="opts four" role="group" aria-label="Tema">
+    <div class="opts five" role="group" aria-label="Tema">
+      <button class="opt" id="tema-plant"><small class="cap">Canción</small><span>Plantilla</span></button>
       <button class="opt" id="tema-fill"><small class="cap">1 · 2 · 3 · 4</small><span>Rellenar</span></button>
       <button class="opt" id="tema-save"><small class="cap">Mis temas</small><span>Guardar</span></button>
       <button class="opt" id="tema-voz"><small class="cap">Y audio</small><span>Voz</span></button>
-      <button class="opt" id="tema-wipe"><small class="cap">De cero</small><span>Borrar todo</span></button>
+      <button class="opt" id="tema-wipe" aria-label="Borrar todo y empezar de cero"><small class="cap">De cero</small><span>Vaciar</span></button>
     </div>
     <div class="tema">
       <div class="tema-labs" id="tema-labs">
@@ -781,6 +787,19 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     <button class="opt" id="fill-once"><small class="cap">La secuencia</small><span>Una vuelta</span></button>
     <button class="opt" id="fill-loop"><small class="cap">Repitiéndola</small><span>Hasta el final</span></button>
   </div>
+</section>
+<section class="sheet" id="tpl-sheet" role="dialog" aria-modal="true" aria-labelledby="tpl-title" hidden>
+  <header>
+    <h2 id="tpl-title"><small>Tema</small>Plantilla de canción</h2>
+    <button class="btn" id="tpl-done">Cerrar</button>
+  </header>
+  <h3>Estilo</h3>
+  <nav class="chips" id="tpl-styles" aria-label="Estilo de la plantilla"></nav>
+  <h3>Estructura</h3>
+  <nav class="chips" id="tpl-forms" aria-label="Estructura de la canción"></nav>
+  <div class="tpl-prev" id="tpl-prev" aria-live="polite"></div>
+  <p id="tpl-info"></p>
+  <button class="filebtn" id="tpl-load">Cargar plantilla</button>
 </section>
 <section class="sheet" id="voz-sheet" role="dialog" aria-modal="true" aria-labelledby="voz-title" hidden>
   <header>
@@ -974,6 +993,71 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     { id: 'walk', name: 'Paseo', r: [0, 8], f: [4], o: [12] },
   ];
 
+  // Plantillas de canción. Estructuras: [nombre, compases, papel]; cada estilo dice qué patrón (1, 2…) toca cada pista en cada papel
+  const SONG_FORMS = [
+    { id: 'cancion', name: 'Canción completa', secs: [['Intro', 4, 'intro'], ['Verso', 8, 'verso'], ['Estribillo', 8, 'estr'], ['Verso 2', 8, 'verso2'], ['Estribillo', 8, 'estr'], ['Puente', 4, 'puente'], ['Estribillo', 8, 'final'], ['Final', 4, 'outro']] },
+    { id: 'corta', name: 'Corta', secs: [['Intro', 4, 'intro'], ['Verso', 8, 'verso'], ['Estribillo', 8, 'estr'], ['Verso 2', 8, 'verso2'], ['Estribillo', 8, 'final'], ['Final', 4, 'outro']] },
+    { id: 'rap', name: 'Rap · versos de 16', secs: [['Intro', 4, 'intro'], ['Verso', 16, 'verso'], ['Estribillo', 8, 'estr'], ['Verso 2', 16, 'verso2'], ['Estribillo', 8, 'final'], ['Final', 4, 'outro']] },
+    { id: 'club', name: 'Club · subida y drop', secs: [['Intro', 8, 'intro'], ['Subida', 8, 'verso'], ['Drop', 16, 'estr'], ['Break', 8, 'puente'], ['Subida', 4, 'verso2'], ['Drop', 16, 'final'], ['Final', 8, 'outro']] },
+  ];
+  const SEC_COLOR = { intro: '#A9AFC2', verso: '#4DB5FF', verso2: '#4DB5FF', estr: '#FF5A2E', final: '#FF5A2E', puente: '#B58CFF', outro: '#A9AFC2' };
+  const SONG_ROLES = { intro: { c: 1, m: 1 }, verso: { k: 1, s: 1, h: 1, c: 1, b: 1 }, verso2: { k: 1, s: 1, h: 1, p: 2, c: 1, b: 1, m: 1 }, estr: { k: 2, s: 2, h: 2, p: 2, c: 2, b: 2, m: 2 }, puente: { c: 1, b: 1, m: 1 }, outro: { c: 1, m: 1 } };
+  // d: patrón 1 = verso, 2 = estribillo, 3 = remate antes del estribillo
+  const SONG_STYLES = [
+    { id: 'trap', name: 'Trap', bpm: 140, swing: 0, mode: 'min', form: 'rap', kit: 'trap', bass: 'sub',
+      d: [{ kick: [0, 7, 10], snare: [8], clap: [8], hatc: [0, 2, 4, 6, 8, 10, 12, 13, 14, 15], hato: [6], p1: [4, 12] },
+        { kick: [0, 3, 7, 10, 14], snare: [8], clap: [8], hatc: [0, 2, 3, 4, 6, 8, 10, 11, 12, 13, 14, 15], hato: [6], p1: [4, 12], p2: [15] },
+        { kick: [0, 7], snare: [8, 12, 13, 14, 15], clap: [8], hatc: [0, 2, 4, 6, 8, 9, 10, 11] }],
+      c: [{ deg: [0, 5, 2, 6], color: 1, inst: 'pad', cpat: 0 }, { deg: [0, 5, 3, 4], color: 1, inst: 'piano', cpat: 1 }],
+      b: [{ r: [0, 6, 10], o: [14] }, { r: [0, 3, 6, 10, 12], o: [14] }],
+      m: [{ pat: 'eco', inst: 'glock' }, { pat: 'trap', inst: 'flauta' }],
+      roles: { puente: { h: 1, c: 1, m: 1 }, outro: { c: 2, m: 1 } } },
+    { id: 'regueton', name: 'Reguetón', bpm: 94, swing: 0, mode: 'min', form: 'cancion', kit: 'trap', bass: 'sub',
+      d: [{ kick: [0, 4, 8, 12], snare: [3, 6, 11, 14], hatc: EVENS },
+        { kick: [0, 4, 8, 12], snare: [3, 6, 11, 14], clap: [6, 14], hatc: EVENS, hato: [2, 10], p1: [7, 15] },
+        { kick: [0, 4, 8, 12], snare: [3, 6, 11, 12, 13, 14, 15] }],
+      c: [{ deg: [0, 5, 2, 6], color: 0, inst: 'pad', cpat: 0 }, { deg: [0, 5, 2, 6], color: 1, inst: 'piano', cpat: 2 }],
+      b: [{ r: [0, 6, 8, 14] }, { r: [0, 3, 6, 8, 11, 14] }],
+      m: [{ pat: 'larga', inst: 'ocarina' }, { pat: 'gancho', inst: 'flauta' }],
+      roles: { intro: { c: 2, m: 1 }, outro: { h: 1, c: 2 } } },
+    { id: 'boombap', name: 'Boom bap', bpm: 88, swing: 1, mode: 'min', form: 'rap', kit: 'boom', bass: 'upright',
+      d: [{ kick: [0, 7, 10], snare: [4, 12], hatc: EVENS, hato: [14] },
+        { kick: [0, 3, 7, 10], snare: [4, 12], clap: [12], hatc: EVENS, hato: [14], p2: [2, 6, 10, 14] },
+        { kick: [0, 10], snare: [4, 12, 14, 15], hatc: [0, 2, 4, 6, 8, 10] }],
+      c: [{ deg: [0, 3, 5, 4], color: 2, inst: 'wurli', cpat: 0 }, { deg: [0, 5, 2, 6], color: 1, inst: 'wurli', cpat: 2 }],
+      b: [{ r: [0, 10], o: [7] }, { r: [0, 8], f: [4], o: [12] }],
+      m: [{ pat: 'triste', inst: 'vibra' }, { pat: 'gancho', inst: 'vibra' }], roles: {} },
+    { id: 'lofi', name: 'Lo-fi', bpm: 76, swing: 2, mode: 'maj', form: 'corta', kit: 'lofi', bass: 'upright',
+      d: [{ kick: [0, 10], snare: [4, 12], clap: [12], hatc: [0, 2, 4, 6, 8, 10, 12, 14, 15], p1: [7] },
+        { kick: [0, 7, 10], snare: [4, 12], clap: [12], hatc: [0, 2, 4, 6, 8, 10, 12, 14, 15], p1: [7], p2: [2, 6, 10, 14] },
+        { kick: [0], snare: [4, 12, 15], hatc: [0, 4, 8, 12] }],
+      c: [{ deg: [1, 4, 0, 5], color: 2, inst: 'wurli', cpat: 0 }, { deg: [3, 2, 1, 0], color: 2, inst: 'fm', cpat: 2 }],
+      b: [{ r: [0] }, { r: [0, 10], o: [7] }],
+      m: [{ pat: 'larga', inst: 'vibra' }, { pat: 'sube', inst: 'piano' }], roles: {} },
+    { id: 'pop', name: 'Pop', bpm: 104, swing: 0, mode: 'maj', form: 'cancion', kit: 'boom', bass: 'synthbass',
+      d: [{ kick: [0, 8, 10], snare: [4, 12], hatc: EVENS },
+        { kick: [0, 3, 8, 10], snare: [4, 12], clap: [4, 12], hatc: EVENS, hato: [14], p2: [2, 6, 10, 14] },
+        { kick: [0, 8], snare: [4, 10, 12, 13, 14, 15], hatc: [0, 2, 4, 6, 8] }],
+      c: [{ deg: [0, 4, 5, 3], color: 0, inst: 'piano', cpat: 1 }, { deg: [3, 0, 4, 5], color: 0, inst: 'piano', cpat: 2 }],
+      b: [{ r: [0, 8, 10] }, { r: [0, 4, 8, 12], o: [2, 6, 10, 14] }],
+      m: [{ pat: 'larga', inst: 'flauta' }, { pat: 'gancho', inst: 'flauta' }], roles: {} },
+    { id: 'house', name: 'House', bpm: 124, swing: 0, mode: 'min', form: 'club', kit: 'house', bass: 'synthbass',
+      d: [{ kick: [0, 4, 8, 12], hato: [2, 6, 10, 14], p2: [2, 6, 10, 14] },
+        { kick: [0, 4, 8, 12], clap: [4, 12], hato: [2, 6, 10, 14], hatc: ODDS, p1: [7, 13], p2: [2, 6, 10, 14] },
+        { kick: [0, 4, 8, 12], snare: [8, 10, 12, 13, 14, 15], clap: [4, 12] }],
+      c: [{ deg: [0, 5, 2, 6], color: 1, inst: 'pad', cpat: 0 }, { deg: [0, 5, 2, 6], color: 1, inst: 'piano', cpat: 4 }],
+      b: [{ r: [2, 6, 10, 14] }, { r: [0, 4, 8, 12], o: [2, 6, 10, 14] }],
+      m: [{ pat: 'eco', inst: 'glock' }, { pat: 'gancho', inst: 'silbido' }],
+      roles: { intro: { k: 1, h: 1 }, verso: { k: 1, h: 1, p: 1, c: 1, b: 1 }, verso2: { k: 1, h: 1, p: 1, c: 1, b: 1, m: 1 }, puente: { c: 1, m: 1 }, outro: { k: 1, h: 1, c: 1 } } },
+    { id: 'hard', name: 'Hard techno', bpm: 150, swing: 0, mode: 'min', form: 'club', kit: 'hard', bass: 'sub',
+      d: [{ kick: [0, 4, 8, 12], p2: [2, 3, 6, 7, 10, 11, 14, 15] },
+        { kick: [0, 4, 8, 12], clap: [4, 12], hato: [2, 6, 10, 14], hatc: ODDS, p2: [2, 3, 6, 7, 10, 11, 14, 15] },
+        { kick: [0, 4, 8, 12], snare: [8, 10, 12, 13, 14, 15], clap: [12, 14] }],
+      c: [], b: [], m: [], a: ['clasico', 'galope'], xy: true,
+      acid: { wave: 0, oct: 1, decay: 1, cut: 0.3, res: 0.75, env: 0.6, drive: 0.5, xy: 0 }, // filtro medio cerrado, listo para abrirlo con el dedo
+      roles: { intro: { k: 1, p: 1 }, verso: { k: 1, p: 1, a: 1 }, verso2: { k: 1, h: 2, p: 1, a: 1 }, estr: { k: 2, s: 2, h: 2, p: 2, a: 2 }, puente: { h: 2, a: 1 }, outro: { k: 1, p: 1 } } },
+  ];
+
   // Ácido: una nota por paso (filas de altura) más acento y ligado
   const ACID_COLOR = '#C6F032';
   const ACID_ROWS = [
@@ -1088,7 +1172,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     return out;
   }
-  const emptyTema = () => ({ clips: { d: [], c: [], b: [], m: [], a: [] }, lanes: Object.fromEntries(TLANES.map(L => [L.id, []])), ov: Object.fromEntries(TLANES.map(L => [L.id, {}])), mute: {} });
+  const emptyTema = () => ({ clips: { d: [], c: [], b: [], m: [], a: [] }, lanes: Object.fromEntries(TLANES.map(L => [L.id, []])), ov: Object.fromEntries(TLANES.map(L => [L.id, {}])), mute: {}, sec: [] });
   function sanitizeTema(t) {
     const out = emptyTema();
     if (!t || typeof t !== 'object' || !t.clips || !t.lanes) return out;
@@ -1115,6 +1199,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         out.ov[L.id][bar] = L.type === 'd' ? rows(o, L.slots) : L.type === 'a' ? acidRows(o) : L.type === 'm' ? melRows(o) : L.type === 'b' ? rows(o, ['r', 'f', 'o']) : { deg: int(o.deg, 0, 6, null), alt: !!o.alt };
       }
     }
+    if (Array.isArray(t.sec)) out.sec = t.sec.slice(0, 48) // las secciones de la canción: intro, verso, estribillo…
+      .filter(x => x && Number.isInteger(x.b) && x.b >= 0 && x.b < MAX_BARS && Number.isInteger(x.len) && x.len > 0 && typeof x.n === 'string')
+      .map(x => ({ b: x.b, len: Math.min(x.len, MAX_BARS - x.b), n: x.n.slice(0, 18), r: SEC_COLOR[x.r] ? x.r : 'verso' })).sort((a, b) => a.b - b.b);
     return out;
   }
   function defaultState() {
@@ -2800,9 +2887,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const bars = temaBars(), w = bars * TCW, liveY = TLANES.length * (TLH + TGAP), vozY = liveY + 16, h = vozY + 14;
     const dpr = Math.min(3, window.devicePixelRatio || 1, 8192 / w);
     const cv = $('tema-canvas'), rl = $('tema-ruler');
-    if (temaDrawn !== bars || cv.width !== Math.round(w * dpr)) {
+    const sec = state.tema.sec, rh = sec.length ? 30 : 16, ry = rh - 16; // con secciones, la regla crece para nombrarlas
+    if (temaDrawn !== bars || cv.width !== Math.round(w * dpr) || rl.height !== Math.round(rh * dpr)) {
       cv.width = rl.width = Math.round(w * dpr);
-      cv.height = Math.round(h * dpr); rl.height = Math.round(16 * dpr);
+      cv.height = Math.round(h * dpr); rl.height = Math.round(rh * dpr);
+      rl.style.height = rh + 'px';
+      $('tema-labs').style.gridTemplateRows = rh + 'px repeat(' + TLANES.length + ', 30px) 14px 14px';
+      $('tema-cursor').style.top = $('tema-head').style.top = (rh + 2) + 'px';
       cv.style.width = rl.style.width = $('tema-inner').style.width = w + 'px';
       cv.style.height = h + 'px';
       temaDrawn = bars;
@@ -2810,12 +2901,21 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim();
     const cCell = col('--cell'), cBeat = col('--cell-beat'), cInk = col('--ink'), cMuted = col('--muted');
     const r = rl.getContext('2d');
-    r.setTransform(dpr, 0, 0, dpr, 0, 0); r.clearRect(0, 0, w, 16);
+    r.setTransform(dpr, 0, 0, dpr, 0, 0); r.clearRect(0, 0, w, rh);
     r.textBaseline = 'middle';
+    for (const x of sec) {
+      const sx = x.b * TCW, sw = x.len * TCW - 2;
+      r.fillStyle = SEC_COLOR[x.r] || SEC_COLOR.verso;
+      r.fillRect(sx, 0, sw, 12);
+      r.save(); r.beginPath(); r.rect(sx, 0, sw, 12); r.clip();
+      r.fillStyle = '#14172B'; r.font = '700 8.5px sans-serif';
+      r.fillText(x.n.toUpperCase(), sx + 4, 6.5);
+      r.restore();
+    }
     for (let b = 0; b < bars; b++) {
       r.font = (b % 4 === 0 ? '700 ' : '500 ') + '9.5px sans-serif';
       r.fillStyle = b % 4 === 0 ? cInk : cMuted;
-      r.fillText(String(b + 1), b * TCW + 2, 8);
+      r.fillText(String(b + 1), b * TCW + 2, ry + 8);
     }
     const g = cv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
@@ -2967,7 +3067,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       ['m', 'Melodía', MEL_COLOR, INST[state.mel.inst].name + ' · ' + MEL_ROWS.reduce((n, r) => n + state.mel.pat[r.id].filter((v, i, a) => v && !(i && a[i - 1])).length, 0) + ' notas por compás'],
       ['a', 'Ácido', ACID_COLOR, ACID_OCTS[state.acid.oct] + ' · ' + ACID_ROWS.reduce((n, r) => n + state.acid.pat[r.id].filter(Boolean).length, 0) + ' notas por compás'],
     ];
-    const tpl = songEndBar() ? '' : '<button class="tpl" id="tema-tpl">Plantilla hard techno · 32 compases para empezar</button>';
+    const tpl = songEndBar() ? '' : '<button class="tpl" id="tema-tpl">Plantillas · una canción entera con intro, versos y estribillos</button>';
     $('brush').innerHTML = tpl + '<h2>Pincel · toca el número para cambiar de patrón</h2>' + rows.map(([t, name, c, desc]) =>
       '<div style="--c:' + c + '"><b>' + name + '</b><span>' + desc + '</span><button class="num" data-slot="' + t + '" aria-label="Cambiar el patrón de ' + TYPE_NAME[t] + ', ahora el ' + (state.slot[t] + 1) + '">nº ' + (state.slot[t] + 1) + '</button></div>').join('');
   }
@@ -3670,21 +3770,57 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     for (const r of ACID_ALL) for (let s = 0; s < STEPS; s++) acidGrid.renderCell(r.id, s, r.name);
     renderXY(); applyAcid();
   }
-  function hardTemplate() { // un tema de hard techno ya montado para empezar a tocar encima
-    const p = PRESETS.find(x => x.id === 'hard');
-    withUndo('Plantilla lista: 32 compases a 150. Dale a Tocar y abre el filtro con el dedo.', () => {
-      Object.assign(state, { pattern: presetPattern(p), kit: p.kit, bpm: p.bpm, swing: 0, mutes: {}, preset: p.id });
-      Object.assign(state.acid, { pat: acidPat(ACID_PATS[0]), wave: 0, oct: 1, decay: 1, cut: 0.3, res: 0.75, env: 0.6, drive: 0.5, xy: 0 }); // filtro medio cerrado, listo para abrirlo
-      state.on.acid = true;
+  // --- Plantillas: una canción entera, con su estructura, lista para cambiarla
+  const tplSel = { style: 'trap', form: 'rap' };
+  const tplStyle = () => SONG_STYLES.find(x => x.id === tplSel.style) || SONG_STYLES[0];
+  const tplForm = () => SONG_FORMS.find(x => x.id === tplSel.form) || SONG_FORMS[0];
+  function renderTpl() {
+    const S = tplStyle(), F = tplForm(), bars = F.secs.reduce((n, x) => n + x[1], 0), secs = Math.round((bars * 4 * 60) / S.bpm);
+    $('tpl-styles').querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', el.dataset.id === S.id ? 'true' : 'false'));
+    $('tpl-forms').querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', el.dataset.id === F.id ? 'true' : 'false'));
+    $('tpl-prev').innerHTML = F.secs.map(([n, len, r]) => '<b style="--c:' + SEC_COLOR[r] + '">' + n + '<small>' + len + '</small></b>').join('');
+    $('tpl-info').textContent = S.name + ' a ' + S.bpm + ' en ' + noteName(state.key, { key: state.key, mode: S.mode }) + (S.mode === 'min' ? ' menor' : ' mayor') + ': ' + bars + ' compases, ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')
+      + '. Sustituye el arreglo, los patrones numerados y el tempo; tu voz y lo grabado en Directo se quedan. Luego cambias lo que quieras, y se puede deshacer.';
+  }
+  function openTpl() { renderTpl(); openSheet('tpl'); }
+  function loadSongTemplate() {
+    const S = tplStyle(), F = tplForm(), bars = F.secs.reduce((n, x) => n + x[1], 0);
+    if (playing) stop();
+    closeSheet();
+    withUndo('Plantilla ' + S.name + ' cargada: ' + F.secs.map(x => x[0]).join(' · ') + '. ' + bars + ' compases a ' + S.bpm + '.', () => {
+      const pad = list => list.concat(new Array(NSLOTS).fill(null)).slice(0, NSLOTS), rows = x => ({ r: row16(x.r), f: row16(x.f), o: row16(x.o) });
+      Object.assign(state, { bpm: S.bpm, swing: S.swing, mode: S.mode, mutes: {}, preset: null });
+      state.bank = {
+        d: pad(S.d.map(x => ({ kit: S.kit, pattern: presetPattern({ steps: x }), mutes: {}, preset: null }))),
+        c: pad(S.c.map(x => ({ chords: x.deg.slice(), color: x.color, inst: x.inst, cpat: x.cpat }))),
+        b: pad(S.b.map(x => ({ bass: rows(x), bassSound: S.bass }))),
+        m: pad(S.m.map(x => ({ pat: melPat(MEL_PATS.find(p => p.id === x.pat)), oct: 1, inst: x.inst }))),
+        a: pad((S.a || []).map(id => ({ pat: acidPat(ACID_PATS.find(p => p.id === id)), oct: 1 }))),
+      };
+      for (const t of TYPES) { state.slot[t] = 0; if (state.bank[t][0]) applySlot(t, state.bank[t][0]); }
+      if (S.acid) Object.assign(state.acid, S.acid);
+      state.on = { chords: true, bass: true, acid: true, mel: true };
       state.tema = emptyTema(); state.song.cursor = 0;
-      const paint = (id, type, spans) => { const vi = clipIndex(type, true); for (const [a, b] of spans) for (let bar = a; bar < b; bar++) setLane(id, bar, vi); };
-      paint('k', 'd', [[0, 16], [20, 32]]);   // bombo: fuera en el break
-      paint('p', 'd', [[0, 16], [20, 32]]);   // rumble
-      paint('a', 'a', [[4, 32]]);             // el ácido entra en el compás 5
-      paint('h', 'd', [[8, 32]]);
-      paint('s', 'd', [[8, 16], [20, 32]]);
-      temaXY = true;
-      loadKit(p.kit);
+      let bar = 0;
+      F.secs.forEach(([name, len, role], i) => {
+        const lanes = S.roles[role] || S.roles[{ verso2: 'verso', final: 'estr' }[role]] || SONG_ROLES[role] || SONG_ROLES[{ final: 'estr' }[role]];
+        for (const L of TLANES) {
+          const n = lanes[L.id];
+          if (!n || !state.bank[L.type][n - 1]) continue;
+          const vi = refIndex(L.type, n - 1, true);
+          for (let k = 0; k < len; k++) setLane(L.id, bar + k, vi);
+        }
+        const next = F.secs[i + 1]; // remate de batería en el último compás antes de un estribillo
+        if (next && (next[2] === 'estr' || next[2] === 'final') && role !== 'estr' && state.bank.d[2]) {
+          const vi = refIndex('d', 2, true);
+          for (const id of ['k', 's', 'h']) setLane(id, bar + len - 1, vi);
+        }
+        state.tema.sec.push({ b: bar, len, n: name, r: role });
+        bar += len;
+      });
+      temaXY = !!S.xy;
+      selSlot = null;
+      loadCurrent(); loadTemaSets();
     });
   }
   function renderMix() {
@@ -4131,6 +4267,19 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       renderFill(); openSheet('fill');
     });
     $('fill-done').addEventListener('click', closeSheet);
+    for (const [box, list, key] of [['tpl-styles', SONG_STYLES, 'style'], ['tpl-forms', SONG_FORMS, 'form']]) {
+      for (const x of list) { const el = document.createElement('button'); el.textContent = x.name; el.dataset.id = x.id; el.id = 'tpl-' + key + '-' + x.id; $(box).appendChild(el); }
+      $(box).addEventListener('click', e => {
+        const el = e.target.closest('button');
+        if (!el) return;
+        tplSel[key] = el.dataset.id;
+        if (key === 'style') tplSel.form = tplStyle().form; // cada estilo propone su estructura; se puede cambiar
+        renderTpl();
+      });
+    }
+    $('tema-plant').addEventListener('click', openTpl);
+    $('tpl-done').addEventListener('click', closeSheet);
+    $('tpl-load').addEventListener('click', loadSongTemplate);
     $('fill-all').addEventListener('click', () => {
       const type = fillLane()[2];
       fill.seq = []; fill.note = '';
@@ -4194,7 +4343,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     cv.addEventListener('pointercancel', endStroke);
     $('tema-ruler').addEventListener('click', e => {
       const r = $('tema-ruler').getBoundingClientRect();
-      setCursor(Math.floor((e.clientX - r.left) / TCW));
+      let bar = Math.floor((e.clientX - r.left) / TCW);
+      if (state.tema.sec.length && e.clientY - r.top < 14) { // toque en el nombre de una sección: al principio de esa sección
+        const x = state.tema.sec.find(q => bar >= q.b && bar < q.b + q.len);
+        if (x) { bar = x.b; setCursor(bar); setHint(x.n + ': compases ' + (x.b + 1) + ' a ' + (x.b + x.len) + '.'); return; }
+      }
+      setCursor(bar);
     });
     $('tema-pos').addEventListener('click', () => setCursor(0));
     for (const k of ['paint', 'erase', 'copy']) $('tool-' + k).addEventListener('click', () => setTool(k));
@@ -4204,6 +4358,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (end * 2 > MAX_BARS) { setHint('El tema no puede pasar de ' + MAX_BARS + ' compases.'); return; }
       if (playing) stop();
       withUndo('Tema duplicado: ahora dura ' + end * 2 + ' compases.', () => {
+        state.tema.sec = state.tema.sec.concat(state.tema.sec.filter(x => x.b < end).map(x => Object.assign({}, x, { b: x.b + end, len: Math.min(x.len, end - x.b) })));
         for (const L of TLANES) {
           const a = state.tema.lanes[L.id].slice(0, end);
           a.forEach((v, b) => {
@@ -4405,7 +4560,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     $('tool-acid').addEventListener('click', () => { temaXY = !temaXY; renderSong(); });
     $('brush').addEventListener('click', e => {
-      if (e.target.closest('#tema-tpl')) { hardTemplate(); return; }
+      if (e.target.closest('#tema-tpl')) { openTpl(); return; }
       const nb = e.target.closest('[data-slot]');
       if (nb) cycleSlot(nb.dataset.slot);
     });
