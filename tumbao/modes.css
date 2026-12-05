@@ -233,8 +233,15 @@
 @keyframes pd-wait { to { opacity: 0.45; } }
 @keyframes pd-beat { from { opacity: 0.35; } to { opacity: 0; } }
 @keyframes pd-hit { from { background: #fff; transform: scale(0.96); } to { transform: none; } }
-.pd-info { flex: none; display: flex; align-items: center; gap: 10px; min-height: 20px; font-size: 12.5px; opacity: 0.85; }
-.pd-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-info { flex: none; display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 12.5px; }
+.pd-info span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-info { opacity: 1; }
+.pd-info .pd-kit { height: 30px; padding: 0 10px; font-size: 12px; border-color: var(--pk, #fff); }
+.pd-kits { position: absolute; inset: 0; z-index: 3; background: rgba(10, 12, 26, 0.94); display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 16px 12px max(16px, env(safe-area-inset-bottom)); }
+.pd-kits > b { font-family: var(--font-display); font-weight: 400; font-size: 18px; text-transform: uppercase; }
+.pd-kits-in { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pd-kits-in .pd-btn { height: 46px; padding: 0 6px; background: #1B1F38; }
+.pd-kits-in .pd-btn[aria-pressed="true"] { background: var(--pk, #FFB703); border-color: var(--pk, #FFB703); color: #14172B !important; }
 .pd-dots { flex: none; display: flex; gap: 5px; }
 .pd-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.22); }
 .pd-dots i.now { background: var(--pk, #FFB703); transform: scale(1.3); }

@@ -757,8 +757,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <h2>Samples</h2>
       <ul>
         <li>Kit Hard techno: bombo y rumble sintetizados aquí; el resto, samples de Sonic Pi y VCSL saturados. El ácido es un sinte hecho en el navegador.</li>
-        <li>Baterías, bajo synth y vinilo: samples de <a href="https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples">Sonic Pi</a> (freesound.org), dominio público CC0.</li>
-        <li>Flauta dulce, ocarina, campanas (glockenspiel), arpa, órgano, piano, piano FM, vibráfono, palmas, aro, shaker y pandereta: <a href="https://github.com/sgossner/VCSL">VCSL</a> de Versilian Studios, CC0.</li>
+        <li>Baterías, tabla, bajo synth y vinilo: samples de <a href="https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples">Sonic Pi</a> (freesound.org), dominio público CC0.</li>
+        <li>Flauta dulce, ocarina, campanas (glockenspiel), arpa, órgano, piano, piano FM, vibráfono, palmas, aro, shaker, pandereta, cajón, darbuka, bongó, conga, charles, yunque, tambor de freno, carraca y vibraslap: <a href="https://github.com/sgossner/VCSL">VCSL</a> de Versilian Studios, CC0.</li>
         <li>Contrabajo: <a href="https://github.com/sfzinstruments/karoryfer.meatbass">Meatbass</a> de Karoryfer Samples, CC0.</li>
         <li>Wurlitzer EP200: samples de <a href="http://www.sullivang.net/">Greg Sullivan</a>, licencia <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Recortados, alargados en bucle y convertidos a MP3.</li>
       </ul>
@@ -986,9 +986,14 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     house: { name: 'House', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM', 'house'], snare: ['Caja', 'CAJ'], clap: ['Clap', 'CLP'], p1: ['Aro', 'ARO'], p2: ['Shaker', 'SHK'], p3: ['Ride', 'RID'] }, HH) },
     techno: { name: 'Techno', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM', 'techno'], snare: ['Caja', 'CAJ'], clap: ['Clap', 'CLP'], p1: ['Blip', 'BLP'], p2: ['Tom', 'TOM'], p3: ['Metal', 'MET'] }, HH) },
     hard: { name: 'Hard techno', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM', 'duro'], snare: ['Caja', 'CAJ'], clap: ['Clap', 'CLP'], p1: ['Ride', 'RID'], p2: ['Rumble', 'RUM'], p3: ['Crash', 'CRA'] }, HH) },
+    break: { name: 'Break', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM', 'acústico'], snare: ['Caja', 'CAJ', 'sucia'], clap: ['Fantasma', 'FAN'], p1: ['Ride', 'RID'], p2: ['Tom', 'TOM'], p3: ['Crash', 'CRA'] }, HH) },
+    cajon: { name: 'Cajón', sampled: true, slots: { kick: ['Grave', 'GRV'], snare: ['Agudo', 'AGU'], clap: ['Palma', 'PAL'], hatc: ['Cabasa', 'CAB'], hato: ['Pandereta', 'PAN'], p1: ['Toque', 'TOQ'], p2: ['Claves', 'CLV'], p3: ['Madera', 'MAD'] } },
+    tabla: { name: 'Tabla', sampled: true, slots: { kick: ['Ghe', 'GHE'], snare: ['Na', 'NA'], clap: ['Te', 'TE'], hatc: ['Ke', 'KE'], hato: ['Tun', 'TUN'], p1: ['Tas', 'TAS'], p2: ['Ghe', 'GH2', 'largo'], p3: ['Dhec', 'DHE'] } },
+    darbuka: { name: 'Darbuka', sampled: true, slots: { kick: ['Dum', 'DUM'], snare: ['Tek', 'TEK'], clap: ['Ka', 'KA'], hatc: ['Cabasa', 'CAB'], hato: ['Cascabeles', 'CAS'], p1: ['Bongó', 'BON'], p2: ['Conga', 'CON'], p3: ['Agogó', 'AGO'] } },
+    chatarra: { name: 'Chatarra', sampled: true, slots: { kick: ['Portazo', 'PTZ'], snare: ['Yunque', 'YUN'], clap: ['Látigo', 'LAT'], hatc: ['Carraca', 'CAR'], hato: ['Vibraslap', 'VIB'], p1: ['Freno', 'FRN'], p2: ['Eructo', 'ERU'], p3: ['Cuervo', 'CRV'] } },
     synth: { name: 'Sintes', sampled: false, slots: Object.assign({ kick: ['Bombo', 'BOM'], snare: ['Caja', 'CAJ'], clap: ['Palmas', 'PAL'], p1: ['Clave', 'CLV'], p2: ['Conga', 'CON'], p3: ['Cencerro', 'CEN'] }, HH) },
   };
-  const KIT_ORDER = ['boom', 'trap', 'lofi', 'house', 'techno', 'hard', 'synth'];
+  const KIT_ORDER = ['boom', 'trap', 'lofi', 'house', 'techno', 'hard', 'break', 'cajon', 'tabla', 'darbuka', 'chatarra', 'synth'];
   const ODDS = [1, 3, 5, 7, 9, 11, 13, 15];
   const EVENS = [0, 2, 4, 6, 8, 10, 12, 14];
   const PRESETS = [
@@ -1004,6 +1009,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       steps: { kick: [0, 4, 8, 12], clap: [4, 12], hato: [2, 6, 10, 14], hatc: ODDS, p1: [3, 9, 14], p2: [11] } },
     { id: 'hard', name: 'Hard techno', kit: 'hard', bpm: 150, swing: 0,
       steps: { kick: [0, 4, 8, 12], clap: [4, 12], hato: [2, 6, 10, 14], hatc: ODDS, p2: [2, 3, 6, 7, 10, 11, 14, 15] } },
+    { id: 'break', name: 'Breakbeat', kit: 'break', bpm: 136, swing: 0,
+      steps: { kick: [0, 2, 10, 11], snare: [4, 12], clap: [7, 9, 15], hatc: EVENS } },
     { id: 'west', name: 'West', kit: 'boom', bpm: 94, swing: 1,
       steps: { kick: [0, 3, 8, 10], snare: [4, 12], clap: [4, 12], hatc: EVENS, p2: [2, 6, 10, 14] } },
     { id: 'dembow', name: 'Dembow', kit: 'trap', bpm: 94, swing: 0,

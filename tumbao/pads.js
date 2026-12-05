@@ -19,6 +19,13 @@
     { id: 'boombap', name: 'Boom bap', from: 'boombap', key: 2, color: '#FFB703', shots: ['kick', 'snare', 'p3'] },
     { id: 'lofi', name: 'Lo-fi', from: 'lofi', key: 5, color: '#1FC8B4', shots: ['kick', 'snare', 'p3'] },
     { id: 'house', name: 'House', from: 'house', key: 9, color: '#4DB5FF', shots: ['kick', 'clap', 'p3'] },
+    { id: 'break', name: 'Breakbeat', key: 2, color: '#FFE14D', bpm: 136, swing: 0, mode: 'min', kit: 'break', bass: 'sub', shots: ['kick', 'snare', 'p3'],
+      d: [{ kick: [0, 2, 10, 11], snare: [4, 12], clap: [7, 9, 15], hatc: EV },
+        { kick: [0, 3, 10, 11], snare: [4, 12, 14], clap: [7, 9, 15], hatc: [0, 2, 4, 8, 10, 12, 14], hato: [6], p1: [2, 6, 10, 14] },
+        { kick: [0, 2, 10], snare: [4, 7, 9, 14], clap: [5, 12, 13], hatc: [0, 2, 4, 6, 8, 10], p2: [15] }],
+      c: [{ deg: [0, 0, 5, 6], color: 1, inst: 'pad', cpat: 0 }, { deg: [0, 3, 5, 4], color: 1, inst: 'piano', cpat: 3 }],
+      b: [{ r: [0, 3, 10] }, { r: [0, 6, 8, 11], o: [14] }],
+      m: [{ pat: 'eco', inst: 'glock' }, { pat: 'gancho', inst: 'silbido' }] },
     { id: 'techno', name: 'Techno', key: 7, color: '#9BD52B', bpm: 132, swing: 0, mode: 'min', kit: 'techno', bass: 'synthbass', shots: ['kick', 'clap', 'p3'],
       d: [{ kick: FOUR, hatc: OD }, { kick: FOUR, clap: [4, 12], hato: [2, 6, 10, 14], hatc: OD, p1: [3, 9, 14], p2: [11] }, { kick: FOUR, snare: [8, 10, 12, 13, 14, 15], clap: [4, 12] }],
       c: [{ deg: [0, 0, 5, 6], color: 1, inst: 'pad', cpat: 0 }, { deg: [0, 0, 3, 4], color: 0, inst: 'organo', cpat: 3 }],
@@ -29,14 +36,14 @@
       c: [{ deg: [0, 0, 0, 5], color: 0, inst: 'pad', cpat: 0 }, { deg: [0, 0, 5, 4], color: 0, inst: 'organo', cpat: 4 }],
       b: [{ r: [2, 6, 10, 14] }, { r: [0, 2, 3, 6, 8, 10, 11, 14], o: [7, 15] }],
       m: [{ pat: 'eco', inst: 'silbido' }, { pat: 'trap', inst: 'glock' }] },
-    { id: 'flamenco', name: 'Rumba flamenca', key: 9, color: '#D9B36C', bpm: 100, swing: 0, mode: 'min', kit: 'boom', bass: 'upright', kitName: 'Cajón y palmas', shots: ['ps', 'pc', 'kick'],
+    { id: 'flamenco', name: 'Rumba flamenca', key: 9, color: '#D9B36C', bpm: 100, swing: 0, mode: 'min', kit: 'cajon', bass: 'upright', shots: ['ps', 'pc', 'kick'],
       d: [{ kick: [0, 6, 10], p1: [4, 12], p2: EV }, { kick: [0, 6, 10], p1: [4, 12, 15], p2: EV, ps: [4, 8, 12], pc: [14] }, { kick: [0], p1: [4, 7, 10], pc: [12, 13, 14, 15] }],
       c: [{ deg: [0, 6, 5, 4], color: 0, inst: 'arpa', cpat: 4 }, { deg: [0, 6, 5, 4], color: 0, inst: 'piano', cpat: 5 }],
       b: [{ r: [0, 6, 12] }, { r: [0, 8], f: [6, 14], o: [3, 11] }],
       m: [{ pat: 'triste', inst: 'flauta' }, { pat: 'gancho', inst: 'arpa' }] }
   ];
   const SHOT_NAMES = { ps: 'Palma sorda', pc: 'Palma sonora' };
-  let cfg = { pack: null, bpm: {} };
+  let cfg = { pack: null, bpm: {}, kit: {} };
   try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { /* de fábrica */ }
   const store = () => { try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (e) { /* da igual */ } };
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -51,6 +58,7 @@
     P.ready = true;
     return P;
   }
+  const kitOf = P => (cfg.kit && A.KITS[cfg.kit[P.id]] ? cfg.kit[P.id] : P.kit);
   const bpmOf = P => Math.min(190, Math.max(60, cfg.bpm[P.id] || P.bpm));
   const keyName = P => KEYS[P.key] + (P.mode === 'min' ? ' menor' : ' mayor');
   const chordCfg = (P, i) => ({ key: P.key, mode: P.mode, color: P.c[i].color, inst: P.c[i].inst, cpat: P.c[i].cpat });
@@ -58,9 +66,9 @@
     if (g === 'c') return [A.INST[P.c[i].inst].name, A.CPATS[P.c[i].cpat].name];
     if (g === 'm') return [(A.MEL_PATS.find(p => p.id === P.m[i].pat) || {}).name || 'Melodía', A.INST[P.m[i].inst].name];
     if (g === 'b') return ['Bajo ' + GROUPS[1].names[i], A.BASS_SOUNDS[P.bass].name];
-    return [GROUPS[0].names[i], P.kitName || A.KITS[P.kit].name];
+    return [GROUPS[0].names[i], A.KITS[kitOf(P)].name];
   }
-  const shotName = (P, s) => SHOT_NAMES[s] || A.KITS[P.kit].slots[s][0];
+  const shotName = (P, s) => SHOT_NAMES[s] || A.KITS[kitOf(P)].slots[s][0];
 
   // ---------- El motor: un reloj común y lo que hay encendido en cada grupo ----------
   let P = null, T = null, ui = null, rec = null, recBlob = null, timers = [];
@@ -68,7 +76,7 @@
   const later = (fn, t) => { timers.push(setTimeout(fn, Math.max(0, (t - ctx.currentTime) * 1000))); if (timers.length > 300) timers.splice(0, 150); };
   function drumHit(s, t) {
     if (s === 'ps' || s === 'pc') A.palm(s === 'pc' ? 0.7 : 0.55, 1, s === 'pc' ? 'clara' : 'sorda', t);
-    else A.playDrum(s, t, P.kit, true);
+    else A.playDrum(s, t, kitOf(P), true);
   }
   function tick() {
     const J = T;
@@ -148,6 +156,25 @@
     ui.where.textContent = beat < 0 ? 'Toca un pad de color para empezar' : 'Compás ' + (bar + 1) + ' de 4' + (act.c !== null || act.b !== null ? ' · ' + chord : '');
     if (beat >= 0) root.querySelectorAll('.pd.on').forEach(e => { e.classList.remove('beat'); void e.offsetWidth; e.classList.add('beat'); });
   }
+  function paintKit() { // el nombre del kit en el botón y en los pads que dependen de él
+    ui.kit.textContent = 'Kit: ' + A.KITS[kitOf(P)].name + ' ▾';
+    ui.pads.forEach(p => { if (p.g === 'd') p.sub.textContent = A.KITS[kitOf(P)].name; else if (p.shot) p.name.textContent = shotName(P, p.shot); });
+  }
+  function kitSheet() { // elegir con qué batería suena el pack
+    const old = root.querySelector('.pd-kits');
+    if (old) { old.remove(); return; }
+    const box = h('div', 'pd-kits'), list = h('div', 'pd-kits-in');
+    box.appendChild(h('b', '', 'Batería de este pack'));
+    A.KIT_ORDER.forEach(k => {
+      const b = h('button', 'pd-btn', A.KITS[k].name + (k === P.kit ? ' ·' : ''));
+      b.setAttribute('aria-pressed', k === kitOf(P) ? 'true' : 'false');
+      b.addEventListener('click', () => { cfg.kit[P.id] = k; store(); A.loadKit(k); paintKit(); box.remove(); });
+      list.appendChild(b);
+    });
+    box.appendChild(list);
+    box.addEventListener('click', e => { if (e.target === box) box.remove(); });
+    root.appendChild(box);
+  }
   function paintTop() {
     ui.bpm.textContent = bpmOf(P);
     ui.rec.textContent = rec ? '■ Parar grabación' : recBlob ? '⬇ Guardar audio' : '● Grabar';
@@ -159,7 +186,7 @@
     P = resolve(PACKS.find(p => p.id === id) || PACKS[0]);
     cfg.pack = P.id; store();
     ctx = A.ensureCtx();
-    A.loadKit(P.kit); A.loadBass(P.bass); A.loadPalmas();
+    A.loadKit(kitOf(P)); A.loadBass(P.bass); A.loadPalmas();
     P.c.forEach(c => A.loadInst(c.inst)); P.m.forEach(m => A.loadInst(m.inst));
     root.innerHTML = '';
     root.style.setProperty('--pk', P.color);
@@ -177,18 +204,20 @@
     const loopPad = (G, i) => {
       const info = padInfo(P, G.id, i), b = h('button', 'pd loop');
       b.style.setProperty('--c', G.color);
-      b.appendChild(h('small', '', G.name)); b.appendChild(h('b', '', info[0])); b.appendChild(h('span', '', info[1]));
+      const sub = h('span', '', info[1]);
+      b.appendChild(h('small', '', G.name)); b.appendChild(h('b', '', info[0])); b.appendChild(sub);
       b.addEventListener('pointerdown', e => { e.preventDefault(); toggleLoop(G.id, i); });
       b.addEventListener('click', e => { if (e.detail === 0) toggleLoop(G.id, i); });
-      ui.pads.push({ el: b, g: G.id, i });
+      ui.pads.push({ el: b, g: G.id, i, sub });
       return b;
     };
     const shotPad = s => {
       const b = h('button', 'pd shot');
-      b.appendChild(h('small', '', 'Golpe')); b.appendChild(h('b', '', shotName(P, s)));
+      const name = h('b', '', shotName(P, s));
+      b.appendChild(h('small', '', 'Golpe')); b.appendChild(name);
       b.addEventListener('pointerdown', e => { e.preventDefault(); shot(s, b); });
       b.addEventListener('click', e => { if (e.detail === 0) shot(s, b); });
-      ui.pads.push({ el: b });
+      ui.pads.push({ el: b, shot: s, name });
       return b;
     };
     [0, 1, 2].forEach(i => grid.appendChild(loopPad(GROUPS[0], i)));
@@ -196,7 +225,9 @@
     const info = h('div', 'pd-info'), dots = h('div', 'pd-dots');
     [0, 1, 2, 3].forEach(() => { const d = h('i'); dots.appendChild(d); ui.dots.push(d); });
     ui.where = h('span');
-    info.appendChild(dots); info.appendChild(ui.where);
+    ui.kit = h('button', 'pd-btn pd-kit');
+    ui.kit.addEventListener('click', kitSheet);
+    info.appendChild(dots); info.appendChild(ui.where); info.appendChild(ui.kit);
     const bot = h('div', 'pd-bot');
     ui.stop = h('button', 'pd-btn', '■ Parar'); ui.rec = h('button', 'pd-btn', ''); const toN = h('button', 'pd-btn', 'Abrir en Normal ›');
     ui.stop.addEventListener('click', stopAll);
@@ -205,7 +236,7 @@
     bot.appendChild(ui.stop); bot.appendChild(ui.rec); bot.appendChild(toN);
     [top, grid, info, bot].forEach(x => root.appendChild(x));
     root.classList.remove('gal');
-    paintTop(); paintPads(); paintBeat(-1, 0, '');
+    paintTop(); paintKit(); paintPads(); paintBeat(-1, 0, '');
   }
   function gallery() {
     stopAll(); recStop(true);
@@ -222,7 +253,7 @@
       const b = h('button', 'pd-pack');
       b.style.setProperty('--c', p.color);
       b.appendChild(h('b', '', p.name)); b.appendChild(h('span', '', bpmOf(p) + ' bpm · ' + keyName(p)));
-      b.appendChild(h('small', '', (p.kitName || A.KITS[p.kit].name) + ' · ' + A.BASS_SOUNDS[p.bass].name + ' · ' + A.INST[p.c[0].inst].name));
+      b.appendChild(h('small', '', A.KITS[kitOf(p)].name + ' · ' + A.BASS_SOUNDS[p.bass].name + ' · ' + A.INST[p.c[0].inst].name));
       b.addEventListener('click', () => openPack(p.id));
       list.appendChild(b);
     });
@@ -232,7 +263,7 @@
     const pick = g => (act[g] !== null ? act[g] : g in pend && pend[g] !== null ? pend[g] : null);
     const d = pick('d'), b = pick('b'), c = pick('c'), m = pick('m'), drums = {}, src = P.d[d !== null ? d : 0];
     for (const s in src) { const k = s === 'ps' || s === 'pc' ? 'clap' : s; drums[k] = (drums[k] || []).concat(src[s]); }
-    const spec = { name: P.name, bpm: bpmOf(P), swing: P.swing, kit: P.kit, key: P.key, mode: P.mode, drums,
+    const spec = { name: P.name, bpm: bpmOf(P), swing: P.swing, kit: kitOf(P), key: P.key, mode: P.mode, drums,
       chords: P.c[c !== null ? c : 0], chordsOn: c !== null, bass: P.b[b !== null ? b : 0], bassSound: P.bass, bassOn: b !== null, mel: P.m[m !== null ? m : 0], melOn: m !== null };
     stopAll(); recStop(true);
     A.openPads(spec);
