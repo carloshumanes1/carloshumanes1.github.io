@@ -820,24 +820,31 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <small>Modo</small><b>Normal</b>
       <span>Pintas los ritmos, eliges acordes y montas el tema por compases. Todo cae a tiempo.</span>
     </button>
-    <button class="home-card" id="home-manual" style="--c:#4DB5FF">
-      <small>Modo</small><b>Manual</b>
-      <span>Tocas tú. Los bucles se graban tal cual los tocas, sin cuantizar.</span>
-    </button>
-    <button class="home-card" id="home-learn" style="--c:#9BD52B">
-      <small>Modo</small><b>Aprender</b>
-      <span>Armonía y géneros paso a paso, tocando y escuchando.</span>
-    </button>
-    <button class="home-card" id="home-palmas" style="--c:#FFB703">
-      <small>Modo</small><b>Palmas</b>
-      <span>Palmas flamencas para dos, palos con juez de compás y canciones para acompañar.</span>
-    </button>
+    <div class="home-grid">
+      <button class="home-card" id="home-pads" style="--c:#B58CFF">
+        <small>Modo</small><b>Pads</b>
+        <span>Packs por estilo: enciende bucles y toca encima.</span>
+      </button>
+      <button class="home-card" id="home-manual" style="--c:#4DB5FF">
+        <small>Modo</small><b>Manual</b>
+        <span>Tocas tú y se graba tal cual, sin cuantizar.</span>
+      </button>
+      <button class="home-card" id="home-learn" style="--c:#9BD52B">
+        <small>Modo</small><b>Aprender</b>
+        <span>Armonía y géneros paso a paso.</span>
+      </button>
+      <button class="home-card" id="home-palmas" style="--c:#FFB703">
+        <small>Modo</small><b>Palmas</b>
+        <span>Palmas flamencas, palos y canciones.</span>
+      </button>
+    </div>
     <p class="home-foot" id="home-foot"></p>
   </div>
 </section>
 <section class="mode" id="man" aria-label="Modo manual" hidden></section>
 <section class="mode" id="learn" aria-label="Modo aprender" hidden></section>
 <section class="mode" id="palmas" aria-label="Modo palmas" hidden></section>
+<section class="mode" id="padmode" aria-label="Modo pads" hidden></section>
 <section class="sheet" id="own-sheet" role="dialog" aria-modal="true" aria-labelledby="own-title" hidden>
   <header>
     <h2 id="own-title"><small>Tu sonido</small><span id="own-name"></span></h2>
@@ -958,6 +965,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 <script src="manual.js"></script>
 <script src="learn.js"></script>
 <script src="palmas.js"></script>
+<script src="pads.js"></script>
 <script>
 (() => {
   'use strict';
@@ -1371,7 +1379,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     s.can = sanitizeCan(raw.can); s.mixOthers = !!raw.mixOthers;
     s.man = window.TumbaoManual ? window.TumbaoManual.sanitize(raw.man) : (raw.man || null); // lo grabado en modo manual
     s.learn = window.TumbaoLearn ? window.TumbaoLearn.sanitize(raw.learn) : (raw.learn || null); // lecciones hechas
-    s.lastMode = ['normal', 'manual', 'learn', 'palmas'].includes(raw.lastMode) ? raw.lastMode : null;
+    s.lastMode = ['normal', 'manual', 'learn', 'palmas', 'pads'].includes(raw.lastMode) ? raw.lastMode : null;
     if (!s.can) s.bpm = Math.round(s.bpm);
     s.monitor = raw.monitor !== false;
     s.expLead = Number.isInteger(raw.expLead) && raw.expLead >= 0 && raw.expLead <= 2000 ? raw.expLead : 0;
@@ -5382,7 +5390,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // ---------- Arranque ----------
   // --- Modos: inicio (elegir), normal (esta app), manual (bucles tocados a mano) y aprender (lecciones)
   let uiMode = 'home';
-  const MODES = { manual: () => window.TumbaoManual, learn: () => window.TumbaoLearn, palmas: () => window.TumbaoPalmas };
+  const MODES = { manual: () => window.TumbaoManual, learn: () => window.TumbaoLearn, palmas: () => window.TumbaoPalmas, pads: () => window.TumbaoPads };
   function setMode(m) {
     if (m !== 'home' && m !== 'normal' && !(MODES[m] && MODES[m]())) m = 'normal';
     if (playing) stop();
@@ -5391,7 +5399,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (sheetOpen) closeSheet();
     for (const k of Object.keys(MODES)) { const M = MODES[k](); if (M && uiMode === k && m !== k) M.leave(); }
     uiMode = m;
-    $('home').hidden = m !== 'home'; $('man').hidden = m !== 'manual'; $('learn').hidden = m !== 'learn'; $('palmas').hidden = m !== 'palmas';
+    $('home').hidden = m !== 'home'; $('man').hidden = m !== 'manual'; $('learn').hidden = m !== 'learn'; $('palmas').hidden = m !== 'palmas'; $('padmode').hidden = m !== 'pads';
     const app = document.querySelector('.app');
     app.inert = m !== 'normal';
     if (m !== 'normal') app.setAttribute('aria-hidden', 'true'); else app.removeAttribute('aria-hidden');
@@ -5402,9 +5410,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   function renderHome() {
-    const names = { normal: 'Normal', manual: 'Manual', learn: 'Aprender', palmas: 'Palmas' };
+    const names = { normal: 'Normal', manual: 'Manual', learn: 'Aprender', palmas: 'Palmas', pads: 'Pads' };
     for (const k of Object.keys(names)) $('home-' + k).classList.toggle('last', state.lastMode === k);
-    $('home-manual').hidden = !window.TumbaoManual; $('home-learn').hidden = !window.TumbaoLearn; $('home-palmas').hidden = !window.TumbaoPalmas;
+    $('home-manual').hidden = !window.TumbaoManual; $('home-learn').hidden = !window.TumbaoLearn; $('home-palmas').hidden = !window.TumbaoPalmas; $('home-pads').hidden = !window.TumbaoPads;
     $('home-foot').textContent = (state.lastMode ? 'La última vez estuviste en ' + names[state.lastMode] + '. ' : '') + 'Para volver aquí, toca «‹» arriba a la izquierda. Lo que hagas en cada modo se guarda solo.';
   }
   const api = { // lo que usan manual.js y learn.js: el mismo motor de sonido que la app
@@ -5421,6 +5429,18 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       setMode('normal');
       tplSel.style = S.id; tplSel.form = S.form;
       goTab('tema'); loadSongTemplate();
+    },
+    openPads(p) { // lo que sonaba en los pads, puesto en el modo normal para editarlo
+      setMode('normal');
+      withUndo('Traído de los pads: ' + p.name + '. Dale a Tocar y edítalo a tu gusto.', () => {
+        Object.assign(state, { pattern: presetPattern({ steps: p.drums }), kit: p.kit, bpm: Math.min(BPM_MAX, Math.max(BPM_MIN, p.bpm)), swing: p.swing, mutes: {}, preset: null, key: p.key, mode: p.mode });
+        Object.assign(state, { chords: p.chords.deg.slice(0, BARS), color: p.chords.color, inst: p.chords.inst, cpat: p.chords.cpat });
+        state.bass = { r: row16(p.bass.r), f: row16(p.bass.f), o: row16(p.bass.o) }; state.bassSound = p.bassSound;
+        state.mel = { pat: melPat(MEL_PATS.find(x => x.id === p.mel.pat) || MEL_PATS[0]), oct: 1, inst: p.mel.inst };
+        Object.assign(state.on, { chords: p.chordsOn, bass: p.bassOn, mel: p.melOn, acid: false });
+        selSlot = null; keepCanTempo();
+      });
+      loadCurrent(); goTab('drums');
     },
     openPreset(id) { // un ritmo de batería en la rejilla
       const p = PRESETS.find(x => x.id === id);
@@ -5448,8 +5468,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (window.TumbaoManual) window.TumbaoManual.init(api, $('man'));
     if (window.TumbaoLearn) window.TumbaoLearn.init(api, $('learn'));
     if (window.TumbaoPalmas) window.TumbaoPalmas.init(api, $('palmas'));
+    if (window.TumbaoPads) window.TumbaoPads.init(api, $('padmode'));
     ownLoad();
-    for (const k of ['normal', 'manual', 'learn', 'palmas']) $('home-' + k).addEventListener('click', () => { unlock().catch(() => {}); setMode(k); });
+    for (const k of ['normal', 'manual', 'learn', 'palmas', 'pads']) $('home-' + k).addEventListener('click', () => { unlock().catch(() => {}); setMode(k); });
     const goHome = () => setMode('home');
     $('go-home').addEventListener('click', goHome);
     $('go-home').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); } });
