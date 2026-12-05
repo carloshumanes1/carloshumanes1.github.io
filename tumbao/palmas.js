@@ -1,5 +1,6 @@
 // Tumbao · modo Palmas. «Libre»: dos personas y una pantalla, cada mitad con palmas sordas y sonoras (a la izquierda flojas, a la derecha fuertes).
 // «Palos»: eliges un palo, suena el compás y la app te dice si tus palmas caen donde toca.
+// «Canciones»: flamenco de verdad para acompañar con palmas, en vídeos de YouTube o con un audio tuyo.
 (function () {
   'use strict';
   let A = null, root = null, ctx = null;
@@ -30,6 +31,18 @@
     { id: 'seguiriya', name: 'Seguiriya', per: 2, labels: ['1', 'y', '2', 'y', '3', 'y', 'a', '4', 'y', 'a', '5', 'y'], acc: [0, 2, 4, 7, 10], clicks: TODO, bpm: 80, min: 45, max: 130, pats: [
       ['Acentos', [0, 2, 4, 7, 10], 'Cinco golpes desiguales: 1 y 2 cortos, 3 y 4 largos, 5 corto. Una palma en cada número.']] }
   ];
+  // Canciones para acompañar: vídeos de YouTube (no se guardan aquí: suenan desde allí)
+  const SONGS = [
+    { t: 'Entre dos aguas', a: 'Paco de Lucía', palo: 'rumba', yt: 'sQFEG84gOqo' },
+    { t: 'Volando voy', a: 'Camarón de la Isla', palo: 'rumba', yt: '185796I1VWk' },
+    { t: 'Bamboléo', a: 'Gipsy Kings', palo: 'rumba', yt: 'w-isTDv6hq0' },
+    { t: 'Como el agua', a: 'Camarón de la Isla', palo: 'tangos', yt: 'NK3AolwiKI0' },
+    { t: 'Soy gitano', a: 'Camarón de la Isla', palo: 'tangos', yt: 'HRe7PTTn0bg' },
+    { t: 'Almoraima', a: 'Paco de Lucía', palo: 'bulerias', yt: 'pmps3Cc-5_0' },
+    { t: 'Viejo mundo', a: 'Camarón de la Isla', palo: 'bulerias', yt: '2MZuBCjxzu0' },
+    { t: 'La Barrosa', a: 'Paco de Lucía', palo: 'alegrias', yt: 'gyQJPUUkW_c' }
+  ];
+  const standalone = (() => { try { return window.self === window.top; } catch (e) { return false; } })(); // dentro de otra página no se pueden abrir vídeos
   const DEF = { view: 'libre', palo: 'bulerias', pat: {}, bpm: {}, guia: true, ej: true };
   let cfg = Object.assign({}, DEF);
   try { cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { /* sin memoria: valores de fábrica */ }
@@ -238,10 +251,73 @@
     return box;
   }
 
+  // ---------- Canciones ----------
+  let sg = null, ownUrl = null;
+  function songsClear() { // quita el vídeo o el audio: deja de sonar
+    if (!sg) return;
+    sg.box.innerHTML = '';
+    if (ownUrl) { URL.revokeObjectURL(ownUrl); ownUrl = null; }
+    sg.row.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  }
+  function songsIdle() {
+    songsClear();
+    sg.title.textContent = 'Canciones'; sg.sub.textContent = 'Elige una, dale al play y acompáñala con las palmas de abajo.';
+    sg.acts.innerHTML = '';
+    sg.box.appendChild(h('p', 'songs-note', 'Son vídeos de YouTube: hace falta conexión y puede salir algún anuncio. Aquí no se puntúa: es para tocar a gusto.'));
+  }
+  function songPick(i) {
+    const S = SONGS[i], P = PALOS.find(p => p.id === S.palo);
+    songsClear();
+    sg.row.children[i].setAttribute('aria-pressed', 'true');
+    sg.title.textContent = S.t; sg.sub.textContent = S.a + ' · ' + P.name;
+    sg.acts.innerHTML = '';
+    const prac = h('button', 'palos-chip small', 'Practicar ' + P.name.toLowerCase()), link = h('a', 'palos-chip small', 'YouTube ↗');
+    prac.addEventListener('click', () => { cfg.palo = P.id; setView('palos'); });
+    link.href = 'https://www.youtube.com/watch?v=' + S.yt; link.target = '_blank'; link.rel = 'noopener';
+    sg.acts.appendChild(prac); sg.acts.appendChild(link);
+    if (!standalone) { sg.box.appendChild(h('p', 'songs-note', 'Dentro de Claude no se pueden abrir los vídeos. Abre Tumbao en tu página o instalada en el móvil, o toca «YouTube ↗».')); return; }
+    const f = h('iframe', 'songs-video');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + S.yt + '?playsinline=1&rel=0&autoplay=1';
+    f.title = S.t + ' · ' + S.a;
+    f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture');
+    f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    sg.box.appendChild(f);
+  }
+  function songOwn(file) {
+    songsClear();
+    sg.row.lastChild.setAttribute('aria-pressed', 'true');
+    sg.title.textContent = 'Tu audio'; sg.sub.textContent = file ? file.name : 'Cualquier canción que tengas guardada en el móvil.';
+    sg.acts.innerHTML = '';
+    const pick = h('label', 'palos-chip small', file ? 'Cambiar audio' : 'Elegir audio'), inp = h('input');
+    inp.type = 'file'; inp.accept = 'audio/*'; inp.hidden = true;
+    inp.addEventListener('change', () => { if (inp.files && inp.files[0]) songOwn(inp.files[0]); });
+    pick.appendChild(inp); sg.acts.appendChild(pick);
+    if (!file) { sg.box.appendChild(h('p', 'songs-note', 'El audio no sale del móvil ni se guarda: suena mientras tengas esto abierto.')); return; }
+    const au = h('audio', 'songs-audio');
+    ownUrl = URL.createObjectURL(file);
+    au.controls = true; au.src = ownUrl; au.setAttribute('playsinline', '');
+    sg.box.appendChild(au);
+    au.play().catch(() => { /* si no arranca solo, está el botón */ });
+  }
+  function songs() {
+    const box = h('div', 'palos songs');
+    sg = { row: h('div', 'palos-row'), title: h('b'), sub: h('span'), acts: h('div', 'palos-row'), box: h('div', 'songs-box') };
+    SONGS.forEach((S, i) => { const b = h('button', 'palos-chip', S.t); b.addEventListener('click', () => songPick(i)); sg.row.appendChild(b); });
+    const own = h('button', 'palos-chip', '＋ Tu audio');
+    own.addEventListener('click', () => songOwn(null));
+    sg.row.appendChild(own);
+    const head = h('div', 'songs-head');
+    head.appendChild(sg.title); head.appendChild(sg.sub);
+    [sg.row, head, sg.acts, sg.box].forEach(x => box.appendChild(x));
+    return box;
+  }
+
   function setView(v) {
-    cfg.view = v === 'palos' ? 'palos' : 'libre';
+    cfg.view = v === 'palos' || v === 'songs' ? v : 'libre';
     store(); stop();
     root.classList.toggle('palos-on', cfg.view === 'palos');
+    root.classList.toggle('songs-on', cfg.view === 'songs');
+    if (sg) songsIdle();
     root.querySelectorAll('.palm-seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cfg.view ? 'true' : 'false'));
     if (cfg.view === 'palos') paintPalo();
   }
@@ -249,14 +325,14 @@
     root.innerHTML = '';
     const bar = h('div', 'palm-bar'), home = h('button', 'btn', '‹ Inicio'), seg = h('div', 'palm-seg');
     home.addEventListener('click', () => A.setMode('home'));
-    [['libre', 'Libre'], ['palos', 'Palos']].forEach(v => {
+    [['libre', 'Libre'], ['palos', 'Palos'], ['songs', 'Canciones']].forEach(v => {
       const b = h('button', '', v[1]);
       b.dataset.v = v[0];
       b.addEventListener('click', () => setView(v[0]));
       seg.appendChild(b);
     });
     bar.appendChild(home); bar.appendChild(seg);
-    root.appendChild(half(1)); root.appendChild(trainer()); root.appendChild(bar); root.appendChild(half(0));
+    root.appendChild(half(1)); root.appendChild(trainer()); root.appendChild(songs()); root.appendChild(bar); root.appendChild(half(0));
     setView(cfg.view);
   }
   function init(api, el) {
@@ -264,7 +340,7 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   }
   function enter() { ctx = A.ensureCtx(); A.loadPalmas(); }
-  function leave() { stop(); root.querySelectorAll('.palm-wave').forEach(x => x.remove()); }
+  function leave() { stop(); if (sg) songsIdle(); root.querySelectorAll('.palm-wave').forEach(x => x.remove()); }
   const state = () => (run && run.t0 ? { t0: run.t0, d: run.d, N: run.N, hits: Array.from(run.hits), now: ctx.currentTime } : null); // para las pruebas
   window.TumbaoPalmas = { init, enter, leave, state };
 })();
