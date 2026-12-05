@@ -830,7 +830,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     </button>
     <button class="home-card" id="home-palmas" style="--c:#FFB703">
       <small>Modo</small><b>Palmas</b>
-      <span>Palmas flamencas para dos: media pantalla cada persona, con sordas y sonoras.</span>
+      <span>Palmas flamencas para dos, y «Palos»: rumba, bulerías… y te dice si vas a compás.</span>
     </button>
     <p class="home-foot" id="home-foot"></p>
   </div>
@@ -2281,9 +2281,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // Modo Palmas: palmas flamencas grabadas, sordas (mano hueca) y sonoras (secas y agudas), con tres capas de fuerza cada una
   const PALM_FILES = { s1: 'palma-sorda-1', s2: 'palma-sorda-2', s3: 'palma-sorda-3', c1: 'palma-clara-1', c2: 'palma-clara-2', c3: 'palma-clara-3' };
   const loadPalmas = () => loadSet('palmas', PALM_FILES);
-  function palmHit(level, who, kind) { // una palmada. level 0..1 de floja a fuerte; kind 'sorda' o 'clara'; who distingue a las dos personas
+  function palmHit(level, who, kind, at) { // una palmada. level 0..1 de floja a fuerte; kind 'sorda' o 'clara'; who distingue a las dos personas; at la programa para más tarde
     whenRunning(() => {
-      const t = ctx.currentTime, sorda = kind === 'sorda';
+      const t = Math.max(ctx.currentTime, at || 0), sorda = kind === 'sorda';
       if (!ready('palmas')) { loadPalmas(); synthDrum('clap', t); return; }
       const e = sets.palmas.bufs[(sorda ? 's' : 'c') + (level < 0.34 ? 1 : level < 0.7 ? 2 : 3)];
       const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();

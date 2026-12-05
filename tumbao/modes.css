@@ -147,7 +147,44 @@
 @keyframes palm-hit { from { filter: brightness(1.18); } to { filter: none; } }
 .palm-bar { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px; background: #14172B; color: #fff; }
 .palm-bar .btn { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 700; background: #fff; color: #14172B !important; border-color: #fff; }
-.palm-bar span { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.palm-seg { display: flex; border: 1.5px solid rgba(255,255,255,0.45); border-radius: 999px; overflow: hidden; }
+.palm-seg button { height: 30px; padding: 0 16px; border: 0; background: transparent; color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
+.palm-seg button[aria-pressed="true"] { background: #FFB703; color: #14172B; }
+/* Palos: arriba el compás y el juez, abajo tus palmas */
+.palos { display: none; flex: 1.3; min-height: 0; flex-direction: column; gap: 8px; padding: 10px 10px 8px; background: #14172B; color: #fff; overflow: hidden; touch-action: manipulation; }
+#palmas.palos-on .palos { display: flex; }
+#palmas.palos-on .palm-half.flip { display: none; }
+.palos-row { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
+.palos-row::-webkit-scrollbar { display: none; }
+.palos-chip { flex: none; height: 32px; padding: 0 13px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.35); background: transparent; color: #fff; font: inherit; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.palos-chip.small { height: 27px; padding: 0 11px; font-size: 12px; border-color: rgba(255,255,255,0.22); }
+.palos-chip[aria-pressed="true"] { background: #FFB703; border-color: #FFB703; color: #14172B; }
+.palos-chip.small[aria-pressed="true"] { background: #fff; border-color: #fff; }
+.palos-compas { flex: none; display: grid; grid-template-columns: repeat(var(--cols, 6), 1fr); gap: 7px 4px; justify-items: center; padding: 2px 0; }
+.palos-cell { position: relative; box-sizing: border-box; width: min(100%, 38px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 700; color: rgba(255,255,255,0.55); border: 2px solid rgba(255,255,255,0.2); transition: transform 0.06s; }
+.palos-cell.sub { font-size: 11px; font-weight: 600; }
+.palos-cell.hit { background: #FF5A2E; border-color: #FF5A2E; color: #fff; }
+.palos-cell.acc { border-color: #fff; border-width: 3px; color: #fff; }
+.palos-cell.now { transform: scale(1.2); box-shadow: 0 0 0 3px #FFB703; }
+.palos-cell[data-r]::after { content: '✓'; position: absolute; right: -6px; top: -6px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 900; line-height: 1; background: #35D07F; color: #0B2A1A; }
+.palos-cell[data-r="early"]::after { content: '‹'; background: #FFB703; color: #14172B; font-size: 14px; }
+.palos-cell[data-r="late"]::after { content: '›'; background: #FFB703; color: #14172B; font-size: 14px; }
+.palos-cell[data-r="miss"]::after, .palos-cell[data-r="extra"]::after { content: '✕'; background: #FF4D6D; color: #fff; font-size: 10px; }
+.palos-verdict { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; overflow: hidden; }
+.palos-verdict b { font-family: var(--font-display); font-weight: 400; font-size: 21px; line-height: 1.1; text-transform: uppercase; }
+.palos-verdict span { font-size: 12.5px; line-height: 1.3; opacity: 0.8; }
+.palos-verdict.good b { color: #35D07F; }
+.palos-verdict.near b { color: #FFB703; }
+.palos-verdict.bad b { color: #FF7A90; }
+.palos-ctl { flex: none; display: flex; align-items: center; gap: 6px; }
+.palos-ctl button { height: 36px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.35); background: transparent; color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; padding: 0 9px; }
+.palos-ctl .palos-go { flex: 1; background: #FFB703; border-color: #FFB703; color: #14172B; font-size: 14px; white-space: nowrap; }
+.palos-ctl .palos-go.on { background: #fff; border-color: #fff; }
+.palos-tempo { display: flex; align-items: center; gap: 2px; }
+.palos-tempo button { width: 32px; padding: 0; font-size: 18px; }
+.palos-tempo b { min-width: 34px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.palos-tog[aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
+.palos-tog[aria-pressed="true"] { border-color: #fff; }
 .palm-wave { position: fixed; z-index: 41; border-radius: 50%; border: 5px solid #14172B; pointer-events: none; animation: palm-wave 0.38s ease-out forwards; }
 @keyframes palm-wave { from { transform: scale(0.25); } to { transform: scale(1); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .palm-wave { animation-duration: 0.01s; } .palm-zone.hit { animation: none; } }
