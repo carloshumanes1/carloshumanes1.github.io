@@ -475,6 +475,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .sheet .micbtn + .filebtn { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .sheet .micbtn[hidden] + .filebtn { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .sheet .filebtn { display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; }
+.sheet .filebtn[hidden] { display: none; }
+.sheet .filebtn.kitbtn { background: var(--surface); border-color: var(--line); color: var(--ink); }
+#own-kit-clear { width: 100%; height: 40px; }
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 .vh:focus-visible + .filebtn, .filebtn:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .save-list { display: flex; flex-direction: column; gap: 6px; }
@@ -855,6 +858,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   <button class="filebtn micbtn" id="own-mic">Grabar con el micro</button>
   <input class="vh" id="own-file" type="file" accept="audio/*,video/*">
   <label class="filebtn" for="own-file" id="own-pick">Elegir un audio</label>
+  <input class="vh" id="own-kit" type="file" accept="audio/*" multiple>
+  <label class="filebtn kitbtn" for="own-kit" id="own-kit-pick">Cargar un kit entero (hasta 8 audios)</label>
+  <button class="btn" id="own-kit-clear" hidden>Quitar todos los míos</button>
   <p id="own-status" aria-live="polite"></p>
   <div id="own-ctl" hidden>
     <div class="fader"><label for="own-a">Principio</label><input type="range" id="own-a" min="0" max="1000" step="1"><output id="own-a-out" for="own-a"></output></div>
@@ -3906,6 +3912,70 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     } catch (e) { ownNote = 'No se pudo leer ese archivo. Prueba con una nota de voz (m4a), un mp3 o un wav.'; }
     ownBusy = ''; renderOwn();
   }
+  // Un kit entero de una vez: hasta 8 audios. Cada uno va a su pad según el nombre del archivo (kick, snare, hat…) y el resto, a los pads libres
+  const KIT_GUESS = [
+    ['hato', /open|abiert|(^|[^a-z])oh+(?![a-z])/],
+    ['hatc', /hat|hh|charles|closed|cerrad/],
+    ['kick', /kick|bombo|bass ?drum|(^|[^a-z0-9])(bd|kd|kik|808)(?![a-z])/],
+    ['snare', /snare|caja|rim|(^|[^a-z0-9])(sd|sn|snr)(?![a-z])/],
+    ['clap', /clap|palm|snap/]
+  ];
+  let ownKitBusy = false;
+  async function ownKeep(id) { // antes de pisar un sonido tuyo que no está en tus guardados, se guarda una copia
+    const o = own[id];
+    if (!o || (o.name && ownLib.some(x => x.kind === 'drum' && x.name === o.name))) return false;
+    const key = 's' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36), name = (o.name || 'Antes en ' + slotLabel(id)).slice(0, 24);
+    if (await idb.put('lib:' + key, { pcm: o.pcm, sr: o.sr, a: o.a, b: o.b, pitch: o.pitch, auto: o.auto }) === null) return false;
+    ownLib.push({ id: key, name, kind: 'drum', dur: ownDur(o), pitch: o.pitch, at: Date.now() });
+    await idb.put('ownlib', ownLib);
+    return true;
+  }
+  async function ownKit(list) { // devuelve qué ha ido a cada pad: { ok: [[pad, nombre]], bad: [archivos ilegibles], extra: los que no cabían, kept: copias guardadas }
+    const all = Array.from(list || []).filter(f => f && f.size > 0), files = all.slice(0, SLOTS.length), res = { ok: [], bad: [], extra: all.length - files.length, kept: 0 };
+    if (!files.length || ownKitBusy) return res;
+    if (!ensureCtx()) { res.bad = files.map(f => f.name); return res; }
+    ownKitBusy = true;
+    if (ownCap) ownCapEnd(false, true);
+    const base = f => String(f.name || '').replace(/\.[a-z0-9]{2,5}$/i, ''), free = ['p1', 'p2', 'p3', 'clap', 'snare', 'kick', 'hatc', 'hato'], plan = [], rest = [];
+    for (const f of files) {
+      const n = base(f).toLowerCase(), g = KIT_GUESS.find(x => x[1].test(n) && free.includes(x[0]));
+      if (g) { free.splice(free.indexOf(g[0]), 1); plan.push([g[0], f]); } else rest.push(f);
+    }
+    const order = plan.length ? free : ['kick', 'snare', 'clap', 'hatc', 'hato', 'p1', 'p2', 'p3']; // sin pistas en los nombres: en el orden en que vienen
+    rest.forEach(f => plan.push([order.shift(), f]));
+    for (const [slot, f] of plan) {
+      try {
+        const ab = await (f.arrayBuffer ? f.arrayBuffer() : new Response(f).arrayBuffer()), buf = await decode(ab), x = TumbaoOwn.mono(buf, 30);
+        if (!TumbaoOwn.fit(x, buf.sampleRate)) { res.bad.push(f.name); continue; }
+        if (await ownKeep(slot)) res.kept++;
+        if (ownSet(slot, x, buf.sampleRate)) { res.bad.push(f.name); continue; }
+        const o = own[slot];
+        o.name = base(f).trim().replace(/\s+/g, ' ').slice(0, 24);
+        await idb.put('own:' + slot, { pcm: o.pcm, sr: o.sr, a: o.a, b: o.b, pitch: o.pitch, auto: o.auto, name: o.name });
+        res.ok.push([slot, o.name]);
+      } catch (e) { res.bad.push(f.name); }
+    }
+    clearTimeout(ownSaveT); ownKitBusy = false;
+    renderDrums();
+    return res;
+  }
+  const ownNames = () => { const r = {}; for (const s of SLOTS) if (own[s]) r[s] = own[s].name || 'Mío'; return r; };
+  function ownClear() { // fuera todos los sonidos tuyos de la batería (los guardados con nombre siguen en la lista)
+    clearTimeout(ownSaveT);
+    for (const s of SLOTS) if (own[s]) { delete own[s]; idb.del('own:' + s); }
+    renderDrums();
+  }
+  async function ownKitPick(list) {
+    if (ownBusy || ownKitBusy) return;
+    ownNote = ''; ownBusy = 'Leyendo los audios…'; renderOwn();
+    const r = await ownKit(list);
+    ownBusy = '';
+    ownNote = (r.ok.length ? 'Cargados ' + r.ok.length + ': ' + r.ok.map(x => '«' + x[1] + '» en ' + slotLabel(x[0])).join(', ') + '. Sustituyen a los del kit; para cambiar uno, mantén pulsado su pad.' : 'No se pudo leer ningún audio. Prueba con wav, mp3 o m4a.')
+      + (r.ok.length && r.bad.length ? ' No se pudieron leer: ' + r.bad.length + '.' : '') + (r.extra ? ' Solo caben 8: sobraban ' + r.extra + '.' : '')
+      + (r.kept ? ' Los que tenías antes están en «Mis sonidos guardados».' : '');
+    $('own-save-name').value = (own[ownId] && own[ownId].name) || '';
+    renderOwn();
+  }
   function ownDel() {
     const id = ownId;
     if (!own[id]) return;
@@ -4024,6 +4094,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('own-mic').hidden = !canMic;
     $('own-mic').textContent = cap ? (cap.on < 0 ? 'Escuchando… toca para cancelar' : 'Grabando… toca para cortar') : micArmed ? 'Empezar a grabar' : o ? 'Grabar otra vez' : 'Grabar con el micro';
     $('own-status').textContent = ownBusy || ownNote;
+    $('own-kit-pick').hidden = bass || !!cap;
+    $('own-kit-clear').hidden = bass || !!cap || Object.keys(ownNames()).length < 2;
     $('own-ctl').hidden = !o || !!cap;
     $('own-pitch').hidden = !bass;
     if (o) {
@@ -5007,6 +5079,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('own-done').addEventListener('click', closeSheet);
     $('own-mic').addEventListener('click', ownMic);
     $('own-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) ownFile(f); });
+    $('own-kit').addEventListener('change', e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) ownKitPick(fs); });
+    $('own-kit-clear').addEventListener('click', () => { ownClear(); ownNote = 'Quitados: todos los pads vuelven a sonar como en el kit.'; renderOwn(); });
     for (const k of ['a', 'b']) {
       $('own-' + k).addEventListener('input', e => ownTrim(k, +e.target.value, false));
       $('own-' + k).addEventListener('change', e => ownTrim(k, +e.target.value, true));
@@ -5428,7 +5502,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
     playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep,
     note: (inst, midi, t, dur, gain) => instNote(inst, midi, Math.max(t, ctx.currentTime), dur, gain === undefined ? 1 : gain, chordBus, 0.09),
-    save, setMode, masterRecorder, saveBlob, palm: palmHit, loadPalmas,
+    save, setMode, masterRecorder, saveBlob, palm: palmHit, loadPalmas, ownKit, ownNames, ownClear,
     hush: () => { voices.forEach(v => release(v, 0.05)); },
     openTemplate(id) { // la plantilla de un género, ya en el modo normal
       const S = SONG_STYLES.find(x => x.id === id);

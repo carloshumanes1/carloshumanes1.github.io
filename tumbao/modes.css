@@ -241,6 +241,11 @@
 .pd-kits > b { font-family: var(--font-display); font-weight: 400; font-size: 18px; text-transform: uppercase; }
 .pd-kits-in { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pd-kits-in .pd-btn { height: 46px; padding: 0 6px; background: #1B1F38; }
+.pd-kits-in.pd-mine { grid-template-columns: 1fr 1fr; }
+.pd-kits-in.pd-mine > :only-child { grid-column: 1 / -1; }
+.pd-kits-in label.pd-btn { display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+.pd-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.pd-kits-note { margin: 0; font-size: 12.5px; line-height: 1.35; color: rgba(255,255,255,0.7); }
 .pd-kits-in .pd-btn[aria-pressed="true"] { background: var(--pk, #FFB703); border-color: var(--pk, #FFB703); color: #14172B !important; }
 .pd-dots { flex: none; display: flex; gap: 5px; }
 .pd-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.22); }

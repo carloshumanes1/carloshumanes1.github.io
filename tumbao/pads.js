@@ -68,7 +68,9 @@
     if (g === 'b') return ['Bajo ' + GROUPS[1].names[i], A.BASS_SOUNDS[P.bass].name];
     return [GROUPS[0].names[i], A.KITS[kitOf(P)].name];
   }
-  const shotName = (P, s) => SHOT_NAMES[s] || A.KITS[kitOf(P)].slots[s][0];
+  const mineOn = P => !!(cfg.mine && cfg.mine[P.id]); // este pack suena con tus audios donde los haya
+  let mine = {};
+  const shotName = (P, s) => SHOT_NAMES[s] || (mineOn(P) && mine[s]) || A.KITS[kitOf(P)].slots[s][0];
 
   // ---------- El motor: un reloj común y lo que hay encendido en cada grupo ----------
   let P = null, T = null, ui = null, rec = null, recBlob = null, timers = [];
@@ -76,7 +78,7 @@
   const later = (fn, t) => { timers.push(setTimeout(fn, Math.max(0, (t - ctx.currentTime) * 1000))); if (timers.length > 300) timers.splice(0, 150); };
   function drumHit(s, t) {
     if (s === 'ps' || s === 'pc') A.palm(s === 'pc' ? 0.7 : 0.55, 1, s === 'pc' ? 'clara' : 'sorda', t);
-    else A.playDrum(s, t, kitOf(P), true);
+    else A.playDrum(s, t, kitOf(P), !mineOn(P));
   }
   function tick() {
     const J = T;
@@ -157,8 +159,10 @@
     if (beat >= 0) root.querySelectorAll('.pd.on').forEach(e => { e.classList.remove('beat'); void e.offsetWidth; e.classList.add('beat'); });
   }
   function paintKit() { // el nombre del kit en el botón y en los pads que dependen de él
-    ui.kit.textContent = 'Kit: ' + A.KITS[kitOf(P)].name + ' ▾';
-    ui.pads.forEach(p => { if (p.g === 'd') p.sub.textContent = A.KITS[kitOf(P)].name; else if (p.shot) p.name.textContent = shotName(P, p.shot); });
+    mine = A.ownNames();
+    const name = A.KITS[kitOf(P)].name + (mineOn(P) && Object.keys(mine).length ? ' + míos' : '');
+    ui.kit.textContent = 'Kit: ' + name + ' ▾';
+    ui.pads.forEach(p => { if (p.g === 'd') p.sub.textContent = name; else if (p.shot) p.name.textContent = shotName(P, p.shot); });
   }
   function kitSheet() { // elegir con qué batería suena el pack
     const old = root.querySelector('.pd-kits');
@@ -172,6 +176,30 @@
       list.appendChild(b);
     });
     box.appendChild(list);
+    // tus audios: un kit entero desde Archivos, que sustituye a los golpes del kit en este pack
+    const n = Object.keys(A.ownNames()).length, row = h('div', 'pd-kits-in pd-mine'), pick = h('label', 'pd-btn', n ? 'Cargar otros…' : 'Cargar mis audios…'), inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'audio/*'; inp.multiple = true; inp.className = 'pd-file';
+    pick.appendChild(inp);
+    inp.addEventListener('change', () => {
+      const fs = Array.from(inp.files || []);
+      if (!fs.length) return;
+      pick.firstChild.nodeValue = 'Leyendo…';
+      A.ownKit(fs).then(r => {
+        if (r.ok.length) { cfg.mine = cfg.mine || {}; cfg.mine[P.id] = true; store(); }
+        paintKit(); box.remove();
+        say((r.ok.length ? 'Tus ' + r.ok.length + ' audios ya suenan en este pack' : 'No se pudo leer ningún audio (prueba wav, mp3 o m4a)') + (r.ok.length && r.bad.length ? ' · ' + r.bad.length + ' sin leer' : '') + (r.extra ? ' · solo caben 8' : ''));
+      });
+    });
+    box.appendChild(h('b', '', 'Tus audios'));
+    if (n) {
+      const use = h('button', 'pd-btn', 'Usar los míos (' + n + ')');
+      use.setAttribute('aria-pressed', mineOn(P) ? 'true' : 'false');
+      use.addEventListener('click', () => { cfg.mine = cfg.mine || {}; cfg.mine[P.id] = !mineOn(P); store(); paintKit(); box.remove(); });
+      row.appendChild(use);
+    }
+    row.appendChild(pick);
+    box.appendChild(row);
+    box.appendChild(h('p', 'pd-kits-note', 'Hasta 8 audios de tu iPhone (wav, mp3, m4a). Cada uno va a su pad según el nombre del archivo (kick, snare, hat…) y se quedan solo en este dispositivo.'));
     box.addEventListener('click', e => { if (e.target === box) box.remove(); });
     root.appendChild(box);
   }
