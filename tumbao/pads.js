@@ -223,7 +223,13 @@
     ui = { pads: [], dots: [] };
     const top = h('div', 'pd-top'), back = h('button', 'pd-btn', '‹ Packs'), ttl = h('div', 'pd-title'), tempo = h('div', 'pd-tempo'), less = h('button', 'pd-btn', '−'), more = h('button', 'pd-btn', '+');
     ttl.appendChild(h('b', '', P.name)); ttl.appendChild(h('span', '', keyName(P)));
-    ui.bpm = h('b');
+    ui.bpm = h('button', 'pd-bpm');
+    ui.bpm.setAttribute('aria-label', 'Marcar el tempo con toques');
+    A.tapTempo(ui.bpm, (bpm, n) => {
+      if (n < 2) { say('Sigue tocando el número al pulso: con 10 toques queda fino.'); return; }
+      cfg.bpm[P.id] = Math.min(190, Math.max(60, Math.round(bpm))); store(); paintTop();
+      say(n < 10 ? 'Toque ' + n + ' de 10 · ' + bpmOf(P) + ' bpm' : 'Tempo fijado con tus últimos 10 toques: ' + bpmOf(P) + ' bpm');
+    });
     less.setAttribute('aria-label', 'Más lento'); more.setAttribute('aria-label', 'Más rápido');
     const speed = k => { cfg.bpm[P.id] = Math.min(190, Math.max(60, bpmOf(P) + k)); store(); paintTop(); };
     less.addEventListener('click', () => speed(-2)); more.addEventListener('click', () => speed(2));

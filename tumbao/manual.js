@@ -361,7 +361,7 @@
   function build() {
     root.innerHTML = '<div class="mode-in man-in">'
       + '<header class="top"><h1 class="mark" id="m-home" role="button" tabindex="0" aria-label="Volver al inicio"><span class="back" aria-hidden="true">‹</span>Manual</h1>'
-      + '<div class="stepper" role="group" aria-label="Tempo"><button class="nudge" id="m-bpm-down" aria-label="Bajar el tempo">−</button><div class="mid"><span id="m-bpm"></span><small>bpm</small></div><button class="nudge" id="m-bpm-up" aria-label="Subir el tempo">+</button></div></header>'
+      + '<div class="stepper" role="group" aria-label="Tempo"><button class="nudge" id="m-bpm-down" aria-label="Bajar el tempo">−</button><button class="mid" id="m-bpm-tap" aria-label="Marcar el tempo con toques"><span id="m-bpm"></span><small>bpm · tap</small></button><button class="nudge" id="m-bpm-up" aria-label="Subir el tempo">+</button></div></header>'
       + '<div class="m-trans"><button class="btn m-rec" id="m-rec" aria-pressed="false"><i class="dot" aria-hidden="true"></i><span></span></button><button class="btn m-play" id="m-play"></button><button class="btn" id="m-undo">Deshacer</button></div>'
       + '<div class="opts four"><button class="opt" id="m-bars"><small class="cap">Bucle</small><span></span></button><button class="opt" id="m-metro"><small class="cap">Claqueta</small><span></span></button>'
       + '<button class="opt" id="m-key"><small class="cap">Tono</small><span></span></button><button class="opt" id="m-mode"><small class="cap">Modo</small><span></span></button></div>'
@@ -393,6 +393,12 @@
       $(id).addEventListener('pointerdown', e => { e.preventDefault(); setBpm(man.bpm + step); let n = 0; end(); rep = setInterval(() => { if (++n > 3) setBpm(man.bpm + step * (n > 20 ? 5 : 1)); }, 110); });
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, end);
     }
+    A.tapTempo($('m-bpm-tap'), (bpm, n) => {
+      if (!man.bars) { say('El bucle libre no tiene tempo. Elige compases en «Bucle» para marcarlo.'); return; }
+      if (n < 2) { say('Sigue tocando el número al pulso: con 10 toques queda fino.'); return; }
+      setBpm(bpm);
+      say(n < 10 ? 'Toque ' + n + ' de 10 · ' + man.bpm + ' bpm' : 'Tempo fijado con tus últimos 10 toques: ' + man.bpm + ' bpm');
+    });
     root.querySelectorAll('.m-part').forEach(b => b.addEventListener('click', () => setPart(+b.dataset.i)));
     root.querySelectorAll('.m-lab').forEach(b => b.addEventListener('click', () => { man.track = b.dataset.t; save(); renderTracks(); renderSound(); renderPads(); renderHint(); }));
     root.querySelectorAll('.m-mute').forEach(b => b.addEventListener('click', () => { man.mute[b.dataset.t] = !man.mute[b.dataset.t]; save(); renderTracks(); }));

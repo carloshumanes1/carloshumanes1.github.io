@@ -238,10 +238,17 @@
     ui.verdict.setAttribute('aria-live', 'polite');
     ui.verdict.appendChild(ui.big); ui.verdict.appendChild(ui.small);
     const ctl = h('div', 'palos-ctl'), tempo = h('div', 'palos-tempo'), less = h('button', '', '−'), more = h('button', '', '+');
-    ui.go = h('button', 'palos-go'); ui.bpm = h('b'); ui.guia = h('button', 'palos-tog', 'Claqueta'); ui.ej = h('button', 'palos-tog', 'Ejemplo');
+    ui.go = h('button', 'palos-go'); ui.bpm = h('button', 'palos-bpm'); ui.guia = h('button', 'palos-tog', 'Claqueta'); ui.ej = h('button', 'palos-tog', 'Ejemplo');
     less.setAttribute('aria-label', 'Más lento'); more.setAttribute('aria-label', 'Más rápido');
     const speed = k => { const P = palo(), was = !!run; cfg.bpm[P.id] = Math.min(P.max, Math.max(P.min, bpmOf(P) + k)); store(); if (was) start(); else paintCtl(); };
     less.addEventListener('click', () => speed(-5)); more.addEventListener('click', () => speed(5));
+    ui.bpm.setAttribute('aria-label', 'Marcar el tempo con toques');
+    let tapWait = 0;
+    A.tapTempo(ui.bpm, (bpm, n) => { // el número cambia a cada toque; si está sonando, arranca al nuevo tempo cuando dejas de tocar
+      if (n < 2) return;
+      const P = palo(); cfg.bpm[P.id] = Math.min(P.max, Math.max(P.min, Math.round(bpm))); store(); ui.bpm.textContent = bpmOf(P);
+      clearTimeout(tapWait); if (run) tapWait = setTimeout(() => { if (run) start(); }, 1200);
+    });
     ui.go.addEventListener('click', () => { if (run) { stop(); const P = palo(), pat = patOf(P); say(P.name + ' · ' + pat[0], pat[2], ''); } else start(); });
     ui.guia.addEventListener('click', () => { cfg.guia = !cfg.guia; store(); paintCtl(); });
     ui.ej.addEventListener('click', () => { cfg.ej = !cfg.ej; store(); paintCtl(); });

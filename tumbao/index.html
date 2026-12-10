@@ -133,6 +133,8 @@ a { color: inherit; }
   border-right: 1px solid var(--line);
   touch-action: none;
 }
+@keyframes tapflash { from { transform: scale(0.9); opacity: 0.55; } to { transform: none; opacity: 1; } }
+.tapped { animation: tapflash 0.16s ease-out; }
 .stepper .mid span { font-family: var(--font-display); font-size: 19px; line-height: 1; font-variant-numeric: tabular-nums; }
 small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); line-height: 1.1; }
 
@@ -5460,17 +5462,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     nudger('bpm-up', () => setBpm(state.bpm + 1), 70);
     nudger('key-down', () => setKey(state.key - 1));
     nudger('key-up', () => setKey(state.key + 1));
-    let taps = [];
-    const tap = () => {
-      const now = performance.now();
-      if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
-      taps.push(now);
-      if (taps.length > 5) taps.shift();
-      if (taps.length >= 2) setBpm(60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)));
-      else setHint('Sigue tocando el número al pulso para fijar el tempo.');
-    };
-    $('bpm-tap').addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
-    $('bpm-tap').addEventListener('click', e => { if (e.detail === 0) tap(); });
+    tapTempo($('bpm-tap'), (bpm, n) => {
+      if (state.can) { setBpm(state.bpm); return; }
+      if (n < 2) { setHint('Sigue tocando el número al pulso: con 10 toques el tempo queda fino.'); return; }
+      setBpm(bpm);
+      setHint(n < 10 ? 'Toque ' + n + ' de 10 · ' + state.bpm + ' bpm. Sigue al pulso para afinarlo.' : 'Tempo fijado con tus últimos 10 toques: ' + state.bpm + ' bpm.');
+    });
 
     $('key-mode').addEventListener('click', () => { state.mode = state.mode === 'min' ? 'maj' : 'min'; renderChords(); save(); });
     $('color').addEventListener('click', () => cycle('color', COLORS.length));
@@ -5580,8 +5577,36 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('home-manual').hidden = !window.TumbaoManual; $('home-learn').hidden = !window.TumbaoLearn; $('home-palmas').hidden = !window.TumbaoPalmas; $('home-pads').hidden = !window.TumbaoPads;
     $('home-foot').textContent = (state.lastMode ? 'La última vez estuviste en ' + names[state.lastMode] + '. ' : '') + 'Para volver aquí, toca «‹» arriba a la izquierda. Lo que hagas en cada modo se guarda solo.';
   }
+  // Tempo a toques, igual en todos los modos. Con los últimos 10 toques ajusta la recta que mejor pasa por todos
+  // (mínimos cuadrados): cada toque cuenta, no solo el primero y el último, y un toque algo adelantado o atrasado pesa poco.
+  function tapTempo(el, set) {
+    let taps = [];
+    const tap = e => {
+      const now = e && e.timeStamp > 0 ? e.timeStamp : performance.now(), n0 = taps.length;
+      if (n0) {
+        const gap = now - taps[n0 - 1];
+        if (gap >= 0 && gap < 120) return; // rebote del dedo
+        if (gap < 0 || gap > 2000) taps = []; // pausa larga: serie nueva
+        else if (n0 >= 3) { // cambio claro de pulso: se empieza a medir desde el toque anterior
+          const avg = (taps[n0 - 1] - taps[0]) / (n0 - 1);
+          if (gap > avg * 1.6 || gap < avg * 0.6) taps = [taps[n0 - 1]];
+        }
+      }
+      taps.push(now);
+      if (taps.length > 10) taps.shift();
+      const n = taps.length;
+      el.classList.remove('tapped'); void el.offsetWidth; el.classList.add('tapped');
+      if (n < 2) { set(0, 1); return; }
+      let sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (let i = 0; i < n; i++) { const y = taps[i] - taps[0]; sx += i; sy += y; sxx += i * i; sxy += i * y; }
+      set(60000 / ((n * sxy - sx * sy) / (n * sxx - sx * sx)), n);
+    };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); tap(e); });
+    el.addEventListener('click', e => { if (e.detail === 0) tap(e); });
+  }
+
   const api = { // lo que usan manual.js y learn.js: el mismo motor de sonido que la app
-    get state() { return state; }, get ctx() { return ctx; },
+    get state() { return state; }, get ctx() { return ctx; }, tapTempo,
     STEPS, SLOTS, PAD_ORDER, SLOT_COLOR, KITS, KIT_ORDER, PRESETS, SWING, SCALES, ROMAN, DEG_COLOR, INST, INST_ORDER, MEL_ORDER, BASS_SOUNDS, BASS_ORDER, CPATS, MEL_PATS, SONG_STYLES, SONG_FORMS,
     whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
     playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep,
