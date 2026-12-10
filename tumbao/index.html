@@ -872,7 +872,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     </div>
     <div class="opts two">
       <button class="opt" id="own-try"><small class="cap">Escuchar</small><span>Probar</span></button>
-      <button class="opt" id="own-del"><small class="cap">Quitar el mío</small><span>Volver al original</span></button>
+      <button class="opt" id="own-del"><small class="cap">Quitar el mío</small><span>Borrar grabación</span></button>
     </div>
     <form class="save-row" id="own-save-form">
       <input id="own-save-name" type="text" maxlength="24" placeholder="Nombre para guardarlo" aria-label="Nombre del sonido" autocomplete="off" enterkeyhint="done">
@@ -999,7 +999,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     chatarra: { name: 'Chatarra', sampled: true, slots: { kick: ['Portazo', 'PTZ'], snare: ['Yunque', 'YUN'], clap: ['Látigo', 'LAT'], hatc: ['Carraca', 'CAR'], hato: ['Vibraslap', 'VIB'], p1: ['Freno', 'FRN'], p2: ['Eructo', 'ERU'], p3: ['Cuervo', 'CRV'] } },
     synth: { name: 'Sintes', sampled: false, slots: Object.assign({ kick: ['Bombo', 'BOM'], snare: ['Caja', 'CAJ'], clap: ['Palmas', 'PAL'], p1: ['Clave', 'CLV'], p2: ['Conga', 'CON'], p3: ['Cencerro', 'CEN'] }, HH) },
   };
-  const KIT_ORDER = ['boom', 'trap', 'lofi', 'house', 'techno', 'hard', 'break', 'cajon', 'tabla', 'darbuka', 'chatarra', 'synth'];
+  const KIT_ORDER = ['boom', 'trap', 'lofi', 'house', 'techno', 'hard', 'break', 'cajon', 'tabla', 'darbuka', 'chatarra', 'synth', 'mio'];
+  // «Grabaciones»: el kit donde viven tus sonidos. Los demás kits no cambian nunca; aquí, el pad que aún no tiene grabación suena como el kit de base
+  KITS.mio = { name: 'Grabaciones', sampled: true, own: true, slots: {} };
+  const ownBase = () => (state && state.ownBase !== 'mio' && KITS[state.ownBase] ? state.ownBase : 'boom');
+  for (const s of ['kick', 'snare', 'clap', 'hatc', 'hato', 'p1', 'p2', 'p3']) Object.defineProperty(KITS.mio.slots, s, { enumerable: true, get: () => { const b = KITS[ownBase()].slots[s]; return own[s] ? [b[0], b[1], (own[s].name || 'tuyo').slice(0, 14)] : b; } });
   const ODDS = [1, 3, 5, 7, 9, 11, 13, 15];
   const EVENS = [0, 2, 4, 6, 8, 10, 12, 14];
   const PRESETS = [
@@ -1411,6 +1415,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       s.song.cursor = Number.isInteger(raw.song.cursor) && raw.song.cursor >= 0 && raw.song.cursor < MAX_BARS ? raw.song.cursor : 0;
     }
     s.kit = KITS[raw.kit] ? raw.kit : d.kit;
+    s.ownBase = raw.ownBase !== 'mio' && KITS[raw.ownBase] ? raw.ownBase : s.kit !== 'mio' ? s.kit : 'boom'; // de qué kit salen los pads de «Grabaciones» que aún no tienen grabación
     s.preset = PRESETS.some(p => p.id === raw.preset) ? raw.preset : null;
     s.key = Number.isInteger(raw.key) && raw.key >= 0 && raw.key < 12 ? raw.key : d.key;
     s.mode = raw.mode === 'maj' ? 'maj' : 'min';
@@ -1655,6 +1660,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const ready = name => sets[name] && sets[name].status === 'ready';
   const anyLoading = () => Object.values(sets).some(s => s.status === 'loading');
   function loadKit(kit) {
+    if (kit === 'mio') kit = ownBase();
     if (!KITS[kit].sampled) return Promise.resolve();
     return loadSet('kit:' + kit, Object.fromEntries(SLOTS.map(s => [s, kit + '-' + s])));
   }
@@ -2275,11 +2281,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     try { openHatGain.gain.cancelScheduledValues(t); openHatGain.gain.setTargetAtTime(0, t, 0.008); } catch (e) { /* ya terminó */ }
     openHatGain = null;
   }
-  function playDrum(slot, t, kit, stock) { // stock: el del kit aunque haya uno tuyo (ejemplos de Aprender)
+  function playDrum(slot, t, kit, stock, base) { // tus grabaciones solo suenan en el kit «Grabaciones»; stock: ni ahí (ejemplos de Aprender); base: de qué kit sale el pad sin grabación
     if (!ctx) return;
     t = Math.max(t, ctx.currentTime);
     kit = kit || state.kit;
-    const mine = !stock && own[slot];
+    let mine = null;
+    if (kit === 'mio') { mine = !stock && own[slot]; kit = base && base !== 'mio' && KITS[base] ? base : ownBase(); }
     if (mine && mine.buf) {
       const src = ctx.createBufferSource(), g = ctx.createGain();
       src.buffer = mine.buf;
@@ -2944,12 +2951,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       const muted = !!state.mutes[slot];
       drumGrid.rows[slot].classList.toggle('muted', muted);
       drumGrid.labs[slot].textContent = k[1];
-      drumGrid.labs[slot].classList.toggle('own', !!own[slot]);
+      drumGrid.labs[slot].classList.toggle('own', state.kit === 'mio' && !!own[slot]);
       drumGrid.labs[slot].setAttribute('aria-label', (muted ? 'Activar ' : 'Silenciar ') + label);
       pads[slot].forEach(el => {
         el.setAttribute('aria-label', label);
-        el.classList.toggle('own', !!own[slot]);
-        el.innerHTML = '<kbd aria-hidden="true">' + SLOT_KEY[slot] + '</kbd><b>' + k[0] + '</b>' + (own[slot] ? '<small>' + (k[2] ? k[2] + ' · ' : '') + escH((own[slot].name || 'mío').slice(0, 14)) + '</small>' : k[2] ? '<small>' + k[2] + '</small>' : '');
+        el.classList.toggle('own', state.kit === 'mio' && !!own[slot]);
+        el.innerHTML = '<kbd aria-hidden="true">' + SLOT_KEY[slot] + '</kbd><b>' + k[0] + '</b>' + (k[2] ? '<small>' + escH(k[2]) + '</small>' : '');
       });
     }
     $('presets').querySelectorAll('button[data-p]').forEach(b =>
@@ -3762,12 +3769,17 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     return 'Toma grabada (' + Math.round(len / sr) + ' s). Se está afinando; Tocar la reproduce con el tema.';
   }
   // --- Sonidos propios: mantén pulsado un pad, un nombre de fila o el sonido del bajo para grabar el tuyo.
-  // Valen para todos los kits y se guardan en este dispositivo, no dentro de cada tema.
+  // Los de batería forman el kit «Grabaciones» (los demás kits no cambian) y se guardan en este dispositivo, no dentro de cada tema.
   const OWN_IDS = SLOTS.concat(['bass']), own = {}, NOTE_12 = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
   let ownId = null, ownCap = null, ownNote = '', ownBusy = '', ownSaveT = 0, ownLib = []; // ownLib: los guardados con nombre [{ id, name, kind, dur, pitch, at }]
   const ownKind = id => (id === 'bass' ? 'bass' : 'drum');
   const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const ownName = id => (id === 'bass' ? 'Bajo' : slotLabel(id));
+  const ownName = id => { if (id === 'bass') return 'Bajo'; const k = KITS[state.kit === 'mio' ? ownBase() : state.kit].slots[id]; return k[0] + (k[2] ? ' ' + k[2] : ''); };
+  function ownGoKit() { // lo grabado vive en «Grabaciones»: se pone ese kit, y el que había queda de base para los pads sin grabar
+    if (state.kit === 'mio') return;
+    state.ownBase = state.kit; state.kit = 'mio';
+    loadKit('mio'); save();
+  }
   const ownDur = o => (o.b - o.a) / o.sr;
   function ownPitchText(o) {
     if (o.pitch === null) return 'Sin nota clara';
@@ -3816,6 +3828,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const pcm = x.slice(m0, m1), a = f.a - m0, b = Math.min(pcm.length, f.b - m0, a + Math.round(sr * max)); // con margen, para poder mover los bordes
     const o = own[id] = { pcm, sr, a, b, pitch: null, auto: null, name: '', buf: null };
     if (id === 'bass') o.pitch = o.auto = TumbaoOwn.pitch(pcm.subarray(a, b), sr);
+    else if (uiMode === 'normal') ownGoKit();
     ownBuild(id); ownSync(); ownStore(id);
     if (id === 'bass' && state.bassSound !== 'own') { state.bassSound = 'own'; save(); }
     renderDrums(); renderBass();
@@ -3823,13 +3836,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   const ownOk = id => {
     const o = own[id], d = ownDur(o).toFixed(2).replace('.', ',') + ' s';
-    if (id !== 'bass') return 'Listo: ' + d + ', recortado justo al golpe. Ya suena en «' + ownName(id) + '». Si sobra algo, mueve Principio o Final.';
+    if (id !== 'bass') return 'Listo: ' + d + ', recortado justo al golpe. Está en tu kit «Grabaciones», que es el que tienes puesto ahora; los demás kits siguen con sus sonidos de siempre. Si sobra algo, mueve Principio o Final.';
     return o.pitch === null ? 'No encuentro una nota clara en la grabación, así que la trato como un C. Si desafina, corrígela con «Más grave» y «Más agudo».'
       : 'Listo: he oído un ' + ownPitchText(o) + ' y lo he afinado. Ahora es «Mi bajo» y sigue al tono y a los acordes.';
   };
   function ownTry() {
     if (!own[ownId]) return;
-    whenRunning(() => { if (ownId === 'bass') bassNote(bassRoot(currentDeg()), ctx.currentTime, 0.9, 'own'); else playDrum(ownId, ctx.currentTime); });
+    whenRunning(() => { if (ownId === 'bass') bassNote(bassRoot(currentDeg()), ctx.currentTime, 0.9, 'own'); else playDrum(ownId, ctx.currentTime, 'mio'); });
   }
   const micWhy = e => {
     const name = (e && e.name) || 'Error';
@@ -3924,7 +3937,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   async function ownKeep(id) { // antes de pisar un sonido tuyo que no está en tus guardados, se guarda una copia
     const o = own[id];
     if (!o || (o.name && ownLib.some(x => x.kind === 'drum' && x.name === o.name))) return false;
-    const key = 's' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36), name = (o.name || 'Antes en ' + slotLabel(id)).slice(0, 24);
+    const key = 's' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36), name = (o.name || 'Antes en ' + ownName(id)).slice(0, 24);
     if (await idb.put('lib:' + key, { pcm: o.pcm, sr: o.sr, a: o.a, b: o.b, pitch: o.pitch, auto: o.auto }) === null) return false;
     ownLib.push({ id: key, name, kind: 'drum', dur: ownDur(o), pitch: o.pitch, at: Date.now() });
     await idb.put('ownlib', ownLib);
@@ -3970,7 +3983,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     ownNote = ''; ownBusy = 'Leyendo los audios…'; renderOwn();
     const r = await ownKit(list);
     ownBusy = '';
-    ownNote = (r.ok.length ? 'Cargados ' + r.ok.length + ': ' + r.ok.map(x => '«' + x[1] + '» en ' + slotLabel(x[0])).join(', ') + '. Sustituyen a los del kit; para cambiar uno, mantén pulsado su pad.' : 'No se pudo leer ningún audio. Prueba con wav, mp3 o m4a.')
+    ownNote = (r.ok.length ? 'Cargados ' + r.ok.length + ': ' + r.ok.map(x => '«' + x[1] + '» en ' + ownName(x[0])).join(', ') + '. Están en tu kit «Grabaciones»; los demás kits siguen igual. Para cambiar uno, mantén pulsado su pad.' : 'No se pudo leer ningún audio. Prueba con wav, mp3 o m4a.')
       + (r.ok.length && r.bad.length ? ' No se pudieron leer: ' + r.bad.length + '.' : '') + (r.extra ? ' Solo caben 8: sobraban ' + r.extra + '.' : '')
       + (r.kept ? ' Los que tenías antes están en «Mis sonidos guardados».' : '');
     $('own-save-name').value = (own[ownId] && own[ownId].name) || '';
@@ -3983,7 +3996,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     clearTimeout(ownSaveT); idb.del('own:' + id);
     ownSync();
     if (id === 'bass' && state.bassSound === 'own') { state.bassSound = 'upright'; loadBass('upright'); save(); }
-    ownNote = id === 'bass' ? 'Quitado. El bajo vuelve a ser el contrabajo.' : 'Quitado: «' + ownName(id) + '» vuelve a sonar como en el kit.';
+    ownNote = id === 'bass' ? 'Quitado. El bajo vuelve a ser el contrabajo.' : 'Grabación borrada: en «Grabaciones» ese pad vuelve a sonar como en ' + KITS[ownBase()].name + '.';
     renderDrums(); renderBass(); renderOwn();
   }
   // Guardados con nombre: una copia del sonido que luego se puede poner en cualquier pad (o en el bajo, si es de bajo)
@@ -4012,7 +4025,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     own[id] = { pcm: r.pcm, sr: r.sr, a, b, pitch: num(r.pitch), auto: num(r.auto), name: item.name, buf: null };
     ownBuild(id); ownSync(); ownStore(id);
     if (id === 'bass' && state.bassSound !== 'own') { state.bassSound = 'own'; save(); }
-    ownNote = '«' + item.name + '» puesto en ' + (id === 'bass' ? 'el bajo' : '«' + ownName(id) + '»') + '.';
+    if (id !== 'bass') ownGoKit();
+    ownNote = '«' + item.name + '» puesto en ' + (id === 'bass' ? 'el bajo' : '«' + ownName(id) + '» del kit «Grabaciones»') + '.';
     $('own-save-name').value = item.name;
     renderDrums(); renderBass(); renderOwn(); ownTry();
   }
@@ -4087,10 +4101,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('own-name').textContent = name;
     $('own-info').textContent = cap ? (bass ? 'Escuchando… toca o canta UNA nota larga y grave. Cuando calles, para solo.' : 'Escuchando… haz el sonido una vez, cerca del micro. Para solo en cuanto se apague.')
       : o ? (bass ? 'Tu bajo: ' + ownDur(o).toFixed(1).replace('.', ',') + ' s, afinado desde un ' + (o.pitch === null ? 'C (sin nota clara)' : ownPitchText(o)) + '. Suena en la nota que toque, siguiendo al tono y a los acordes. Lo eliges en Bajo → Sonido → «Mi bajo».'
-        : 'Tu «' + name + '» sustituye al de todos los kits: en los pads, en la rejilla y en el tema. Se guarda en este dispositivo.')
+        : state.kit === 'mio' ? 'Tu «' + name + '» es del kit «Grabaciones». Los demás kits conservan el suyo: cambia de kit con el botón KIT para oír el original. Se guarda en este dispositivo.'
+        : 'En el kit «Grabaciones» este pad tiene tu sonido. Ahora tienes puesto ' + KITS[state.kit].name + ', que suena con el suyo: para usar el tuyo, cambia al kit «Grabaciones».')
       : canMic ? (bass ? 'Graba una sola nota de bajo: con un instrumento, con la voz o con lo que tengas. La app busca qué nota es y la afina para que siga al tono y a los acordes.'
-        : 'Graba tu propio «' + name + '»: la boca, un golpe en la mesa, unas llaves… La app recorta el silencio de antes y de después para que suene justo al tocar.')
-      : 'Dentro de Claude no se puede abrir el micrófono. Elige un audio de Archivos (una nota de voz vale): ' + (bass ? 'se busca su nota y se afina.' : 'se recorta solo.') + ' Abriendo Tumbao como app puedes grabarlo aquí mismo.';
+        : 'Graba tu propio «' + name + '»: la boca, un golpe en la mesa, unas llaves… La app recorta el silencio de antes y de después. Se guarda en el kit «Grabaciones»; los demás kits no cambian.')
+      : 'Dentro de Claude no se puede abrir el micrófono. Elige un audio de Archivos (una nota de voz vale): ' + (bass ? 'se busca su nota y se afina.' : 'se recorta solo y va al kit «Grabaciones».') + ' Abriendo Tumbao como app puedes grabarlo aquí mismo.';
     $('own-mic').hidden = !canMic;
     $('own-mic').textContent = cap ? (cap.on < 0 ? 'Escuchando… toca para cancelar' : 'Grabando… toca para cortar') : micArmed ? 'Empezar a grabar' : o ? 'Grabar otra vez' : 'Grabar con el micro';
     $('own-status').textContent = ownBusy || ownNote;
@@ -4774,7 +4789,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function nextKit() {
     state.kit = KIT_ORDER[(KIT_ORDER.indexOf(state.kit) + 1) % KIT_ORDER.length];
     loadKit(state.kit);
-    renderDrums(); save(); setHint();
+    renderDrums(); save();
+    const n = state.kit === 'mio' ? Object.keys(ownNames()).length : -1;
+    setHint(n < 0 ? undefined : n ? 'Kit «Grabaciones»: ' + (n === 1 ? 'tu sonido' : 'tus ' + n + ' sonidos') + '. Los pads sin grabar suenan como ' + KITS[ownBase()].name + '. Mantén pulsado un pad para grabar.' : 'Kit «Grabaciones»: aún vacío, suena como ' + KITS[ownBase()].name + '. Mantén pulsado un pad para grabar tu sonido.');
   }
   const bpmText = () => (Number.isInteger(state.bpm) ? String(state.bpm) : state.bpm.toFixed(1));
   function setBpm(n) {
@@ -5080,7 +5097,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('own-mic').addEventListener('click', ownMic);
     $('own-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) ownFile(f); });
     $('own-kit').addEventListener('change', e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) ownKitPick(fs); });
-    $('own-kit-clear').addEventListener('click', () => { ownClear(); ownNote = 'Quitados: todos los pads vuelven a sonar como en el kit.'; renderOwn(); });
+    $('own-kit-clear').addEventListener('click', () => { ownClear(); ownNote = 'Borradas todas las grabaciones del kit «Grabaciones».'; renderOwn(); });
     for (const k of ['a', 'b']) {
       $('own-' + k).addEventListener('input', e => ownTrim(k, +e.target.value, false));
       $('own-' + k).addEventListener('change', e => ownTrim(k, +e.target.value, true));
@@ -5514,7 +5531,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     openPads(p) { // lo que sonaba en los pads, puesto en el modo normal para editarlo
       setMode('normal');
       withUndo('Traído de los pads: ' + p.name + '. Dale a Tocar y edítalo a tu gusto.', () => {
-        Object.assign(state, { pattern: presetPattern({ steps: p.drums }), kit: p.kit, bpm: Math.min(BPM_MAX, Math.max(BPM_MIN, p.bpm)), swing: p.swing, mutes: {}, preset: null, key: p.key, mode: p.mode });
+        if (p.kit === 'mio' && p.base !== 'mio' && KITS[p.base]) state.ownBase = p.base;
+          Object.assign(state, { pattern: presetPattern({ steps: p.drums }), kit: p.kit, bpm: Math.min(BPM_MAX, Math.max(BPM_MIN, p.bpm)), swing: p.swing, mutes: {}, preset: null, key: p.key, mode: p.mode });
         Object.assign(state, { chords: p.chords.deg.slice(0, BARS), color: p.chords.color, inst: p.chords.inst, cpat: p.chords.cpat });
         state.bass = { r: row16(p.bass.r), f: row16(p.bass.f), o: row16(p.bass.o) }; state.bassSound = p.bassSound;
         state.mel = { pat: melPat(MEL_PATS.find(x => x.id === p.mel.pat) || MEL_PATS[0]), oct: 1, inst: p.mel.inst };
