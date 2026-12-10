@@ -200,6 +200,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   flex: none;
 }
 .chips::-webkit-scrollbar { display: none; }
+#pick-list .chips { flex-wrap: wrap; overflow: visible; margin: 0 0 6px; padding: 0; }
 .chips button {
   flex: none;
   height: 34px;
@@ -761,6 +762,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <ul>
         <li>Kit Hard techno: bombo y rumble sintetizados aquí; el resto, samples de Sonic Pi y VCSL saturados. El ácido es un sinte hecho en el navegador.</li>
         <li>Baterías, tabla, bajo synth y vinilo: samples de <a href="https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples">Sonic Pi</a> (freesound.org), dominio público CC0.</li>
+        <li>Orquesta, pizzicato, violín, trompeta y la percusión de los kits Latino y Orquesta: <a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 Community Edition</a> de Versilian Studios, CC0. Saxo, marimba y kalimba: VCSL, CC0. Guitarra y las voces de los kits Drum &amp; bass y Voces: Emilyguitar y 272 Merry Orks de <a href="https://github.com/sfzinstruments">Karoryfer Samples</a>, CC0.</li>
+        <li>Supersaw, pluck, 8 bits, campana FM, coro, bajo reese y los kits 808 y 8 bits: sintetizados para Tumbao.</li>
         <li>Flauta dulce, ocarina, campanas (glockenspiel), arpa, órgano, piano, piano FM, vibráfono, palmas, aro, shaker, pandereta, cajón, darbuka, bongó, conga, charles, yunque, tambor de freno, carraca y vibraslap: <a href="https://github.com/sgossner/VCSL">VCSL</a> de Versilian Studios, CC0.</li>
         <li>Contrabajo: <a href="https://github.com/sfzinstruments/karoryfer.meatbass">Meatbass</a> de Karoryfer Samples, CC0.</li>
         <li>Wurlitzer EP200: samples de <a href="http://www.sullivang.net/">Greg Sullivan</a>, licencia <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Recortados, alargados en bucle y convertidos a MP3.</li>
@@ -910,6 +913,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   <div class="opts one"><button class="opt" id="can-mix" aria-pressed="false"><small class="cap">Spotify, Apple Music… mientras toco</small><span></span></button></div>
   <p id="can-mixnote">Para tocar encima de otra app: pon «Siguen sonando», dale al play allí y vuelve. Así Tumbao no oye esa música, así que el tono lo eliges tú en Acordes. En iPhone, con el interruptor de silencio puesto, Tumbao deja de sonar en este modo.</p>
 </section>
+<section class="sheet" id="pick-sheet" role="dialog" aria-modal="true" aria-labelledby="pick-title" hidden>
+  <header>
+    <h2 id="pick-title"><small>Elegir</small><span id="pick-name"></span></h2>
+    <button class="btn" id="pick-done">Cerrar</button>
+  </header>
+  <div id="pick-list"></div>
+</section>
 <section class="sheet" id="tpl-sheet" role="dialog" aria-modal="true" aria-labelledby="tpl-title" hidden>
   <header>
     <h2 id="tpl-title"><small>Tema</small>Plantilla de canción</h2>
@@ -997,9 +1007,17 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     tabla: { name: 'Tabla', sampled: true, slots: { kick: ['Ghe', 'GHE'], snare: ['Na', 'NA'], clap: ['Te', 'TE'], hatc: ['Ke', 'KE'], hato: ['Tun', 'TUN'], p1: ['Tas', 'TAS'], p2: ['Ghe', 'GH2', 'largo'], p3: ['Dhec', 'DHE'] } },
     darbuka: { name: 'Darbuka', sampled: true, slots: { kick: ['Dum', 'DUM'], snare: ['Tek', 'TEK'], clap: ['Ka', 'KA'], hatc: ['Cabasa', 'CAB'], hato: ['Cascabeles', 'CAS'], p1: ['Bongó', 'BON'], p2: ['Conga', 'CON'], p3: ['Agogó', 'AGO'] } },
     chatarra: { name: 'Chatarra', sampled: true, slots: { kick: ['Portazo', 'PTZ'], snare: ['Yunque', 'YUN'], clap: ['Látigo', 'LAT'], hatc: ['Carraca', 'CAR'], hato: ['Vibraslap', 'VIB'], p1: ['Freno', 'FRN'], p2: ['Eructo', 'ERU'], p3: ['Cuervo', 'CRV'] } },
+    latino: { name: 'Latino', sampled: true, slots: { kick: ['Tumba', 'TUM'], snare: ['Conga', 'CON'], clap: ['Quinto', 'QUI'], hatc: ['Güiro', 'GÜI', 'corto'], hato: ['Güiro', 'GÜL', 'largo'], p1: ['Bongó', 'BON'], p2: ['Cencerro', 'CEN'], p3: ['Claves', 'CLV'] } },
+    orquesta: { name: 'Orquesta', sampled: true, slots: { kick: ['Gran caja', 'GCA'], snare: ['Caja', 'CAJ', 'de concierto'], clap: ['Timbal', 'TIM'], hatc: ['Triángulo', 'TRI', 'apagado'], hato: ['Triángulo', 'TRA', 'abierto'], p1: ['Pandereta', 'PAN'], p2: ['Platos', 'PLA'], p3: ['Gong', 'GON'] } },
+    e808: { name: '808', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM', '808'], snare: ['Caja', 'CAJ'], clap: ['Clap', 'CLP'], p1: ['Clave', 'CLV'], p2: ['Tom', 'TOM'], p3: ['Cencerro', 'CEN'] }, HH) },
+    chip: { name: '8 bits', sampled: true, slots: { kick: ['Bombo', 'BOM'], snare: ['Caja', 'CAJ', 'ruido'], clap: ['Blip', 'BLP'], hatc: ['Tic', 'TIC'], hato: ['Tss', 'TSS'], p1: ['Moneda', 'MON'], p2: ['Láser', 'LAS'], p3: ['Salto', 'SAL'] } },
+    dnb: { name: 'Drum & bass', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM'], snare: ['Caja', 'CAJ', 'dnb'], clap: ['Fantasma', 'FAN'], p1: ['Are you ready', 'RDY'], p2: ['Drop the bass', 'DRP'], p3: ['Here we go', 'HWG'] }, HH) },
+    voces: { name: 'Voces', sampled: true, slots: { kick: ['Hey', 'HEY'], snare: ['Go', 'GO'], clap: ['Oh', 'OH'], hatc: ['Ugh', 'UGH'], hato: ['Yeah', 'YEA'], p1: ["Let's go", 'LGO'], p2: ['All right', 'ALR'], p3: ['Bring the noise', 'BTN'] } },
     synth: { name: 'Sintes', sampled: false, slots: Object.assign({ kick: ['Bombo', 'BOM'], snare: ['Caja', 'CAJ'], clap: ['Palmas', 'PAL'], p1: ['Clave', 'CLV'], p2: ['Conga', 'CON'], p3: ['Cencerro', 'CEN'] }, HH) },
   };
-  const KIT_ORDER = ['boom', 'trap', 'lofi', 'house', 'techno', 'hard', 'break', 'cajon', 'tabla', 'darbuka', 'chatarra', 'synth', 'mio'];
+  // Las listas para elegir sonido, por familias
+  const KIT_GROUPS = [['Urbanos y electrónicos', ['boom', 'trap', 'lofi', 'house', 'techno', 'hard', 'dnb', 'e808', 'chip', 'synth']], ['Orgánicos', ['break', 'cajon', 'tabla', 'darbuka', 'latino', 'orquesta']], ['Voces y raros', ['voces', 'chatarra']], ['Tuyo', ['mio']]];
+  const KIT_ORDER = [].concat(...KIT_GROUPS.map(g => g[1]));
   // «Grabaciones»: el kit donde viven tus sonidos. Los demás kits no cambian nunca; aquí, el pad que aún no tiene grabación suena como el kit de base
   KITS.mio = { name: 'Grabaciones', sampled: true, own: true, slots: {} };
   const ownBase = () => (state && state.ownBase !== 'mio' && KITS[state.ownBase] ? state.ownBase : 'boom');
@@ -1019,6 +1037,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       steps: { kick: [0, 4, 8, 12], clap: [4, 12], hato: [2, 6, 10, 14], hatc: ODDS, p1: [3, 9, 14], p2: [11] } },
     { id: 'hard', name: 'Hard techno', kit: 'hard', bpm: 150, swing: 0,
       steps: { kick: [0, 4, 8, 12], clap: [4, 12], hato: [2, 6, 10, 14], hatc: ODDS, p2: [2, 3, 6, 7, 10, 11, 14, 15] } },
+    { id: 'dnb', name: 'Drum & bass', kit: 'dnb', bpm: 174, swing: 0, steps: { kick: [0, 10], snare: [4, 12], clap: [7, 15], hatc: EVENS } },
     { id: 'break', name: 'Breakbeat', kit: 'break', bpm: 136, swing: 0,
       steps: { kick: [0, 2, 10, 11], snare: [4, 12], clap: [7, 9, 15], hatc: EVENS } },
     { id: 'west', name: 'West', kit: 'boom', bpm: 94, swing: 1,
@@ -1063,9 +1082,29 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     glock: { name: 'Campanas', gain: 0.72, mel: 24, notes: [[79, -8], [84, -12], [91, -12], [96, -15], [103, -16], [108, -24]] },
     silbido: { name: 'Silbido', gain: 0.38, sus: true, mel: 12, synth: 'whistle' },
   });
-  const INST_ORDER = ['wurli', 'piano', 'fm', 'vibra', 'arpa', 'organo', 'cuerdas', 'pad'];
+  Object.assign(INST, {
+    // Orgánicos: grabaciones libres de instrumentos de verdad (VSCO 2 CE, VCSL, Karoryfer)
+    guitarra: { name: 'Guitarra', win: 55, root: 43, gain: 0.7, mg: 1.6, notes: [[40, -8], [45, -6], [51, 0], [57, -1], [63, 0], [69, 2], [75, 9], [81, -1]] },
+    cuerdasr: { name: 'Orquesta', win: 55, root: 43, gain: 0.6, mg: 2.2, sus: true, mel: 12, notes: [[36, 2], [43, 4], [50, 6], [57, 2], [62, -12], [69, -4], [76, -4], [83, -7]] },
+    pizz: { name: 'Pizzicato', win: 55, root: 43, gain: 0.42, mg: 2.0, mel: 12, notes: [[36, 12], [43, 2], [50, 4], [57, -8], [62, 6], [69, -2], [76, 0], [83, 0]] },
+    marimba: { name: 'Marimba', win: 57, root: 45, gain: 0.36, mg: 1.8, notes: [[41, 2], [48, -1], [55, 1], [65, 1], [72, -4], [83, 0], [89, 2], [96, -1]] },
+    kalimba: { name: 'Kalimba', win: 60, root: 48, gain: 0.36, mg: 2.2, mel: 12, notes: [[44, -7], [51, -33], [59, 43], [65, -39], [73, -10], [78, 50], [82, -48], [88, 20]] },
+    violin: { name: 'Violín', gain: 1.3, sus: true, mel: 12, notes: [[55, 3], [60, 15], [67, -4], [72, 2], [79, 4], [84, 20], [88, -17]] },
+    trompeta: { name: 'Trompeta', gain: 1.2, sus: true, mel: 0, notes: [[53, 4], [60, 1], [67, -5], [74, -4], [81, -1], [84, 5]] },
+    saxo: { name: 'Saxo', gain: 1.05, sus: true, mel: 0, notes: [[46, 1], [52, 0], [58, 1], [64, 0], [70, 0], [76, 1], [82, 0]] },
+    // Electrónicos: sintetizados para Tumbao
+    supersaw: { name: 'Supersaw', win: 55, root: 43, gain: 0.5, mg: 2.8, sus: true, mel: 12, notes: [[40, 0], [47, 0], [54, 0], [61, 0], [68, 0], [75, 0], [82, 0]] },
+    pluck: { name: 'Pluck', win: 57, root: 45, gain: 0.38, mg: 2.4, mel: 12, notes: [[43, 0], [50, 0], [57, 0], [64, 0], [71, 0], [78, 0], [85, 0]] },
+    campana: { name: 'Campana FM', win: 64, root: 55, gain: 0.26, mg: 2.2, mel: 12, notes: [[57, 0], [64, 0], [71, 0], [78, 0], [85, 0], [92, 0]] },
+    coro: { name: 'Coro', win: 55, root: 43, gain: 0.58, mg: 2.3, sus: true, mel: 0, notes: [[43, 0], [48, 0], [53, 0], [58, 0], [63, 0], [68, 0], [73, 0], [78, 0]] },
+    chip: { name: '8 bits', gain: 2.0, sus: true, mel: 12, notes: [[60, 0], [67, 0], [74, 0], [81, 0], [88, 0], [95, 0]] },
+  });
+  const INST_GROUPS = [['Teclas', ['wurli', 'piano', 'fm', 'organo', 'vibra']], ['Orgánicos', ['guitarra', 'arpa', 'cuerdasr', 'pizz', 'marimba', 'kalimba']], ['Electrónicos', ['cuerdas', 'pad', 'supersaw', 'pluck', 'campana', 'coro']]];
+  const INST_ORDER = [].concat(...INST_GROUPS.map(g => g[1]));
+  INST.cuerdas.name = 'Cuerdas sinte';
   INST.vibra.mg = 1.6; // mg: empujón de volumen cuando hace de melodía (una sola nota)
-  const MEL_ORDER = ['flauta', 'ocarina', 'glock', 'arpa', 'vibra', 'silbido', 'organo', 'piano'];
+  const MEL_GROUPS = [['Viento y cuerda', ['flauta', 'ocarina', 'silbido', 'violin', 'trompeta', 'saxo', 'guitarra', 'arpa', 'pizz', 'cuerdasr']], ['Láminas y teclas', ['glock', 'vibra', 'marimba', 'kalimba', 'piano', 'organo']], ['Electrónicos', ['chip', 'supersaw', 'pluck', 'campana', 'coro']]];
+  const MEL_ORDER = [].concat(...MEL_GROUPS.map(g => g[1]));
   // Melodía: ocho notas del tono (una octava), una por paso; pasos seguidos en la misma fila = nota larga
   const MEL_COLOR = '#FFE45C';
   const MEL_ROWS = [7, 6, 5, 4, 3, 2, 1, 0].map(d => ({ id: 'm' + d, deg: d, color: DEG_COLOR[d % 7] }));
@@ -1117,9 +1156,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     upright: { name: 'Contrabajo', set: 'upright', gain: 0.95, notes: [[30, -6], [33, 5], [36, 12], [39, -12], [42, -3], [45, 22], [48, -6], [51, 9]] },
     sub: { name: 'Sub 808', gain: 0.42 },
     synthbass: { name: 'Synth', set: 'synthbass', gain: 0.6, notes: [[36, 7]] },
+    reese: { name: 'Reese', set: 'reese', gain: 0.6, notes: [[28, 0], [35, 0], [42, 0]] },
     own: { name: 'Mi bajo', set: 'own', own: true, gain: 0.85, notes: [[0, -3600]] }, // el que grabas tú; solo sale en la lista si existe
   };
-  const BASS_ORDER = ['upright', 'sub', 'synthbass'];
+  const BASS_ORDER = ['upright', 'sub', 'synthbass', 'reese'];
   const BASS_ROWS = [
     { id: 'o', code: 'OCT', name: 'Octava', color: '#4DB5FF', off: 12 },
     { id: 'f', code: '5ª', name: 'Quinta', color: '#9BD52B', off: 7 },
@@ -4786,12 +4826,38 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       loadKit(p.kit);
     });
   }
+  function openPick(title, groups, names, cur, pick) { // una hoja con todos los sonidos por familias; al tocar uno se pone y se oye, y la hoja sigue abierta para probar otro
+    $('pick-name').textContent = title;
+    const box = $('pick-list'), all = [];
+    box.innerHTML = '';
+    for (const [g, ids] of groups) {
+      const h = document.createElement('h3'), nav = document.createElement('nav');
+      h.textContent = g; nav.className = 'chips';
+      for (const id of ids) {
+        const b = document.createElement('button');
+        b.textContent = names(id); b.setAttribute('aria-pressed', id === cur ? 'true' : 'false');
+        b.addEventListener('click', () => { all.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); pick(id); });
+        nav.appendChild(b); all.push(b);
+      }
+      box.appendChild(h); box.appendChild(nav);
+    }
+    openSheet('pick');
+  }
+  function pickKit() {
+    openPick('Kit de batería', KIT_GROUPS, id => KITS[id].name, state.kit, id => {
+      state.kit = id;
+      loadKit(id).then(() => { if (!playing && state.kit === id) whenRunning(() => { const t = ctx.currentTime + 0.02; playDrum('kick', t); playDrum('hatc', t + 0.16); playDrum('snare', t + 0.32); playDrum('p1', t + 0.56); }); });
+      renderDrums(); save(); kitHint();
+    });
+  }
+  function kitHint() {
+    const n = state.kit === 'mio' ? Object.keys(ownNames()).length : -1;
+    setHint(n < 0 ? undefined : n ? 'Kit «Grabaciones»: ' + (n === 1 ? 'tu sonido' : 'tus ' + n + ' sonidos') + '. Los pads sin grabar suenan como ' + KITS[ownBase()].name + '. Mantén pulsado un pad para grabar.' : 'Kit «Grabaciones»: aún vacío, suena como ' + KITS[ownBase()].name + '. Mantén pulsado un pad para grabar tu sonido.');
+  }
   function nextKit() {
     state.kit = KIT_ORDER[(KIT_ORDER.indexOf(state.kit) + 1) % KIT_ORDER.length];
     loadKit(state.kit);
-    renderDrums(); save();
-    const n = state.kit === 'mio' ? Object.keys(ownNames()).length : -1;
-    setHint(n < 0 ? undefined : n ? 'Kit «Grabaciones»: ' + (n === 1 ? 'tu sonido' : 'tus ' + n + ' sonidos') + '. Los pads sin grabar suenan como ' + KITS[ownBase()].name + '. Mantén pulsado un pad para grabar.' : 'Kit «Grabaciones»: aún vacío, suena como ' + KITS[ownBase()].name + '. Mantén pulsado un pad para grabar tu sonido.');
+    renderDrums(); save(); kitHint();
   }
   const bpmText = () => (Number.isInteger(state.bpm) ? String(state.bpm) : state.bpm.toFixed(1));
   function setBpm(n) {
@@ -5375,7 +5441,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       }
       else setHint('Aquí no hay nada que borrar. Elige Batería, Acordes o Bajo.');
     });
-    $('kit').addEventListener('click', nextKit);
+    $('kit').addEventListener('click', pickKit);
+    $('pick-done').addEventListener('click', closeSheet);
 
     // Tempo y tono: − y + con repetición al mantener
     const nudger = (id, step, every) => {
@@ -5408,18 +5475,18 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('key-mode').addEventListener('click', () => { state.mode = state.mode === 'min' ? 'maj' : 'min'; renderChords(); save(); });
     $('color').addEventListener('click', () => cycle('color', COLORS.length));
     $('cpat').addEventListener('click', () => cycle('cpat', CPATS.length));
-    $('inst').addEventListener('click', () => {
-      state.inst = INST_ORDER[(INST_ORDER.indexOf(state.inst) + 1) % INST_ORDER.length];
-      loadInst(state.inst).then(() => { if (!playing && state.tab === 'chords') whenRunning(() => { playChord(currentDeg(), ctx.currentTime, 1.2); }); });
+    $('inst').addEventListener('click', () => openPick('Sonido de los acordes', INST_GROUPS, id => INST[id].name, state.inst, id => {
+      state.inst = id;
+      loadInst(id).then(() => { if (!playing && state.inst === id) whenRunning(() => { playChord(currentDeg(), ctx.currentTime, 1.2); }); });
       renderChords(); save(); setHint();
-    });
+    }));
     $('chords-on').addEventListener('click', () => { state.on.chords = !state.on.chords; renderChords(); save(); });
-    $('mel-inst').addEventListener('click', () => {
-      state.mel.inst = MEL_ORDER[(MEL_ORDER.indexOf(state.mel.inst) + 1) % MEL_ORDER.length];
+    $('mel-inst').addEventListener('click', () => openPick('Sonido de la melodía', MEL_GROUPS, id => INST[id].name, state.mel.inst, id => {
+      state.mel.inst = id;
       const cfg = melCfg();
-      loadInst(state.mel.inst).then(() => { if (!playing && state.tab === 'mel' && state.mel.inst === cfg.inst) whenRunning(() => { melNote(melMidi(cfg, 0), ctx.currentTime, 0.5, cfg.inst); melNote(melMidi(cfg, 4), ctx.currentTime + 0.28, 0.6, cfg.inst); }); });
+      loadInst(id).then(() => { if (!playing && state.mel.inst === id) whenRunning(() => { melNote(melMidi(cfg, 0), ctx.currentTime, 0.5, cfg.inst); melNote(melMidi(cfg, 4), ctx.currentTime + 0.28, 0.6, cfg.inst); }); });
       renderMel(); save(); setHint();
-    });
+    }));
     $('mel-oct').addEventListener('click', () => { state.mel.oct = (state.mel.oct + 1) % 3; renderMel(); save(); });
     $('mel-on').addEventListener('click', () => { state.on.mel = !state.on.mel; renderMel(); save(); });
     $('chords-rand').addEventListener('click', randomProg);
