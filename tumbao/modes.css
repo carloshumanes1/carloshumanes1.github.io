@@ -48,7 +48,25 @@
 .m-mute, .m-clr { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 11px; font-weight: 700; color: var(--muted); padding: 0; min-height: 0; }
 .m-clr { font-size: 16px; line-height: 1; }
 .m-mute[aria-pressed="true"] { background: #FFB703; border-color: #FFB703; color: #14172B; }
-#m-cv { width: 100%; height: 100%; display: block; min-width: 0; }
+#m-cv { width: 100%; height: 100%; display: block; min-width: 0; cursor: pointer; }
+.m-ed-back { position: fixed; inset: 0; background: rgba(10, 12, 30, 0.5); z-index: 20; touch-action: none; }
+.m-ed-back[hidden] { display: none; }
+.m-ed > * { flex: none; }
+.m-ed header h2 { flex: 1; min-width: 0; }
+.m-ed header .m-ed-play { background: var(--surface); border-color: var(--line); color: var(--ink); padding: 0 12px; }
+#m-ed-cv { display: block; width: 100%; height: 212px; border-radius: 12px; touch-action: none; -webkit-user-select: none; user-select: none; }
+.m-ed-row { display: flex; align-items: center; gap: 6px; }
+.m-ed-row > span { flex: none; min-width: 60px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.m-ed-row > span[hidden], .m-ed-row button[hidden] { display: none; }
+.m-ed-row button { flex: 1; min-width: 0; height: 42px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 13.5px; padding: 0 4px; white-space: nowrap; }
+.m-ed-row button:active { background: var(--cell); }
+.m-ed-row input[type="range"] { flex: 1; min-width: 0; height: 36px; accent-color: #FF5A2E; }
+.m-ed-row b { flex: none; min-width: 50px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.m-ed-info { margin: 0; min-height: 34px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+#m-ed-ctl { display: flex; flex-direction: column; gap: 8px; }
+#m-ed-ctl[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
+#m-ed-del { color: var(--rec); flex: 0.6; }
+#m-ed-snap { flex: 1.6; font-size: 12.5px; }
 .m-hint { margin: 0; min-height: 34px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .man-in .pads { min-height: 176px; }
 .man-in .opts.one { grid-template-columns: 1fr; }

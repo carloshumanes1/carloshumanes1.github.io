@@ -1825,8 +1825,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const melCfg = () => ({ key: state.key, mode: state.mode, oct: state.mel.oct, inst: state.mel.inst, pat: state.mel.pat });
   const melMidi = (cfg, deg) => fold(cfg.key, 60) + 12 * (cfg.oct - 1) + ((INST[cfg.inst] || {}).mel || 0) + SCALES[cfg.mode][deg % 7] + 12 * Math.floor(deg / 7);
   const melName = (cfg, deg) => noteName((cfg.key + SCALES[cfg.mode][deg % 7]) % 12, cfg);
-  function melNote(midi, t, dur, inst) { // los que no se sostienen (campanas, arpa…) suenan hasta apagarse solos
-    return instNote(inst, midi, Math.max(t, ctx.currentTime), (INST[inst] || {}).sus ? Math.max(0.06, dur) : Math.max(1.1, dur), (INST[inst] || {}).mg || 1, melBus, 0.07);
+  function melNote(midi, t, dur, inst, vol) { // los que no se sostienen (campanas, arpa…) suenan hasta apagarse solos
+    return instNote(inst, midi, Math.max(t, ctx.currentTime), (INST[inst] || {}).sus ? Math.max(0.06, dur) : Math.max(1.1, dur), ((INST[inst] || {}).mg || 1) * (vol === undefined ? 1 : vol), melBus, 0.07);
   }
   // --- Continuo: una voz cuya nota y timbre se mueven sin escalones
   function glideVoice(G, midi, mod, t) {
@@ -1900,10 +1900,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     while (st + n < STEPS && cfg.pat[row.id][st + n]) n++;
     melNote(melMidi(cfg, row.deg), t, n * sd - 0.025, cfg.inst);
   }
-  function playVoicing(v, t, dur, inst) {
+  function playVoicing(v, t, dur, inst, vol) {
     t = Math.max(t, ctx.currentTime);
-    const out = [chordNote(v.low, t, dur, 0.8, inst)];
-    v.upper.forEach((n, i) => { if (n !== v.low) out.push(chordNote(n, t + i * 0.006, dur, 1, inst)); });
+    const k = vol === undefined ? 1 : vol, out = [chordNote(v.low, t, dur, 0.8 * k, inst)];
+    v.upper.forEach((n, i) => { if (n !== v.low) out.push(chordNote(n, t + i * 0.006, dur, k, inst)); });
     return out;
   }
   const playChord = (deg, t, dur) => playVoicing(voicing(deg), t, dur);
@@ -2299,12 +2299,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const tie = st < STEPS - 1 && cfg.pat.sld[st] && acidNoteAt(cfg, st + 1) !== null; // nunca cruza de compás
     acidHit(m, t, sd, cfg.pat.acc[st], legato, tie);
   }
-  function bassNote(midi, t, dur, sound) {
+  function bassNote(midi, t, dur, sound, vol) {
     t = Math.max(t, ctx.currentTime);
     sound = sound || state.bassSound;
-    const b = BASS_SOUNDS[sound];
-    if (b.set && ready('bass:' + sound)) return sampleNote('bass:' + sound, b.notes, midi, t, dur, b.gain, bassBus, 0.05);
-    return sub808(midi, t, dur, b.own ? BASS_SOUNDS.sub.gain : b.gain);
+    const b = BASS_SOUNDS[sound], k = vol === undefined ? 1 : vol;
+    if (b.set && ready('bass:' + sound)) return sampleNote('bass:' + sound, b.notes, midi, t, dur, b.gain * k, bassBus, 0.05);
+    return sub808(midi, t, dur, (b.own ? BASS_SOUNDS.sub.gain : b.gain) * k);
   }
 
   // --- Batería
@@ -2323,28 +2323,29 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     try { openHatGain.gain.cancelScheduledValues(t); openHatGain.gain.setTargetAtTime(0, t, 0.008); } catch (e) { /* ya terminó */ }
     openHatGain = null;
   }
-  function playDrum(slot, t, kit, stock, base) { // tus grabaciones solo suenan en el kit «Grabaciones»; stock: ni ahí (ejemplos de Aprender); base: de qué kit sale el pad sin grabación
+  function playDrum(slot, t, kit, stock, base, vol) { // tus grabaciones solo suenan en el kit «Grabaciones»; stock: ni ahí (ejemplos de Aprender); base: de qué kit sale el pad sin grabación
     if (!ctx) return;
     t = Math.max(t, ctx.currentTime);
     kit = kit || state.kit;
+    const via = bus => { if (vol === undefined || vol === 1) return bus; const vg = ctx.createGain(); vg.gain.value = vol; vg.connect(bus); return vg; }; // volumen de este golpe
     let mine = null;
     if (kit === 'mio') { mine = !stock && own[slot]; kit = base && base !== 'mio' && KITS[base] ? base : ownBase(); }
     if (mine && mine.buf) {
       const src = ctx.createBufferSource(), g = ctx.createGain();
       src.buffer = mine.buf;
       g.gain.value = SLOT_GAIN[slot];
-      src.connect(g).connect(drumBus);
+      src.connect(g).connect(via(drumBus));
       if (slot === 'hatc' || slot === 'hato') { chokeHat(t); if (slot === 'hato') openHatGain = g; }
       src.start(t);
       return;
     }
     const name = 'kit:' + kit;
-    if (!KITS[kit].sampled || !ready(name)) { synthDrum(slot, t); return; }
+    if (!KITS[kit].sampled || !ready(name)) { synthDrum(slot, t, vol === undefined || vol === 1 ? null : via(synthBus)); return; }
     const e = sets[name].bufs[slot];
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = e.buf;
     g.gain.value = SLOT_GAIN[slot];
-    src.connect(g).connect(drumBus);
+    src.connect(g).connect(via(drumBus));
     if (slot === 'hatc' || slot === 'hato') { chokeHat(t); if (slot === 'hato') openHatGain = g; }
     src.start(t, e.off);
   }
@@ -2365,8 +2366,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       src.start(t, e.off);
     });
   }
-  function synthDrum(slot, t) {
-    const out = synthBus;
+  function synthDrum(slot, t, dest) {
+    const out = dest || synthBus;
     switch (slot) {
       case 'kick': {
         const g = ctx.createGain(); decay(g, t, 1, 0.4); g.connect(out);

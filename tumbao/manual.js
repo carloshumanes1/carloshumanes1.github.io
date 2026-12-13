@@ -8,7 +8,7 @@
     { id: 'b', name: 'Bajo', code: 'BAJ', color: '#4DB5FF' },
     { id: 'm', name: 'Melodía', code: 'MEL', color: '#FFE45C' },
   ];
-  const PARTS = ['A', 'B', 'C', 'D'], BAR_OPTS = [0, 1, 2, 4, 8], MAX_EV = 800, FREE_MAX = 90;
+  const PARTS = ['A', 'B', 'C', 'D'], BAR_OPTS = [0, 1, 2, 4, 8], MAX_EV = 800, FREE_MAX = 90, VOL_MIN = 0.1, VOL_MAX = 1.5;
   const DRUMS = ['p3', 'p2', 'hato', 'hatc', 'p1', 'clap', 'snare', 'kick'];
   const COLORS = ['Tríadas', 'Séptimas', 'Novenas'], OCT_B = ['Grave', 'Media'], OCT_M = ['Grave', 'Media', 'Aguda'];
   const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -24,10 +24,12 @@
   function cleanEv(e) {
     if (!e || typeof e !== 'object' || !(e.p >= 0 && e.p < 1)) return null;
     const d = num(e.d, 0, 0.98, 0);
-    if (e.t === 'd') return DRUMS.includes(e.n) ? { t: 'd', p: e.p, d: 0, n: e.n } : null;
-    if (e.t === 'c') return Number.isInteger(e.n) && e.n >= 0 && e.n < 7 ? { t: 'c', p: e.p, d, n: e.n, a: !!e.a } : null;
-    if (e.t === 'b' || e.t === 'm') return Number.isInteger(e.n) && e.n >= 0 && e.n < 8 ? { t: e.t, p: e.p, d, n: e.n, o: Math.round(num(e.o, 0, 2, e.t === 'b' ? 0 : 1)) } : null;
-    return null;
+    let x = null;
+    if (e.t === 'd') x = DRUMS.includes(e.n) ? { t: 'd', p: e.p, d: 0, n: e.n } : null;
+    else if (e.t === 'c') x = Number.isInteger(e.n) && e.n >= 0 && e.n < 7 ? { t: 'c', p: e.p, d, n: e.n, a: !!e.a } : null;
+    else if (e.t === 'b' || e.t === 'm') x = Number.isInteger(e.n) && e.n >= 0 && e.n < 8 ? { t: e.t, p: e.p, d, n: e.n, o: Math.round(num(e.o, 0, 2, e.t === 'b' ? 0 : 1)) } : null;
+    if (x && typeof e.v === 'number' && e.v !== 1) x.v = num(e.v, VOL_MIN, VOL_MAX, 1); // volumen de la nota; sin él suena al 100 %
+    return x;
   }
   function sanitize(raw) {
     const d = defaults();
@@ -60,11 +62,13 @@
   const cfg = alt => ({ key: man.key, mode: alt ? (man.mode === 'maj' ? 'min' : 'maj') : man.mode, color: man.color, inst: man.inst });
   const bassMidi = (n, o) => A.fold(man.key, 28) + A.SCALES[man.mode][n % 7] + 12 * Math.floor(n / 7) + 12 * o;
   const melMidi = (n, o) => A.melMidi({ key: man.key, mode: man.mode, oct: o, inst: man.mel }, n);
+  const evVol = e => (typeof e.v === 'number' ? e.v : 1);
   function sound(e, t, dur) { // devuelve las voces, para poder cortarlas al soltar
-    if (e.t === 'd') { A.playDrum(e.n, t, man.kit); return []; }
-    if (e.t === 'c') return A.playVoicing(A.voicing(e.n, cfg(e.a)), t, dur, man.inst);
-    if (e.t === 'b') return [A.bassNote(bassMidi(e.n, e.o), t, dur, man.bass)];
-    return [A.melNote(melMidi(e.n, e.o), t, dur, man.mel)];
+    const v = evVol(e);
+    if (e.t === 'd') { A.playDrum(e.n, t, man.kit, false, undefined, v); return []; }
+    if (e.t === 'c') return A.playVoicing(A.voicing(e.n, cfg(e.a)), t, dur, man.inst, v);
+    if (e.t === 'b') return [A.bassNote(bassMidi(e.n, e.o), t, dur, man.bass, v)];
+    return [A.melNote(melMidi(e.n, e.o), t, dur, man.mel, v)];
   }
 
   // ---------- Motor del bucle ----------
@@ -374,7 +378,19 @@
       + '<div class="opts" id="m-snd"><button class="opt" id="m-sound"><small class="cap"></small><span></span></button><button class="opt" id="m-opt2"><small class="cap"></small><span></span></button><button class="opt" id="m-alt" aria-pressed="false"><small class="cap">Acordes</small><span></span></button></div>'
       + '<div class="pads" id="m-pads"></div>'
       + '<button class="btn m-audio" id="m-audio"></button>'
-      + '</div>';
+      + '</div>'
+      + '<div class="m-ed-back" id="m-ed-back" hidden></div>'
+      + '<section class="sheet m-ed" id="m-ed" role="dialog" aria-modal="true" aria-labelledby="m-ed-title" hidden>'
+      + '<header><h2 id="m-ed-title"><small>Editar notas</small><span></span></h2><button class="btn m-ed-play" id="m-ed-play"></button><button class="btn" id="m-ed-done">Cerrar</button></header>'
+      + '<canvas id="m-ed-cv"></canvas>'
+      + '<div class="m-ed-row"><button id="m-ed-prev" aria-label="Nota anterior">‹ Nota</button><button id="m-ed-next" aria-label="Nota siguiente">Nota ›</button><button id="m-ed-zout" aria-label="Alejar">Zoom −</button><button id="m-ed-zin" aria-label="Acercar">Zoom +</button></div>'
+      + '<p class="m-ed-info" id="m-ed-info" aria-live="polite"></p>'
+      + '<div id="m-ed-ctl">'
+      + '<label class="m-ed-row"><span>Volumen</span><input type="range" id="m-ed-vol" min="10" max="150" step="5" value="100"><b id="m-ed-volv"></b></label>'
+      + '<div class="m-ed-row"><span>Mover</span><button data-mv="-2" aria-label="Bastante antes">◀◀</button><button data-mv="-1" aria-label="Un poco antes">◀</button><button data-mv="1" aria-label="Un poco después">▶</button><button data-mv="2" aria-label="Bastante después">▶▶</button><button id="m-ed-snap">Cuadrar</button></div>'
+      + '<div class="m-ed-row"><span id="m-ed-pl">Nota</span><button data-pt="-1" aria-label="Bajar">▼</button><button data-pt="1" aria-label="Subir">▲</button><span id="m-ed-dl">Duración</span><button data-du="-1" aria-label="Más corta">−</button><button data-du="1" aria-label="Más larga">+</button></div>'
+      + '<div class="m-ed-row"><button id="m-ed-all">Este volumen a toda la pista</button><button id="m-ed-del">Borrar nota</button></div>'
+      + '</div></section>';
     const on = (id, fn) => $(id).addEventListener('click', fn);
     on('m-home', () => A.setMode('home'));
     $('m-home').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); A.setMode('home'); } });
@@ -403,6 +419,7 @@
     root.querySelectorAll('.m-lab').forEach(b => b.addEventListener('click', () => { man.track = b.dataset.t; save(); renderTracks(); renderSound(); renderPads(); renderHint(); }));
     root.querySelectorAll('.m-mute').forEach(b => b.addEventListener('click', () => { man.mute[b.dataset.t] = !man.mute[b.dataset.t]; save(); renderTracks(); }));
     root.querySelectorAll('.m-clr').forEach(b => b.addEventListener('click', () => clearTrack(b.dataset.t)));
+    edBuild();
     const pads = $('m-pads');
     pads.addEventListener('pointerdown', e => { const b = e.target.closest('.pad'); if (b) padDown(b, e); });
     pads.addEventListener('contextmenu', e => e.preventDefault());
@@ -421,6 +438,219 @@
     $('m-metro').disabled = !nb;
     $('m-key').lastChild.textContent = keyName();
     $('m-mode').lastChild.textContent = man.mode === 'maj' ? 'Mayor' : 'Menor';
+  }
+  // ---------- Editor de una pista: tocar la pista la abre ampliada para mover cada nota y cambiarle el volumen ----------
+  let ed = null; // { t, part, sel, zoom, x (principio de lo que se ve, 0..1), dirty, drag }
+  const ED_GUT = 40; // columna de nombres, a la izquierda
+  const edPart = () => man.parts[ed.part];
+  const edList = () => edPart().ev.filter(e => e.t === ed.t);
+  const edQ = e => (e.o || 0) * 7 + e.n; // altura de una nota de bajo o melodía, en grados de la escala
+  function edRows() { // filas del dibujo, de arriba abajo
+    if (ed.t === 'd') return DRUMS.map(n => ({ key: n, label: A.KITS[man.kit].slots[n][1] || A.KITS[man.kit].slots[n][0].slice(0, 4) }));
+    if (ed.t === 'c') return [6, 5, 4, 3, 2, 1, 0].map(n => ({ key: n, label: A.chordInfo(n, cfg(false)).name }));
+    const qs = edList().map(edQ);
+    let lo = Math.min.apply(null, qs) - 1, hi = Math.max.apply(null, qs) + 1;
+    while (hi - lo < 7) { if (hi < 21) hi++; if (hi - lo < 7 && lo > 0) lo--; if (hi >= 21 && lo <= 0) break; }
+    lo = Math.max(0, lo); hi = Math.min(21, hi);
+    const rows = [];
+    for (let q = hi; q >= lo; q--) rows.push({ key: q, label: A.noteName((man.key + A.SCALES[man.mode][q % 7]) % 12, man) });
+    return rows;
+  }
+  const edRowOf = (e, rows) => rows.findIndex(r => r.key === (ed.t === 'b' || ed.t === 'm' ? edQ(e) : e.n));
+  function edGeo() {
+    const cv = $('m-ed-cv'), w = cv.clientWidth, h = cv.clientHeight, rows = edRows(), tw = w - ED_GUT;
+    return { cv, w, h, rows, tw, rowH: (h - 12) / rows.length, px: ed.zoom * tw, xOf: p => ED_GUT + (p - ed.x) * ed.zoom * tw };
+  }
+  const edClampX = () => { ed.x = Math.min(1 - 1 / ed.zoom, Math.max(0, ed.x)); };
+  function edShow(e) { // que la nota elegida quede a la vista
+    const span = 1 / ed.zoom;
+    if (e.p < ed.x + span * 0.06 || e.p > ed.x + span * 0.9) { ed.x = e.p - span * 0.4; edClampX(); }
+  }
+  function edTouch() { if (!ed.dirty) { pushUndo(ed.part); ed.dirty = true; } } // un solo «Deshacer» quita todo lo retocado aquí
+  function edCommit() {
+    edPart().ev.sort((a, b) => a.p - b.p);
+    reindex(); save(); edRender(); draw();
+  }
+  function edHear(e) {
+    if (!e) return;
+    A.whenRunning(() => { const len = lenOf(edPart()) || 2; sound(e, A.ctx.currentTime, e.t === 'd' ? 0 : Math.min(1.2, Math.max(0.25, e.d * len))); });
+  }
+  function edWhere(e) {
+    const P = edPart(), bars = barsOf(P), len = lenOf(P);
+    if (!bars) return 'a los ' + (e.p * len).toFixed(2).replace('.', ',') + ' s';
+    const b = e.p * bars * 4, beat = (b % 4) + 1;
+    return 'compás ' + (Math.floor(b / 4) + 1) + ', tiempo ' + (Math.abs(beat - Math.round(beat)) < 0.005 ? String(Math.round(beat)) : beat.toFixed(2).replace('.', ','));
+  }
+  function edName(e) {
+    if (e.t === 'd') return A.KITS[man.kit].slots[e.n][0];
+    if (e.t === 'c') return A.chordInfo(e.n, cfg(e.a)).name;
+    return A.noteName((man.key + A.SCALES[man.mode][e.n % 7]) % 12, man);
+  }
+  function edRender() {
+    if (!ed) return;
+    const T = TRACKS.find(t => t.id === ed.t), list = edList(), e = ed.sel, drum = ed.t === 'd';
+    $('m-ed-title').firstChild.textContent = 'Editar notas · parte ' + PARTS[ed.part]; $('m-ed-title').lastChild.textContent = T.name;
+    $('m-ed-play').textContent = run ? '■ Parar' : '▶ Tocar';
+    $('m-ed-ctl').setAttribute('aria-disabled', e ? 'false' : 'true');
+    $('m-ed-info').textContent = e ? 'Nota ' + (list.indexOf(e) + 1) + ' de ' + list.length + ' · ' + edName(e) + ' · ' + edWhere(e) + '. Arrástrala para moverla.'
+      : list.length + (list.length === 1 ? ' nota' : ' notas') + '. Toca una para elegirla y arrástrala para moverla. Arrastra el fondo para ver el resto.';
+    const v = Math.round((e ? evVol(e) : 1) * 100);
+    $('m-ed-vol').value = v; $('m-ed-volv').textContent = v + ' %';
+    $('m-ed-pl').textContent = drum ? 'Sonido' : ed.t === 'c' ? 'Acorde' : 'Nota';
+    $('m-ed-dl').hidden = drum; root.querySelectorAll('#m-ed [data-du]').forEach(b => { b.hidden = drum; });
+    $('m-ed-snap').hidden = !barsOf(edPart());
+    edPaint();
+  }
+  function edPaint(pos) {
+    if (!ed || $('m-ed').hidden) return;
+    const G = edGeo(), cv = G.cv, w = G.w, h = G.h, dpr = window.devicePixelRatio || 1;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    if (!css) draw();
+    if (pos === undefined) pos = run && run.part === ed.part && A.ctx ? (((A.ctx.currentTime - run.t0) / run.len) % 1 + 1) % 1 : -1;
+    const g = cv.getContext('2d'), bars = barsOf(edPart()), rh = G.rowH, top = 2;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = css.cell; g.beginPath(); g.roundRect ? g.roundRect(0, 0, w, h, 10) : g.rect(0, 0, w, h); g.fill();
+    g.save(); g.beginPath(); g.rect(ED_GUT, 0, G.tw, h); g.clip();
+    g.fillStyle = css.beat;
+    G.rows.forEach((r, i) => { if (i) g.fillRect(ED_GUT, top + i * rh - 0.25, G.tw, 0.5); });
+    if (bars) { // la rejilla orienta; las notas van donde tú las pongas
+      const nb = bars * 16, fine = G.px / nb >= 9;
+      for (let i = 0; i <= nb; i++) {
+        if (i % 4 && !fine) continue;
+        const x = Math.round(G.xOf(i / nb));
+        if (x < ED_GUT - 2 || x > w + 2) continue;
+        g.globalAlpha = i % 4 ? 0.45 : 1;
+        g.fillRect(x - (i % 16 ? 0.5 : 1.5), 0, i % 16 ? 1 : 3, h - 10);
+      }
+      g.globalAlpha = 1;
+    }
+    for (const e of edList()) {
+      const r = edRowOf(e, G.rows);
+      if (r < 0) continue;
+      const x = G.xOf(e.p), nw = e.t === 'd' ? 9 : Math.max(9, e.d * G.px), y = top + r * rh + 1.5, nh = Math.max(4, rh - 3);
+      if (x + nw < ED_GUT || x > w) continue;
+      g.globalAlpha = 0.35 + 0.65 * Math.min(1, evVol(e));
+      g.fillStyle = e.t === 'd' ? A.SLOT_COLOR[e.n] : A.DEG_COLOR[e.n % 7];
+      g.beginPath(); g.roundRect ? g.roundRect(x, y, nw, nh, 2.5) : g.rect(x, y, nw, nh); g.fill();
+      g.globalAlpha = 1;
+      if (e === ed.sel) { g.strokeStyle = css.ink; g.lineWidth = 2.5; g.beginPath(); g.roundRect ? g.roundRect(x - 2, y - 2, nw + 4, nh + 4, 4) : g.rect(x - 2, y - 2, nw + 4, nh + 4); g.stroke(); }
+    }
+    if (pos >= 0) { g.fillStyle = css.ink; g.fillRect(G.xOf(pos), 0, 2, h - 10); }
+    g.restore();
+    g.fillStyle = css.ink; g.globalAlpha = 0.75; g.font = '700 10px ' + (getComputedStyle(root).fontFamily || 'sans-serif'); g.textBaseline = 'middle';
+    G.rows.forEach((r, i) => { if (rh >= 9) g.fillText(r.label, 6, top + i * rh + rh / 2 + 0.5, ED_GUT - 9); });
+    g.globalAlpha = 0.25; g.fillRect(ED_GUT, h - 7, G.tw, 3); // por dónde vas dentro de la vuelta
+    g.globalAlpha = 0.8; g.fillRect(ED_GUT + ed.x * G.tw, h - 7, Math.max(10, G.tw / ed.zoom), 3);
+    g.globalAlpha = 1;
+  }
+  function edHit(cx, cy) { // la nota más cercana al dedo, con margen: son pequeñas
+    const G = edGeo(), box = G.cv.getBoundingClientRect(), x = cx - box.left, y = cy - box.top;
+    let best = null, bd = 18;
+    for (const e of edList()) {
+      const r = edRowOf(e, G.rows);
+      if (r < 0) continue;
+      const nx = G.xOf(e.p), nw = e.t === 'd' ? 9 : Math.max(9, e.d * G.px), ny = 2 + r * G.rowH;
+      const dx = x < nx ? nx - x : x > nx + nw ? x - nx - nw : 0, dy = y < ny ? ny - y : y > ny + G.rowH ? y - ny - G.rowH : 0;
+      const d = dx + dy * 1.4 + (e === ed.sel ? -3 : 0);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+  function openEd(t, p) {
+    const T = TRACKS.find(x => x.id === t);
+    if (free || (run && run.rec)) { say('Termina de grabar y toca la pista para retocar sus notas.'); return; }
+    const part = run ? run.part : man.part, list = man.parts[part].ev.filter(e => e.t === t);
+    if (man.track !== t) { man.track = t; save(); renderTracks(); renderSound(); renderPads(); renderHint(); }
+    if (!list.length) { say('La pista de ' + T.name.toLowerCase() + ' está vacía en la parte ' + PARTS[part] + '. Graba algo y tócala para retocar cada nota.'); return; }
+    held.forEach((h, id) => padUp(id));
+    const P = man.parts[part], bars = barsOf(P);
+    ed = { t, part, sel: null, zoom: Math.max(1, Math.min(8, bars ? bars : Math.round(lenOf(P) / 3))), x: 0, dirty: false, drag: null };
+    ed.sel = list.reduce((a, e) => (Math.abs(e.p - p) < Math.abs(a.p - p) ? e : a), list[0]); // empieza por la nota que tocaste
+    ed.x = ed.sel.p - 0.4 / ed.zoom; edClampX();
+    $('m-ed-back').hidden = false; $('m-ed').hidden = false;
+    edRender();
+    $('m-ed-done').focus({ preventScroll: true });
+  }
+  function closeEd(quiet) {
+    if (!ed) return;
+    const dirty = ed.dirty;
+    ed = null;
+    $('m-ed-back').hidden = true; $('m-ed').hidden = true;
+    if (!quiet) { renderAll(); if (dirty) say('Notas retocadas. «Deshacer» deja la parte como estaba antes de abrir el editor.'); }
+  }
+  function edStep(k) { // ◀ ▶ un pelín (10 ms); ◀◀ ▶▶ una semicorchea, o una décima de segundo en un bucle libre
+    const P = edPart(), bars = barsOf(P), len = lenOf(P);
+    return Math.abs(k) === 1 ? 0.01 / len : bars ? 1 / (bars * 16) : 0.1 / len;
+  }
+  function edBuild() {
+    const cv = $('m-ed-cv'), on = (id, fn) => $(id).addEventListener('click', fn);
+    const pick = (e, hear) => { ed.sel = e; if (e) { edShow(e); if (hear) edHear(e); } edRender(); };
+    const withSel = fn => () => { if (ed && ed.sel) fn(ed.sel); };
+    $('m-cv').addEventListener('click', e => {
+      const box = e.currentTarget.getBoundingClientRect(), k = Math.min(3, Math.max(0, Math.floor((e.clientY - box.top) / (box.height / 4))));
+      openEd(TRACKS[k].id, Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)));
+    });
+    on('m-ed-done', () => closeEd()); on('m-ed-back', () => closeEd());
+    on('m-ed-play', () => { onPlay(); edRender(); });
+    cv.addEventListener('pointerdown', e => {
+      if (!ed || ed.drag) return;
+      e.preventDefault();
+      const hit = edHit(e.clientX, e.clientY);
+      ed.drag = { id: e.pointerId, x0: e.clientX, hit, p0: hit ? hit.p : 0, v0: ed.x, moved: false };
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* da igual */ }
+      if (hit && hit !== ed.sel) { ed.sel = hit; edRender(); }
+    });
+    cv.addEventListener('pointermove', e => {
+      const d = ed && ed.drag;
+      if (!d || d.id !== e.pointerId) return;
+      const dx = e.clientX - d.x0;
+      if (!d.moved && Math.abs(dx) < 7) return;
+      d.moved = true;
+      const G = edGeo();
+      if (d.hit) { edTouch(); d.hit.p = Math.min(0.9995, Math.max(0, d.p0 + dx / G.px)); edPart().ev.sort((a, b) => a.p - b.p); reindex(); edRender(); }
+      else { ed.x = d.v0 - dx / G.px; edClampX(); edPaint(); }
+    });
+    const up = e => {
+      const d = ed && ed.drag;
+      if (!d || d.id !== e.pointerId) return;
+      ed.drag = null;
+      if (d.hit && d.moved) { edCommit(); edHear(d.hit); }
+      else if (!d.moved) pick(d.hit, true);
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    const near = k => () => { const l = edList(); if (!l.length) return; const i = l.indexOf(ed.sel); pick(l[i < 0 ? (k > 0 ? 0 : l.length - 1) : (i + k + l.length) % l.length], true); };
+    on('m-ed-prev', near(-1)); on('m-ed-next', near(1));
+    const zoom = k => () => { const mid = ed.sel ? ed.sel.p : ed.x + 0.5 / ed.zoom; ed.zoom = Math.min(16, Math.max(1, ed.zoom * k)); ed.x = mid - 0.5 / ed.zoom; edClampX(); edPaint(); };
+    on('m-ed-zout', zoom(0.5)); on('m-ed-zin', zoom(2));
+    const vol = $('m-ed-vol');
+    vol.addEventListener('input', withSel(e => { edTouch(); const v = Math.min(VOL_MAX, Math.max(VOL_MIN, vol.value / 100)); if (v === 1) delete e.v; else e.v = v; $('m-ed-volv').textContent = Math.round(v * 100) + ' %'; edPaint(); }));
+    vol.addEventListener('change', withSel(e => { save(); draw(); edHear(e); }));
+    root.querySelectorAll('#m-ed [data-mv]').forEach(b => b.addEventListener('click', withSel(e => { edTouch(); e.p = Math.min(0.9995, Math.max(0, e.p + Math.sign(+b.dataset.mv) * edStep(+b.dataset.mv))); edShow(e); edCommit(); if (Math.abs(+b.dataset.mv) === 2) edHear(e); })));
+    on('m-ed-snap', withSel(e => { // a la semicorchea más cercana
+      const n = barsOf(edPart()) * 16; if (!n) return;
+      edTouch(); const q = Math.round(e.p * n) / n; e.p = q >= 1 ? 0 : q; edShow(e); edCommit(); edHear(e);
+    }));
+    root.querySelectorAll('#m-ed [data-pt]').forEach(b => b.addEventListener('click', withSel(e => {
+      const k = +b.dataset.pt;
+      if (e.t === 'd') { const i = DRUMS.indexOf(e.n) - k; if (i < 0 || i >= DRUMS.length) return; edTouch(); e.n = DRUMS[i]; }
+      else if (e.t === 'c') { const n = e.n + k; if (n < 0 || n > 6) return; edTouch(); e.n = n; }
+      else { const q = edQ(e) + k; if (q < 0 || q > 21) return; edTouch(); e.o = Math.min(2, Math.floor(q / 7)); e.n = q - 7 * e.o; }
+      edCommit(); edHear(e);
+    })));
+    root.querySelectorAll('#m-ed [data-du]').forEach(b => b.addEventListener('click', withSel(e => {
+      if (e.t === 'd') return;
+      const len = lenOf(edPart()); edTouch(); e.d = Math.min(0.9, Math.max(0.04 / len, e.d + (+b.dataset.du) * edStep(2) / 2)); edCommit(); edHear(e);
+    })));
+    on('m-ed-all', withSel(e => { edTouch(); const v = evVol(e); edList().forEach(x => { if (v === 1) delete x.v; else x.v = v; }); edCommit(); say('Toda la pista al ' + Math.round(v * 100) + ' %.'); }));
+    on('m-ed-del', withSel(e => {
+      edTouch(); const P = edPart(), l = edList(), i = l.indexOf(e);
+      P.ev.splice(P.ev.indexOf(e), 1); ed.sel = l[i + 1] || l[i - 1] || null;
+      if (!ed.sel) { reindex(); save(); closeEd(); say('Pista vacía. «Deshacer» recupera las notas.'); return; }
+      edShow(ed.sel); edCommit();
+    }));
+    window.addEventListener('resize', () => { if (ed) edPaint(); });
   }
   function renderTransport() {
     const rec = $('m-rec'), on = !!(free || (run && run.rec));
@@ -527,9 +757,9 @@
         for (let i = 1; i < nb; i++) g.fillRect(Math.round(i / nb * w) - (i % 4 ? 0.5 : 1), y, i % 4 ? 1 : 2, ih);
       }
       if (T.id === man.track) { g.strokeStyle = css.ink; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(1, y + 1, w - 2, ih - 2, 5) : g.rect(1, y + 1, w - 2, ih - 2); g.stroke(); }
-      g.globalAlpha = man.mute[T.id] ? 0.3 : 1;
       for (const e of evs) {
         if (e.t !== T.id) continue;
+        g.globalAlpha = (man.mute[T.id] ? 0.3 : 1) * (0.35 + 0.65 * Math.min(1, evVol(e))); // las notas flojas se ven más claras
         const x = e.p * w;
         if (T.id === 'd') {
           const s = DRUMS.indexOf(e.n), sh = (ih - 6) / 8;
@@ -545,6 +775,7 @@
     });
     g.globalAlpha = 1;
     if (pos >= 0) { g.fillStyle = run && run.rec || free ? '#D91F3C' : css.ink; g.fillRect(Math.min(w - 2, pos * w), 0, 2, h - gap); }
+    if (ed) edPaint(pos);
   }
 
   // ---------- Entrar y salir ----------
@@ -557,6 +788,7 @@
     requestAnimationFrame(draw);
   }
   function leave() {
+    if (ed) closeEd(true);
     if (free) closeFree(true);
     stopRun();
     held.forEach((h, id) => padUp(id));
