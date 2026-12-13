@@ -187,6 +187,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   margin-bottom: -2px;
 }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: #FF5A2E; }
+/* la «S» de la pestaña abierta: tocarla otra vez la deja sonando sola */
+.tabs button[data-solo]::after { content: 'S'; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 3px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 8.5px; font-weight: 800; line-height: 1; vertical-align: 1px; opacity: 0.5; box-sizing: border-box; }
+.tabs button[data-solo="on"] { border-bottom-color: #FFB703; }
+.tabs button[data-solo="on"]::after { background: #FFB703; border-color: #FFB703; color: #14172B; opacity: 1; }
 
 .panel { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 
@@ -1589,10 +1593,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     bassBus.gain.value = state.mix.bass;
     acidBus.gain.value = state.mix.acid;
     melBus.gain.value = state.mix.mel;
-    vozBus.gain.value = solo && solo !== 'voz' ? 0 : state.mix.voz * 0.85;
-    canBus.gain.value = solo || !state.can || !state.can.on ? 0 : state.mix.can * 0.8;
+    const alone = soloType();
+    vozBus.gain.value = alone || (solo && solo !== 'voz') ? 0 : state.mix.voz * 0.85;
+    canBus.gain.value = alone || solo || !state.can || !state.can.on ? 0 : state.mix.can * 0.8;
     applyVozFx();
-    vinylBus.gain.value = solo ? 0 : state.mix.vinyl * 0.6;
+    vinylBus.gain.value = alone || solo ? 0 : state.mix.vinyl * 0.6;
   }
 
   function revImpulse(sec) { // sala hecha con ruido que se apaga y se va oscureciendo
@@ -2496,17 +2501,18 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   function scheduleStep(step, t) {
     const st = step % STEPS, bar = Math.floor(step / STEPS), sd = stepDur();
-    for (const slot of SLOTS) {
+    const only = soloType(); // con «solo» puesto, únicamente suena la pestaña en la que estás
+    if (!only || only === 'd') for (const slot of SLOTS) {
       if (!state.pattern[slot][st] || state.mutes[slot]) continue;
       if (suppress[slot] !== undefined && Math.abs(suppress[slot] - t) < 0.002) continue;
       playDrum(slot, t);
     }
-    if (state.on.acid) acidStep(acidCfg(), st, t, sd);
-    if (state.on.mel) melStep(melCfg(), st, t, sd);
+    if (state.on.acid && (!only || only === 'a')) acidStep(acidCfg(), st, t, sd);
+    if (state.on.mel && (!only || only === 'm')) melStep(melCfg(), st, t, sd);
     const deg = state.chords[bar];
     if (deg === null) return;
-    if (state.on.chords) chordStep(state, deg, st, t, sd);
-    if (state.on.bass) bassStep(state, deg, st, t, sd);
+    if (state.on.chords && (!only || only === 'c')) chordStep(state, deg, st, t, sd);
+    if (state.on.bass && (!only || only === 'b')) bassStep(state, deg, st, t, sd);
   }
   // --- Tema: en cada compás suena la variante pintada en cada pista
   const temaEndBar = () => Math.max(0, ...TLANES.map(L => state.tema.lanes[L.id].length));
@@ -2547,6 +2553,24 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // --- Canción: línea de tiempo lineal con lo grabado en Directo
   let engine = 'loop';   // 'loop' = bucle programado, 'song' = canción (Directo y Tema)
   const songTab = t => t === 'live' || t === 'tema';
+  // Solo al editar: tocar otra vez la pestaña en la que estás (Batería, Acordes, Bajo, Melodía o Ácido) la deja sonando sola.
+  // Sigue a la pestaña: al pasar a otra, suena sola esa. En Directo, Mezcla y Tema se quita.
+  const TAB_TYPE = { drums: 'd', chords: 'c', bass: 'b', mel: 'm', acid: 'a' };
+  const TAB_SOLO_NAME = { drums: 'la batería', chords: 'los acordes', bass: 'el bajo', mel: 'la melodía', acid: 'el ácido' };
+  let tabSolo = false;
+  const soloType = () => (tabSolo ? TAB_TYPE[state.tab] || null : null);
+  function tabSoloCut() { // corta lo que venía sonando de las otras capas y ajusta la mezcla
+    if (playing) { voices.forEach(v => release(v, 0.04)); if (soloType() && soloType() !== 'a') acidOff(); }
+    applyMix();
+  }
+  function setTabSolo(on) {
+    on = !!on && !!TAB_TYPE[state.tab];
+    if (on === tabSolo) return;
+    tabSolo = on;
+    tabSoloCut(); renderTabs();
+    const tab = document.querySelector('.tabs button[data-tab="' + state.tab + '"]');
+    setHint(on ? 'Solo suena ' + TAB_SOLO_NAME[state.tab] + '. Toca otra vez «' + tab.textContent + '» para volver a oírlo todo; si cambias de pestaña, suena sola esa.' : 'Vuelve a sonar todo.');
+  }
   let songN = 0, startN = 0, endN = 0, recPass = false, takeId = 0, ending = false, songDirty = false;
   let openChord = null, openBass = null;
   const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -3628,6 +3652,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function exportAudio(withVoz) {
     if (exp) { stop(); return; } // tocar otra vez lo cancela
     if (solo) setSolo(solo); // el audio se saca con todas las pistas
+    if (tabSolo) { tabSolo = false; applyMix(); renderTabs(); }
     const end = songEndBar();
     if (!end) { expNote = 'El tema está vacío: pinta algo antes de sacarlo.'; renderExp(); return; }
     if (!window.MediaRecorder) { expNote = 'Este navegador no deja grabar el sonido de la página.'; renderExp(); return; }
@@ -4683,6 +4708,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     document.querySelectorAll('.tabs button').forEach(b => {
       const on = b.dataset.tab === state.tab;
       b.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on && TAB_TYPE[b.dataset.tab]) { b.dataset.solo = tabSolo ? 'on' : 'off'; b.setAttribute('aria-label', b.textContent + (tabSolo ? ', sonando sola. Toca para oírlo todo.' : '. Toca otra vez para oírla sola.')); }
+      else { delete b.dataset.solo; b.removeAttribute('aria-label'); }
       $('panel-' + b.dataset.tab).hidden = !on;
     });
     $('panel-tema').hidden = state.tab !== 'tema';
@@ -5054,13 +5081,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function goTab(tab) {
     if (playing && songTab(tab) !== (engine === 'song')) stop(); // la canción suena en Directo y en Tema
     if (state.tab !== 'tema') lastTab = state.tab;
+    const wasSolo = tabSolo;
     state.tab = tab; selSlot = null;
+    if (tabSolo && !TAB_TYPE[tab]) tabSolo = false;
+    if (wasSolo) tabSoloCut();
     renderTabs(); renderChords(); renderSong(); save();
-    if (undoState) paintHint(); else setHint();
+    if (tabSolo) setHint('Solo suena ' + TAB_SOLO_NAME[tab] + '. Toca otra vez la pestaña para volver a oírlo todo.');
+    else if (undoState) paintHint(); else setHint();
     glideFit(); glideWake();
   }
   function wire() {
-    document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
+    document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.tab === state.tab && TAB_TYPE[b.dataset.tab]) setTabSolo(!tabSolo); // otra vez la misma pestaña: oírla sola, o volver a oírlo todo
+      else goTab(b.dataset.tab);
+    }));
     $('go-tema').addEventListener('click', () => goTab(state.tab === 'tema' ? lastTab : 'tema'));
 
     // Tema: pintar, borrar y copiar compases
@@ -5557,6 +5591,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function setMode(m) {
     if (m !== 'home' && m !== 'normal' && !(MODES[m] && MODES[m]())) m = 'normal';
     if (playing) stop();
+    if (tabSolo) { tabSolo = false; applyMix(); renderTabs(); }
     stopBarLoop();
     if (barEdit) closeBarEdit();
     if (sheetOpen) closeSheet();
