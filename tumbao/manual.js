@@ -18,7 +18,7 @@
 
   // ---------- Estado ----------
   function defaults() {
-    return { key: 9, mode: 'min', bpm: 90, bars: 2, metro: true, part: 0, track: 'c', kit: 'boom', inst: 'wurli', bass: 'upright', mel: 'flauta',
+    return { key: 9, key0: 9, mode: 'min', bpm: 90, bars: 2, metro: true, part: 0, track: 'c', kit: 'boom', inst: 'wurli', bass: 'upright', mel: 'flauta',
       color: 1, alt: false, octB: 0, octM: 1, mute: { d: false, c: false, b: false, m: false }, parts: PARTS.map(() => ({ bars: null, len: null, ev: [] })) };
   }
   function cleanEv(e) {
@@ -34,7 +34,7 @@
   function sanitize(raw) {
     const d = defaults();
     if (!raw || typeof raw !== 'object') return d;
-    d.key = Math.round(num(raw.key, 0, 11, d.key)); d.mode = raw.mode === 'maj' ? 'maj' : 'min';
+    d.key = Math.round(num(raw.key, 0, 11, d.key)); d.key0 = Math.round(num(raw.key0, 0, 11, d.key)); d.mode = raw.mode === 'maj' ? 'maj' : 'min';
     d.bpm = Math.round(num(raw.bpm, 50, 200, d.bpm)); d.bars = BAR_OPTS.includes(raw.bars) ? raw.bars : d.bars; d.metro = raw.metro !== false;
     d.part = Math.round(num(raw.part, 0, 3, 0)); d.track = ['d', 'c', 'b', 'm'].includes(raw.track) ? raw.track : 'c';
     for (const k of ['kit', 'inst', 'bass', 'mel']) if (typeof raw[k] === 'string') d[k] = raw[k].slice(0, 20);
@@ -379,6 +379,14 @@
       + '<div class="pads" id="m-pads"></div>'
       + '<button class="btn m-audio" id="m-audio"></button>'
       + '</div>'
+      + '<div class="m-ed-back" id="m-key-back" hidden></div>'
+      + '<section class="sheet m-key" id="m-key-sheet" role="dialog" aria-modal="true" aria-labelledby="m-key-title" hidden>'
+      + '<header><h2 id="m-key-title"><small>Tónica</small><span></span></h2><button class="btn" id="m-key-done">Cerrar</button></header>'
+      + '<button class="m-key-home" id="m-key-home"></button>'
+      + '<div class="m-key-grid" id="m-key-grid" role="group" aria-label="Elegir tónica">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(k => '<button data-k="' + k + '" aria-pressed="false"><b></b><small></small></button>').join('') + '</div>'
+      + '<button class="m-key-set" id="m-key-set"></button>'
+      + '<p class="m-ed-info">Todo lo grabado y los pads pasan al tono que elijas, también mientras suena. La tónica inicial es a la que vuelves con el botón de arriba.</p>'
+      + '</section>'
       + '<div class="m-ed-back" id="m-ed-back" hidden></div>'
       + '<section class="sheet m-ed" id="m-ed" role="dialog" aria-modal="true" aria-labelledby="m-ed-title" hidden>'
       + '<header><h2 id="m-ed-title"><small>Editar notas</small><span></span></h2><button class="btn m-ed-play" id="m-ed-play"></button><button class="btn" id="m-ed-done">Cerrar</button></header>'
@@ -397,7 +405,7 @@
     on('m-rec', onRec); on('m-play', onPlay); on('m-undo', onUndo);
     on('m-bars', cycleBars);
     on('m-metro', () => { man.metro = !man.metro; save(); renderOpts(); });
-    on('m-key', () => { man.key = (man.key + 1) % 12; save(); renderOpts(); renderPads(); renderSound(); });
+    on('m-key', openKey);
     on('m-mode', () => { man.mode = man.mode === 'maj' ? 'min' : 'maj'; save(); renderOpts(); renderPads(); renderSound(); });
     on('m-copy', copyPart); on('m-wipe', wipePart);
     on('m-sound', cycleSound); on('m-opt2', onOpt2);
@@ -420,6 +428,10 @@
     root.querySelectorAll('.m-mute').forEach(b => b.addEventListener('click', () => { man.mute[b.dataset.t] = !man.mute[b.dataset.t]; save(); renderTracks(); }));
     root.querySelectorAll('.m-clr').forEach(b => b.addEventListener('click', () => clearTrack(b.dataset.t)));
     edBuild();
+    on('m-key-done', closeKey); on('m-key-back', closeKey);
+    on('m-key-home', () => setKey(man.key0));
+    on('m-key-set', () => { man.key0 = man.key; save(); renderOpts(); renderKey(); say('Tónica inicial: ' + keyName() + '.'); });
+    root.querySelectorAll('#m-key-grid button').forEach(b => b.addEventListener('click', () => setKey(+b.dataset.k)));
     const pads = $('m-pads');
     pads.addEventListener('pointerdown', e => { const b = e.target.closest('.pad'); if (b) padDown(b, e); });
     pads.addEventListener('contextmenu', e => e.preventDefault());
@@ -436,9 +448,40 @@
     $('m-bars').lastChild.textContent = nb ? nb + ' comp.' : P.len ? P.len.toFixed(1) + ' s' : 'Libre';
     $('m-metro').lastChild.textContent = !nb ? 'No hay' : man.metro ? 'Suena' : 'Callada';
     $('m-metro').disabled = !nb;
+    $('m-key').firstChild.textContent = man.key === man.key0 ? 'Tono' : 'Tono · inicial ' + tonic(man.key0);
+    $('m-key').classList.toggle('away', man.key !== man.key0);
     $('m-key').lastChild.textContent = keyName();
     $('m-mode').lastChild.textContent = man.mode === 'maj' ? 'Mayor' : 'Menor';
   }
+  // ---------- Tónica: elegir otra de un toque y volver a la inicial ----------
+  const tonic = k => A.noteName(k, { key: k, mode: man.mode });
+  function setKey(k) {
+    const was = man.key;
+    man.key = ((k % 12) + 12) % 12;
+    save(); renderOpts(); renderPads(); renderSound(); renderKey();
+    if (was !== man.key && !run && !free) A.whenRunning(() => A.playVoicing(A.voicing(0, cfg(false)), A.ctx.currentTime, 0.7, man.inst)); // parado: se oye el acorde de la nueva tónica
+  }
+  function renderKey() {
+    if ($('m-key-sheet').hidden) return;
+    const home = man.key === man.key0;
+    $('m-key-title').lastChild.textContent = keyName() + (man.mode === 'maj' ? ' mayor' : ' menor');
+    $('m-key-home').textContent = home ? 'Estás en la tónica inicial: ' + tonic(man.key0) : '‹ Volver a la tónica inicial: ' + tonic(man.key0);
+    $('m-key-home').disabled = home;
+    $('m-key-set').textContent = 'Hacer de ' + keyName() + ' la tónica inicial'; $('m-key-set').hidden = home;
+    root.querySelectorAll('#m-key-grid button').forEach(b => {
+      const k = +b.dataset.k;
+      b.setAttribute('aria-pressed', k === man.key ? 'true' : 'false');
+      b.classList.toggle('home', k === man.key0);
+      b.firstChild.textContent = tonic(k); b.lastChild.textContent = k === man.key0 ? 'inicial' : '';
+    });
+  }
+  function openKey() {
+    held.forEach((h, id) => padUp(id));
+    $('m-key-back').hidden = false; $('m-key-sheet').hidden = false;
+    renderKey();
+    $('m-key-done').focus({ preventScroll: true });
+  }
+  function closeKey() { $('m-key-back').hidden = true; $('m-key-sheet').hidden = true; }
   // ---------- Editor de una pista: tocar la pista la abre ampliada para mover cada nota y cambiarle el volumen ----------
   let ed = null; // { t, part, sel, zoom, x (principio de lo que se ve, 0..1), dirty, drag }
   const ED_GUT = 40; // columna de nombres, a la izquierda
@@ -789,6 +832,7 @@
   }
   function leave() {
     if (ed) closeEd(true);
+    closeKey();
     if (free) closeFree(true);
     stopRun();
     held.forEach((h, id) => padUp(id));

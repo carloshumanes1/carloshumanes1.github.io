@@ -67,6 +67,20 @@
 #m-ed-ctl[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
 #m-ed-del { color: var(--rec); flex: 0.6; }
 #m-ed-snap { flex: 1.6; font-size: 12.5px; }
+.m-key > * { flex: none; }
+#m-key.away small { letter-spacing: 0.01em; font-size: 8px; }
+.m-key-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.m-key-grid button { height: 58px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; }
+.m-key-grid button b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: 1; }
+.m-key-grid button small { font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); min-height: 11px; }
+.m-key-grid button.home { border: 2px solid #FF5A2E; }
+.m-key-grid button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.m-key-grid button[aria-pressed="true"] small { color: inherit; opacity: 0.75; }
+.m-key-grid button[aria-pressed="true"].home { box-shadow: 0 0 0 2px #FF5A2E; }
+.m-key-home, .m-key-set { height: 50px; border-radius: 13px; border: 1px solid #FF5A2E; background: #FF5A2E; color: #14172B; font-weight: 700; font-size: 15px; padding: 0 10px; }
+.m-key-home:disabled { background: transparent; border-color: var(--line); color: var(--muted); }
+.m-key-set { height: 44px; background: var(--surface); border-color: var(--line); color: var(--ink); font-size: 13.5px; }
+.m-key-set[hidden] { display: none; }
 .m-hint { margin: 0; min-height: 34px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .man-in .pads { min-height: 176px; }
 .man-in .opts.one { grid-template-columns: 1fr; }
