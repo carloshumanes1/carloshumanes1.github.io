@@ -9,6 +9,7 @@
     { id: 'm', name: 'Melodía', code: 'MEL', color: '#FFE45C' },
   ];
   const PARTS = ['A', 'B', 'C', 'D'], BAR_OPTS = [0, 1, 2, 4, 8], MAX_EV = 800, FREE_MAX = 90, VOL_MIN = 0.1, VOL_MAX = 1.5;
+  const SLIDES = ['glide', 'step', 'no'], SLIDE_NAME = { glide: 'Continua', step: 'A saltos', no: 'No' }, GLIDE_TC = 0.045; // al deslizar el dedo de un pad a otro
   const DRUMS = ['p3', 'p2', 'hato', 'hatc', 'p1', 'clap', 'snare', 'kick'];
   const COLORS = ['Tríadas', 'Séptimas', 'Novenas'], OCT_B = ['Grave', 'Media'], OCT_M = ['Grave', 'Media', 'Aguda'];
   const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -19,7 +20,7 @@
   // ---------- Estado ----------
   function defaults() {
     return { key: 9, key0: 9, mode: 'min', bpm: 90, bars: 2, metro: true, part: 0, track: 'c', kit: 'boom', inst: 'wurli', bass: 'upright', mel: 'flauta',
-      color: 1, alt: false, octB: 0, octM: 1, mute: { d: false, c: false, b: false, m: false }, parts: PARTS.map(() => ({ bars: null, len: null, ev: [] })) };
+      color: 1, alt: false, octB: 0, octM: 1, slide: 'glide', mute: { d: false, c: false, b: false, m: false }, parts: PARTS.map(() => ({ bars: null, len: null, ev: [] })) };
   }
   function cleanEv(e) {
     if (!e || typeof e !== 'object' || !(e.p >= 0 && e.p < 1)) return null;
@@ -28,6 +29,7 @@
     if (e.t === 'd') x = DRUMS.includes(e.n) ? { t: 'd', p: e.p, d: 0, n: e.n } : null;
     else if (e.t === 'c') x = Number.isInteger(e.n) && e.n >= 0 && e.n < 7 ? { t: 'c', p: e.p, d, n: e.n, a: !!e.a } : null;
     else if (e.t === 'b' || e.t === 'm') x = Number.isInteger(e.n) && e.n >= 0 && e.n < 8 ? { t: e.t, p: e.p, d, n: e.n, o: Math.round(num(e.o, 0, 2, e.t === 'b' ? 0 : 1)) } : null;
+    if (x && e.g && x.t !== 'd') x.g = 1; // ligada a la nota anterior: se llegó a ella deslizando el dedo, sin volver a atacar
     if (x && typeof e.v === 'number' && e.v !== 1) x.v = num(e.v, VOL_MIN, VOL_MAX, 1); // volumen de la nota; sin él suena al 100 %
     return x;
   }
@@ -39,6 +41,7 @@
     d.part = Math.round(num(raw.part, 0, 3, 0)); d.track = ['d', 'c', 'b', 'm'].includes(raw.track) ? raw.track : 'c';
     for (const k of ['kit', 'inst', 'bass', 'mel']) if (typeof raw[k] === 'string') d[k] = raw[k].slice(0, 20);
     d.color = Math.round(num(raw.color, 0, 2, 1)); d.alt = !!raw.alt; d.octB = Math.round(num(raw.octB, 0, 1, 0)); d.octM = Math.round(num(raw.octM, 0, 2, 1));
+    d.slide = SLIDES.includes(raw.slide) ? raw.slide : 'glide';
     for (const t of TRACKS) d.mute[t.id] = !!(raw.mute && raw.mute[t.id]);
     if (Array.isArray(raw.parts)) d.parts = PARTS.map((_, i) => {
       const p = raw.parts[i] || {}, ev = [];
@@ -69,6 +72,19 @@
     if (e.t === 'c') return A.playVoicing(A.voicing(e.n, cfg(e.a)), t, dur, man.inst, v);
     if (e.t === 'b') return [A.bassNote(bassMidi(e.n, e.o), t, dur, man.bass, v)];
     return [A.melNote(melMidi(e.n, e.o), t, dur, man.mel, v)];
+  }
+  // Deslizar: las notas que da cada pad, en el mismo orden que sus voces, y cuánto hay que mover cada voz para ir de un pad a otro
+  const midis = e => (e.t === 'c' ? A.voicing(e.n, cfg(e.a)).all : [e.t === 'b' ? bassMidi(e.n, e.o) : melMidi(e.n, e.o)]);
+  const centsTo = (from, to) => { const a = midis(from), b = midis(to); return a.map((x, i) => (b[Math.min(i, b.length - 1)] - x) * 100); };
+  function chainOf(ev, i, len) { // las notas ligadas que siguen a esta: suenan como una sola que va cambiando de altura
+    const out = [];
+    let cur = ev[i];
+    for (let j = i + 1; j < ev.length; j++) {
+      const x = ev[j];
+      if (x.p > cur.p + cur.d + 0.05 / len) break;
+      if (x.g && x.t === cur.t && Math.abs(cur.p + cur.d - x.p) * len < 0.03) { out.push(x); cur = x; }
+    }
+    return out;
   }
 
   // ---------- Motor del bucle ----------
@@ -106,9 +122,13 @@
       }
       while (run.idx < ev.length && run.t0 + ev[run.idx].p * len < hor) {
         const e = ev[run.idx++], t = run.t0 + e.p * len;
-        if (e._skip === run.cyc || man.mute[e.t] || t < now - 0.06) continue; // lo recién tocado ya sonó en directo
-        const dur = Math.max(e.t === 'c' ? 0.16 : 0.09, e.d * len);
-        for (const v of sound(e, t, dur)) if (v) sounding.push({ v, end: t + dur + 0.6 });
+        if (e._skip === run.cyc || e._gl === run.cyc || man.mute[e.t] || t < now - 0.06) continue; // lo recién tocado ya sonó en directo; lo ligado ya va dentro de la nota anterior
+        let dur = Math.max(e.t === 'c' ? 0.16 : 0.09, e.d * len);
+        const chain = e.t === 'd' ? [] : chainOf(ev, run.idx - 1, len);
+        if (chain.length) { const z = chain[chain.length - 1]; dur = Math.max(dur, (z.p + z.d - e.p) * len); }
+        const vs = sound(e, t, dur);
+        for (const x of chain) { x._gl = run.cyc; A.bend(vs, centsTo(e, x), run.t0 + x.p * len, GLIDE_TC); }
+        for (const v of vs) if (v) sounding.push({ v, end: t + dur + 0.6 });
       }
       if (run.t0 + len >= hor) break;
       run.t0 += len; run.cyc++; run.idx = 0; run.bi = 0; run.snap = false; // la vuelta siguiente; cada vuelta grabada es una capa
@@ -129,7 +149,7 @@
       if (run) return;
       const P = man.parts[man.part], len = lenOf(P), ctx = A.ctx;
       if (!len) return;
-      for (const p of man.parts) for (const e of p.ev) delete e._skip;
+      for (const p of man.parts) for (const e of p.ev) { delete e._skip; delete e._gl; }
       let t0 = at || ctx.currentTime + 0.08;
       if (rec && barsOf(P) && !at) { // un compás de claqueta antes de grabar
         const bd = 60 / man.bpm;
@@ -150,7 +170,7 @@
     const wasRec = run.rec;
     run = null;
     sounding.forEach(s => A.release(s.v, 0.05)); sounding = [];
-    for (const p of man.parts) for (const e of p.ev) delete e._skip;
+    for (const p of man.parts) for (const e of p.ev) { delete e._skip; delete e._gl; }
     if (wasRec) save();
     renderAll();
   }
@@ -205,28 +225,62 @@
     if (t === 'c') return { t, p: 0, d: 0, n: +n, a: man.alt };
     return { t, p: 0, d: 0, n: +n, o: t === 'b' ? man.octB : man.octM };
   }
+  function recLive(h, ev, now) { // apunta lo que se toca: en el bucle libre que se está midiendo o en la vuelta que se graba
+    if (free) {
+      if (free.wait) { // la primera nota pone el bucle en marcha
+        free.wait = false; free.t0 = now;
+        free.timer = setTimeout(() => closeFree(), FREE_MAX * 1000);
+        if (!raf) raf = requestAnimationFrame(frame);
+        renderAll();
+      }
+      if (free.ev.length < MAX_EV) { ev._abs = now - free.t0; free.ev.push(ev); h.ev = ev; }
+    } else if (run && run.rec && recEv(ev, now)) h.ev = ev;
+  }
+  function endEv(h, now, exact) { // la nota apuntada dura hasta aquí
+    if (!h.ev) return;
+    const dur = now - h.t;
+    if (h.ev._abs !== undefined) h.ev._absd = dur; // aún sin medida
+    else if (run) h.ev.d = Math.min(0.98, Math.max(exact ? 0.0005 : 0.005, dur / run.len));
+    h.ev = null;
+  }
   function padDown(el, e) {
     e.preventDefault();
     if (held.has(e.pointerId)) return;
-    const h = { ev: null, voices: [], t: 0, el };
+    const h = { ev: null, voices: [], t: 0, el, first: null, born: 0 };
     held.set(e.pointerId, h);
     el.classList.add('down');
     A.whenRunning(() => {
-      const now = A.ctx.currentTime, ev = padEv(el);
-      h.t = now;
+      const now = A.ctx.currentTime, ev = padEv(h.el);
+      h.t = h.born = now; h.first = ev;
       h.voices = sound(ev, now, ev.t === 'd' ? 0 : 8).filter(Boolean);
       if (!held.has(e.pointerId)) { h.voices.forEach(v => A.release(v, 0.25)); h.voices = []; } // el dedo ya se levantó
-      if (free) {
-        if (free.wait) { // la primera nota pone el bucle en marcha
-          free.wait = false; free.t0 = now;
-          free.timer = setTimeout(() => closeFree(), FREE_MAX * 1000);
-          if (!raf) raf = requestAnimationFrame(frame);
-          renderAll();
-        }
-        if (free.ev.length < MAX_EV) { ev._abs = now - free.t0; free.ev.push(ev); h.ev = ev; }
-      } else if (run && run.rec && recEv(ev, now)) h.ev = ev;
+      recLive(h, ev, now);
       if (!run && !free) draw();
     });
+  }
+  // Deslizar el dedo, sin levantarlo, hasta otro pad. «Continua»: las mismas voces se van a las notas del pad nuevo, sin volver a atacar.
+  // «A saltos»: el pad nuevo suena de nuevo. Lo grabado guarda el enlace (g) para que el bucle lo repita igual.
+  function padSlide(e) {
+    const h = held.get(e.pointerId);
+    if (!h || !h.first || man.track === 'd' || man.slide === 'no' || h.first.t !== man.track) return;
+    const hit = document.elementFromPoint(e.clientX, e.clientY), el = hit && hit.closest ? hit.closest('.pad') : null;
+    if (!el || el === h.el || el.parentNode !== $('m-pads')) return;
+    const now = A.ctx.currentTime, ev = padEv(el);
+    const fades = man.track === 'c' ? !A.INST[man.inst].sus : man.track === 'm' ? !A.INST[man.mel].sus : man.bass === 'upright'; // sonidos que se apagan solos (piano, guitarra, contrabajo…)
+    if (man.slide === 'glide' && h.voices.some(v => !v.done) && now - h.born < (fades ? 2.5 : 7.4)) { // las voces siguen vivas: se deslizan
+      A.bend(h.voices, centsTo(h.first, ev), now, GLIDE_TC);
+      if (h.ev) ev.g = 1;
+      endEv(h, now, true);
+    } else { // a saltos, o la nota ya se había apagado: suena de nuevo
+      h.voices.forEach(v => A.release(v, 0.06));
+      endEv(h, now);
+      h.first = ev; h.born = now;
+      h.voices = sound(ev, now, 8).filter(Boolean);
+    }
+    h.t = now;
+    recLive(h, ev, now);
+    h.el.classList.remove('down'); h.el = el; el.classList.add('down');
+    if (!run && !free) draw();
   }
   function padUp(id) {
     const h = held.get(id);
@@ -234,10 +288,7 @@
     held.delete(id);
     h.el.classList.remove('down');
     h.voices.forEach(v => A.release(v, 0.09));
-    if (!h.ev || !A.ctx) return;
-    const dur = A.ctx.currentTime - h.t;
-    if (h.ev._abs !== undefined) h.ev._absd = dur; // aún sin medida
-    else if (run) h.ev.d = Math.min(0.98, Math.max(0.005, dur / run.len));
+    if (A.ctx) endEv(h, A.ctx.currentTime);
   }
 
   // ---------- Botones ----------
@@ -367,15 +418,15 @@
       + '<header class="top"><h1 class="mark" id="m-home" role="button" tabindex="0" aria-label="Volver al inicio"><span class="back" aria-hidden="true">‹</span>Manual</h1>'
       + '<div class="stepper" role="group" aria-label="Tempo"><button class="nudge" id="m-bpm-down" aria-label="Bajar el tempo">−</button><button class="mid" id="m-bpm-tap" aria-label="Marcar el tempo con toques"><span id="m-bpm"></span><small>bpm · tap</small></button><button class="nudge" id="m-bpm-up" aria-label="Subir el tempo">+</button></div></header>'
       + '<div class="m-trans"><button class="btn m-rec" id="m-rec" aria-pressed="false"><i class="dot" aria-hidden="true"></i><span></span></button><button class="btn m-play" id="m-play"></button><button class="btn" id="m-undo">Deshacer</button></div>'
-      + '<div class="opts four"><button class="opt" id="m-bars"><small class="cap">Bucle</small><span></span></button><button class="opt" id="m-metro"><small class="cap">Claqueta</small><span></span></button>'
-      + '<button class="opt" id="m-key"><small class="cap">Tono</small><span></span></button><button class="opt" id="m-mode"><small class="cap">Modo</small><span></span></button></div>'
+      + '<div class="opts"><button class="opt" id="m-bars"><small class="cap">Bucle</small><span></span></button><button class="opt" id="m-metro"><small class="cap">Claqueta</small><span></span></button>'
+      + '<button class="opt" id="m-mode"><small class="cap">Modo</small><span></span></button></div>'
       + '<div class="m-parts" role="group" aria-label="Partes">' + PARTS.map((p, i) => '<button class="m-part" data-i="' + i + '" aria-pressed="false">' + p + '</button>').join('')
       + '<button class="m-act" id="m-copy">Copiar</button><button class="m-act" id="m-wipe">Vaciar</button></div>'
       + '<div class="m-tracks"><div class="m-labs">' + TRACKS.map(t => '<button class="m-lab" data-t="' + t.id + '" aria-pressed="false" style="--c:' + t.color + '"><i></i>' + t.code + '</button>').join('') + '</div>'
       + '<canvas id="m-cv" aria-hidden="true"></canvas>'
       + '<div class="m-side">' + TRACKS.map(t => '<div><button class="m-mute" data-t="' + t.id + '" aria-pressed="false" aria-label="Silenciar ' + t.name + '">M</button><button class="m-clr" data-t="' + t.id + '" aria-label="Borrar la pista de ' + t.name + '">×</button></div>').join('') + '</div></div>'
       + '<p class="m-hint" id="m-hint" aria-live="polite"></p>'
-      + '<div class="opts" id="m-snd"><button class="opt" id="m-sound"><small class="cap"></small><span></span></button><button class="opt" id="m-opt2"><small class="cap"></small><span></span></button><button class="opt" id="m-alt" aria-pressed="false"><small class="cap">Acordes</small><span></span></button></div>'
+      + '<div class="opts" id="m-snd"><button class="opt" id="m-key"><small class="cap">Tono</small><span></span></button><button class="opt" id="m-slide"><small class="cap">Transición</small><span></span></button><button class="opt" id="m-sound"><small class="cap"></small><span></span></button><button class="opt" id="m-opt2"><small class="cap"></small><span></span></button><button class="opt" id="m-alt" aria-pressed="false"><small class="cap">Acordes</small><span></span></button></div>'
       + '<div class="pads" id="m-pads"></div>'
       + '<button class="btn m-audio" id="m-audio"></button>'
       + '</div>'
@@ -406,6 +457,11 @@
     on('m-bars', cycleBars);
     on('m-metro', () => { man.metro = !man.metro; save(); renderOpts(); });
     on('m-key', openKey);
+    on('m-slide', () => {
+      man.slide = SLIDES[(SLIDES.indexOf(man.slide) + 1) % SLIDES.length];
+      save(); renderSound();
+      say(man.slide === 'glide' ? 'Transición continua: con un pad pulsado, desliza el dedo hasta otro y el sonido pasa de uno a otro sin cortarse.' : man.slide === 'step' ? 'Transición a saltos: al deslizar el dedo, cada pad por el que pasas suena de nuevo.' : 'Sin transición: deslizar el dedo no cambia de pad.', 6000);
+    });
     on('m-mode', () => { man.mode = man.mode === 'maj' ? 'min' : 'maj'; save(); renderOpts(); renderPads(); renderSound(); });
     on('m-copy', copyPart); on('m-wipe', wipePart);
     on('m-sound', cycleSound); on('m-opt2', onOpt2);
@@ -435,6 +491,7 @@
     const pads = $('m-pads');
     pads.addEventListener('pointerdown', e => { const b = e.target.closest('.pad'); if (b) padDown(b, e); });
     pads.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('pointermove', padSlide);
     for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => padUp(e.pointerId));
     window.addEventListener('resize', () => { if (!root.hidden) draw(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && !root.hidden && (run || free) && !audio) { if (free) closeFree(true); stopRun(); } });
@@ -448,7 +505,7 @@
     $('m-bars').lastChild.textContent = nb ? nb + ' comp.' : P.len ? P.len.toFixed(1) + ' s' : 'Libre';
     $('m-metro').lastChild.textContent = !nb ? 'No hay' : man.metro ? 'Suena' : 'Callada';
     $('m-metro').disabled = !nb;
-    $('m-key').firstChild.textContent = man.key === man.key0 ? 'Tono' : 'Tono · inicial ' + tonic(man.key0);
+    $('m-key').firstChild.textContent = man.key === man.key0 ? 'Tono' : 'Inicial ' + tonic(man.key0);
     $('m-key').classList.toggle('away', man.key !== man.key0);
     $('m-key').lastChild.textContent = keyName();
     $('m-mode').lastChild.textContent = man.mode === 'maj' ? 'Mayor' : 'Menor';
@@ -725,7 +782,10 @@
     o.lastChild.textContent = t === 'c' ? COLORS[man.color] : t === 'b' ? OCT_B[man.octB] : OCT_M[man.octM];
     alt.setAttribute('aria-pressed', man.alt ? 'true' : 'false');
     alt.lastChild.textContent = man.alt ? 'Prestados' : 'Del tono';
-    $('m-snd').className = 'opts' + (t === 'd' ? ' one' : t === 'c' ? '' : ' two');
+    $('m-slide').hidden = t === 'd';
+    $('m-slide').lastChild.textContent = SLIDE_NAME[man.slide];
+    $('m-slide').classList.toggle('on', man.slide === 'glide');
+    $('m-snd').className = 'opts ' + (t === 'd' ? 'two' : t === 'c' ? 'five' : 'four');
   }
   function renderPads() {
     const box = $('m-pads'), t = man.track;

@@ -1752,17 +1752,18 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     } catch (e) { /* la nota ya terminó */ }
     voices.delete(v);
   }
-  function bendVoices(vs, cents) { // estira la afinación de notas que ya suenan, como una cuerda
+  function bendVoices(vs, cents, t, tc) { // estira la afinación de notas que ya suenan, como una cuerda. cents: uno para todas o uno por voz; t y tc: cuándo y con qué suavidad (para deslizar de una nota a otra)
     if (!ctx) return;
-    const now = ctx.currentTime, k = Math.pow(2, cents / 1200);
-    for (const v of vs) {
-      if (!v) continue;
+    const at = Math.max(t || 0, ctx.currentTime), k = tc || 0.012;
+    vs.forEach((v, i) => {
+      const c = Array.isArray(cents) ? cents[i] : cents;
+      if (!v || typeof c !== 'number') return;
       try {
-        if (v.src) v.src.playbackRate.setTargetAtTime(v.rate * k, now, 0.012);
-        else if (v.oscs) v.oscs.forEach(o => o.detune.setTargetAtTime((o.det || 0) + cents, now, 0.012));
-        else if (v.osc) v.osc.detune.setTargetAtTime(cents, now, 0.012);
+        if (v.src) v.src.playbackRate.setTargetAtTime(v.rate * Math.pow(2, c / 1200), at, k);
+        else if (v.oscs) v.oscs.forEach(o => o.detune.setTargetAtTime((o.det || 0) + c, at, k));
+        else if (v.osc) v.osc.detune.setTargetAtTime(c, at, k);
       } catch (e) { /* la nota ya terminó */ }
-    }
+    });
   }
   function sweepVoices() {
     const now = ctx.currentTime;
@@ -1784,7 +1785,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     src.connect(g).connect(bus);
     src.start(t, e.off);
     src.stop(t + dur + rel * 7);
-    return Object.assign(track(g, t + dur + rel * 7), { src, rate: src.playbackRate.value });
+    const v = Object.assign(track(g, t + dur + rel * 7), { src, rate: src.playbackRate.value });
+    src.onended = () => { v.done = true; }; // la grabación se acabó: ya no hay nada que deslizar
+    return v;
   }
   function synthNote(midi, t, dur, gain, bus) { // sustituto mientras cargan los samples
     const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -5648,6 +5651,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep,
     note: (inst, midi, t, dur, gain) => instNote(inst, midi, Math.max(t, ctx.currentTime), dur, gain === undefined ? 1 : gain, chordBus, 0.09),
     save, setMode, masterRecorder, saveBlob, palm: palmHit, loadPalmas, ownKit, ownNames, ownClear,
+    bend: bendVoices,
     hush: () => { voices.forEach(v => release(v, 0.05)); },
     openTemplate(id) { // la plantilla de un género, ya en el modo normal
       const S = SONG_STYLES.find(x => x.id === id);
