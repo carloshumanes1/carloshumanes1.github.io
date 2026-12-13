@@ -1898,7 +1898,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (!row || (st > 0 && cfg.pat[row.id][st - 1])) return; // silencio, o una nota que ya viene sonando
     let n = 1;
     while (st + n < STEPS && cfg.pat[row.id][st + n]) n++;
-    melNote(melMidi(cfg, row.deg), t, n * sd - 0.025, cfg.inst);
+    melNote(melMidi(cfg, row.deg), t, n * sd - 0.025, cfg.inst, cfg.vol);
   }
   function playVoicing(v, t, dur, inst, vol) {
     t = Math.max(t, ctx.currentTime);
@@ -2352,7 +2352,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // Modo Palmas: palmas flamencas grabadas, sordas (mano hueca) y sonoras (secas y agudas), con tres capas de fuerza cada una
   const PALM_FILES = { s1: 'palma-sorda-1', s2: 'palma-sorda-2', s3: 'palma-sorda-3', c1: 'palma-clara-1', c2: 'palma-clara-2', c3: 'palma-clara-3' };
   const loadPalmas = () => loadSet('palmas', PALM_FILES);
-  function palmHit(level, who, kind, at) { // una palmada. level 0..1 de floja a fuerte; kind 'sorda' o 'clara'; who distingue a las dos personas; at la programa para más tarde
+  function palmHit(level, who, kind, at, vol) { // una palmada. level 0..1 de floja a fuerte; kind 'sorda' o 'clara'; who distingue a las dos personas; at la programa para más tarde
     whenRunning(() => {
       const t = Math.max(ctx.currentTime, at || 0), sorda = kind === 'sorda';
       if (!ready('palmas')) { loadPalmas(); synthDrum('clap', t); return; }
@@ -2361,7 +2361,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       src.buffer = e.buf;
       src.playbackRate.value = (who ? 1.06 : 0.95) * (0.975 + Math.random() * 0.05); // cada persona suena un poco distinta, y nunca dos veces igual
       f.type = 'lowpass'; f.frequency.value = (sorda ? 1000 * Math.pow(3.4, level) : 3600 * Math.pow(5, level)); f.Q.value = 0.4;
-      g.gain.value = (0.14 + 0.86 * Math.pow(level, 1.4)) * (sorda ? 1 : 0.86) * (0.94 + Math.random() * 0.12);
+      g.gain.value = (0.14 + 0.86 * Math.pow(level, 1.4)) * (sorda ? 1 : 0.86) * (0.94 + Math.random() * 0.12) * (vol === undefined ? 1 : vol);
       src.connect(f).connect(g).connect(master);
       src.start(t, e.off);
     });
@@ -2475,15 +2475,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const latency = () => Math.min(0.2, (ctx.outputLatency || 0) + (ctx.baseLatency || 0));
 
   function chordStep(cfg, deg, st, t, sd) {
-    const pat = CPATS[cfg.cpat];
+    const pat = CPATS[cfg.cpat], vol = cfg.vol === undefined ? 1 : cfg.vol; // vol: el volumen del pad, en el modo Pads
     if (pat.arp) {
       if (st % 2) return;
       const v = voicing(deg, cfg), i = st / 2, n = v.upper.length;
       const k = n > 1 ? i % (2 * n - 2) : 0;
-      if (st === 0) chordNote(v.low, t, STEPS * sd - 0.03, 0.8, cfg.inst);
-      chordNote(v.upper[k < n ? k : 2 * n - 2 - k], t, (STEPS - st) * sd - 0.03, 1, cfg.inst);
+      if (st === 0) chordNote(v.low, t, STEPS * sd - 0.03, 0.8 * vol, cfg.inst);
+      chordNote(v.upper[k < n ? k : 2 * n - 2 - k], t, (STEPS - st) * sd - 0.03, vol, cfg.inst);
     } else {
-      for (const [hs, hd] of pat.hits) if (hs === st) playVoicing(voicing(deg, cfg), t, hd * sd - 0.03, cfg.inst);
+      for (const [hs, hd] of pat.hits) if (hs === st) playVoicing(voicing(deg, cfg), t, hd * sd - 0.03, cfg.inst, vol);
     }
   }
   function bassStep(cfg, deg, st, t, sd) {
@@ -2492,7 +2492,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (off === null) return;
     let n = 1;
     while (st + n < STEPS && !(b.r[st + n] || b.f[st + n] || b.o[st + n])) n++;
-    bassNote(bassRoot(deg, cfg) + off, t, n * sd - 0.015, cfg.bassSound);
+    bassNote(bassRoot(deg, cfg) + off, t, n * sd - 0.015, cfg.bassSound, cfg.vol);
   }
   function scheduleStep(step, t) {
     const st = step % STEPS, bar = Math.floor(step / STEPS), sd = stepDur();
@@ -5628,7 +5628,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
           Object.assign(state, { pattern: presetPattern({ steps: p.drums }), kit: p.kit, bpm: Math.min(BPM_MAX, Math.max(BPM_MIN, p.bpm)), swing: p.swing, mutes: {}, preset: null, key: p.key, mode: p.mode });
         Object.assign(state, { chords: p.chords.deg.slice(0, BARS), color: p.chords.color, inst: p.chords.inst, cpat: p.chords.cpat });
         state.bass = { r: row16(p.bass.r), f: row16(p.bass.f), o: row16(p.bass.o) }; state.bassSound = p.bassSound;
-        state.mel = { pat: melPat(MEL_PATS.find(x => x.id === p.mel.pat) || MEL_PATS[0]), oct: 1, inst: p.mel.inst };
+        state.mel = { pat: p.mel.rows ? melRows(p.mel.rows) : melPat(MEL_PATS.find(x => x.id === p.mel.pat) || MEL_PATS[0]), oct: [0, 1, 2].includes(p.mel.oct) ? p.mel.oct : 1, inst: p.mel.inst }; // rows: la melodía retocada en el pad
         Object.assign(state.on, { chords: p.chordsOn, bass: p.bassOn, mel: p.melOn, acid: false });
         selSlot = null; keepCanTempo();
       });
