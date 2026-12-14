@@ -9,7 +9,7 @@
     { id: 'm', name: 'Melodía', code: 'MEL', color: '#FFE45C' },
   ];
   const PARTS = ['A', 'B', 'C', 'D'], BAR_OPTS = [0, 1, 2, 4, 8], MAX_EV = 800, FREE_MAX = 90, VOL_MIN = 0.1, VOL_MAX = 1.5;
-  const SLIDES = ['glide', 'step', 'no'], SLIDE_NAME = { glide: 'Continua', step: 'A saltos', no: 'No' }, GLIDE_TC = 0.045; // al deslizar el dedo de un pad a otro
+  const SLIDES = ['glide', 'step', 'no'], SLIDE_NAME = { glide: 'Continua', step: 'A saltos', no: 'No' }, GLIDE_TC = 0.045, HOLD = 30; // al deslizar el dedo de un pad a otro
   const DRUMS = ['p3', 'p2', 'hato', 'hatc', 'p1', 'clap', 'snare', 'kick'];
   const COLORS = ['Tríadas', 'Séptimas', 'Novenas'], OCT_B = ['Grave', 'Media'], OCT_M = ['Grave', 'Media', 'Aguda'];
   const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -252,7 +252,7 @@
     A.whenRunning(() => {
       const now = A.ctx.currentTime, ev = padEv(h.el);
       h.t = h.born = now; h.first = ev;
-      h.voices = sound(ev, now, ev.t === 'd' ? 0 : 8).filter(Boolean);
+      h.voices = sound(ev, now, ev.t === 'd' ? 0 : HOLD).filter(Boolean);
       if (!held.has(e.pointerId)) { h.voices.forEach(v => A.release(v, 0.25)); h.voices = []; } // el dedo ya se levantó
       recLive(h, ev, now);
       if (!run && !free) draw();
@@ -267,7 +267,7 @@
     if (!el || el === h.el || el.parentNode !== $('m-pads')) return;
     const now = A.ctx.currentTime, ev = padEv(el);
     const fades = man.track === 'c' ? !A.INST[man.inst].sus : man.track === 'm' ? !A.INST[man.mel].sus : man.bass === 'upright'; // sonidos que se apagan solos (piano, guitarra, contrabajo…)
-    if (man.slide === 'glide' && h.voices.some(v => !v.done) && now - h.born < (fades ? 2.5 : 7.4)) { // las voces siguen vivas: se deslizan
+    if (man.slide === 'glide' && h.voices.some(v => !v.done) && now - h.born < (fades ? 2.5 : HOLD - 0.6)) { // las voces siguen vivas: se deslizan
       A.bend(h.voices, centsTo(h.first, ev), now, GLIDE_TC);
       if (h.ev) ev.g = 1;
       endEv(h, now, true);
@@ -275,7 +275,7 @@
       h.voices.forEach(v => A.release(v, 0.06));
       endEv(h, now);
       h.first = ev; h.born = now;
-      h.voices = sound(ev, now, 8).filter(Boolean);
+      h.voices = sound(ev, now, HOLD).filter(Boolean);
     }
     h.t = now;
     recLive(h, ev, now);

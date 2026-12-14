@@ -1166,7 +1166,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     upright: { name: 'Contrabajo', set: 'upright', gain: 0.95, notes: [[30, -6], [33, 5], [36, 12], [39, -12], [42, -3], [45, 22], [48, -6], [51, 9]] },
     sub: { name: 'Sub 808', gain: 0.42 },
     synthbass: { name: 'Synth', set: 'synthbass', gain: 0.6, notes: [[36, 7]] },
-    reese: { name: 'Reese', set: 'reese', gain: 0.6, notes: [[28, 0], [35, 0], [42, 0]] },
+    reese: { name: 'Reese', set: 'reese', sus: true, gain: 0.6, notes: [[28, 0], [35, 0], [42, 0]] },
     own: { name: 'Mi bajo', set: 'own', own: true, gain: 0.85, notes: [[0, -3600]] }, // el que grabas tú; solo sale en la lista si existe
   };
   const BASS_ORDER = ['upright', 'sub', 'synthbass', 'reese'];
@@ -1701,7 +1701,34 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     while (i < d.length && (d[i] < 0 ? -d[i] : d[i]) <= thr) i++;
     return Math.max(0, i / buf.sampleRate - 0.001);
   }
-  function loadSet(name, files) {
+  // Notas largas: a los sonidos que se sostienen (flauta, ocarina, violín…) se les prepara un bucle sin costura en la parte estable,
+  // para que la grabación no se acabe mientras dura la nota, tampoco si se sube de altura deslizando
+  function mkLoop(buf) {
+    const sr = buf.sampleRate, n = buf.length;
+    if (n < sr * 1.6) return null;
+    const d = buf.getChannelData(0), x = Math.round(0.09 * sr), b = Math.round(n - 0.55 * sr), W = 2048; // el bucle acaba antes del fundido final
+    const a0 = Math.round(Math.max(0.45 * sr, n * 0.3)), span = Math.round(sr / 55);
+    let a = a0, best = -Infinity, eu = 0;
+    for (let i = 0; i < W; i++) eu += d[b - W + i] * d[b - W + i];
+    for (let lag = 0; lag < span; lag++) { // dónde empezar para que la onda case con la del final
+      let c = 0, e = 0;
+      for (let i = 0; i < W; i++) { const v = d[a0 + lag - W + i]; c += d[b - W + i] * v; e += v * v; }
+      c /= Math.sqrt(e + 1e-9);
+      if (c > best) { best = c; a = a0 + lag; }
+    }
+    const corr = Math.min(1, Math.max(0, best / Math.sqrt(eu + 1e-9))); // cuánto se parecen los dos trozos: decide la forma del fundido
+    const out = ctx.createBuffer(buf.numberOfChannels, b, sr);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const src = buf.getChannelData(ch), o = out.getChannelData(ch);
+      o.set(src.subarray(0, b));
+      for (let i = 0; i < x; i++) {
+        const k = i / x, g = 1 / Math.sqrt((1 - k) * (1 - k) + k * k + 2 * corr * k * (1 - k)); // sin bajón de volumen en la costura
+        o[b - x + i] = (src[b - x + i] * (1 - k) + src[a - x + i] * k) * g;
+      }
+    }
+    return { buf: out, a: a / sr, b: b / sr };
+  }
+  function loadSet(name, files, loop) {
     if (sets[name]) return sets[name].promise;
     if (!ensureCtx()) return Promise.resolve();
     const s = sets[name] = { status: 'loading', bufs: {} };
@@ -1709,7 +1736,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       fetch('samples/' + f + '.mp3')
         .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
         .then(decode)
-        .then(buf => { s.bufs[k] = { buf, off: onset(buf) }; })
+        .then(buf => { const lp = loop ? mkLoop(buf) : null; s.bufs[k] = { buf: lp ? lp.buf : buf, off: onset(buf), loop: lp }; })
     )).then(() => { s.status = 'ready'; }, () => { delete sets[name]; loadFailed = true; })
       .then(() => { setHint(); });
     setHint();
@@ -1723,11 +1750,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (!KITS[kit].sampled) return Promise.resolve();
     return loadSet('kit:' + kit, Object.fromEntries(SLOTS.map(s => [s, kit + '-' + s])));
   }
-  const loadInst = id => (INST[id].synth ? Promise.resolve() : loadSet('inst:' + id, Object.fromEntries(INST[id].notes.map(n => [n[0], id + '-' + n[0]]))));
+  const loadInst = id => (INST[id].synth ? Promise.resolve() : loadSet('inst:' + id, Object.fromEntries(INST[id].notes.map(n => [n[0], id + '-' + n[0]])), !!INST[id].sus));
   function loadBass(id) {
     const b = BASS_SOUNDS[id];
     if (b.own) return Promise.resolve();
-    return b.set ? loadSet('bass:' + id, Object.fromEntries(b.notes.map(n => [n[0], b.set + '-' + n[0]]))) : Promise.resolve();
+    return b.set ? loadSet('bass:' + id, Object.fromEntries(b.notes.map(n => [n[0], b.set + '-' + n[0]])), !!b.sus) : Promise.resolve();
   }
   const loadVinyl = () => loadSet('vinyl', { loop: 'vinyl' });
   function loadCurrent() {
@@ -1792,6 +1819,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = e.buf;
     src.playbackRate.value = Math.pow(2, (midi - best[0] + best[1] / 100) / 12);
+    if (e.loop) { src.loop = true; src.loopStart = e.loop.a; src.loopEnd = e.loop.b; }
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(gain, t + 0.004);
     g.gain.setTargetAtTime(0, t + dur, rel);
