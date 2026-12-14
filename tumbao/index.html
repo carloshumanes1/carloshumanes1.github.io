@@ -252,6 +252,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .cell:first-child { background: var(--cell-beat); }
 .cell.now { background: color-mix(in srgb, var(--ink) 28%, var(--cell)); }
 .cell.on { background: var(--c); }
+.cell.ghost:not(.on) { background-image: radial-gradient(circle, var(--c) 0 2.6px, transparent 3.2px); } /* aquí suena algo de otro kit */
+.chips button.layer { border-style: dashed; background: var(--surface); }
 .cell.on.now { box-shadow: inset 0 0 0 2px var(--ink); }
 
 /* Rueda de acordes */
@@ -769,7 +771,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         <li>Kit Hard techno: bombo y rumble sintetizados aquí; el resto, samples de Sonic Pi y VCSL saturados. El ácido es un sinte hecho en el navegador.</li>
         <li>Baterías, tabla, bajo synth y vinilo: samples de <a href="https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples">Sonic Pi</a> (freesound.org), dominio público CC0.</li>
         <li>Orquesta, pizzicato, violín, trompeta y la percusión de los kits Latino y Orquesta: <a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 Community Edition</a> de Versilian Studios, CC0. Saxo, marimba y kalimba: VCSL, CC0. Guitarra y las voces de los kits Drum &amp; bass y Voces: Emilyguitar y 272 Merry Orks de <a href="https://github.com/sfzinstruments">Karoryfer Samples</a>, CC0.</li>
-        <li>Supersaw, pluck, 8 bits, campana FM, coro, bajo reese y los kits 808 y 8 bits: sintetizados para Tumbao.</li>
+        <li>Supersaw, pluck, 8 bits, campana FM, coro, bajo reese y los kits 808, 8 bits y Rumble: sintetizados para Tumbao.</li>
         <li>Flauta dulce, ocarina, campanas (glockenspiel), arpa, órgano, piano, piano FM, vibráfono, palmas, aro, shaker, pandereta, cajón, darbuka, bongó, conga, charles, yunque, tambor de freno, carraca y vibraslap: <a href="https://github.com/sgossner/VCSL">VCSL</a> de Versilian Studios, CC0.</li>
         <li>Contrabajo: <a href="https://github.com/sfzinstruments/karoryfer.meatbass">Meatbass</a> de Karoryfer Samples, CC0.</li>
         <li>Wurlitzer EP200: samples de <a href="http://www.sullivang.net/">Greg Sullivan</a>, licencia <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Recortados, alargados en bucle y convertidos a MP3.</li>
@@ -1008,6 +1010,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     house: { name: 'House', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM', 'house'], snare: ['Caja', 'CAJ'], clap: ['Clap', 'CLP'], p1: ['Aro', 'ARO'], p2: ['Shaker', 'SHK'], p3: ['Ride', 'RID'] }, HH) },
     techno: { name: 'Techno', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM', 'techno'], snare: ['Caja', 'CAJ'], clap: ['Clap', 'CLP'], p1: ['Blip', 'BLP'], p2: ['Tom', 'TOM'], p3: ['Metal', 'MET'] }, HH) },
     hard: { name: 'Hard techno', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM', 'duro'], snare: ['Caja', 'CAJ'], clap: ['Clap', 'CLP'], p1: ['Ride', 'RID'], p2: ['Rumble', 'RUM'], p3: ['Crash', 'CRA'] }, HH) },
+    rumble: { name: 'Rumble', sampled: true, gain: { snare: 1, p1: 0.95, p2: 0.9, p3: 0.85 }, slots: Object.assign({ kick: ['Bombo', 'BOM', 'rumble'], snare: ['Bombo', 'DUR', 'duro'], clap: ['Clap', 'CLP'], p1: ['Bombo', 'SEC', 'seco'], p2: ['Rumble', 'RUM', 'solo'], p3: ['Rumble', 'RLG', 'largo'] }, HH) },
     break: { name: 'Break', sampled: true, slots: Object.assign({ kick: ['Bombo', 'BOM', 'acústico'], snare: ['Caja', 'CAJ', 'sucia'], clap: ['Fantasma', 'FAN'], p1: ['Ride', 'RID'], p2: ['Tom', 'TOM'], p3: ['Crash', 'CRA'] }, HH) },
     cajon: { name: 'Cajón', sampled: true, slots: { kick: ['Grave', 'GRV'], snare: ['Agudo', 'AGU'], clap: ['Palma', 'PAL'], hatc: ['Cabasa', 'CAB'], hato: ['Pandereta', 'PAN'], p1: ['Toque', 'TOQ'], p2: ['Claves', 'CLV'], p3: ['Madera', 'MAD'] } },
     tabla: { name: 'Tabla', sampled: true, slots: { kick: ['Ghe', 'GHE'], snare: ['Na', 'NA'], clap: ['Te', 'TE'], hatc: ['Ke', 'KE'], hato: ['Tun', 'TUN'], p1: ['Tas', 'TAS'], p2: ['Ghe', 'GH2', 'largo'], p3: ['Dhec', 'DHE'] } },
@@ -1022,7 +1025,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     synth: { name: 'Sintes', sampled: false, slots: Object.assign({ kick: ['Bombo', 'BOM'], snare: ['Caja', 'CAJ'], clap: ['Palmas', 'PAL'], p1: ['Clave', 'CLV'], p2: ['Conga', 'CON'], p3: ['Cencerro', 'CEN'] }, HH) },
   };
   // Las listas para elegir sonido, por familias
-  const KIT_GROUPS = [['Urbanos y electrónicos', ['boom', 'trap', 'lofi', 'house', 'techno', 'hard', 'dnb', 'e808', 'chip', 'synth']], ['Orgánicos', ['break', 'cajon', 'tabla', 'darbuka', 'latino', 'orquesta']], ['Voces y raros', ['voces', 'chatarra']], ['Tuyo', ['mio']]];
+  const KIT_GROUPS = [['Urbanos y electrónicos', ['boom', 'trap', 'lofi', 'house', 'techno', 'hard', 'rumble', 'dnb', 'e808', 'chip', 'synth']], ['Orgánicos', ['break', 'cajon', 'tabla', 'darbuka', 'latino', 'orquesta']], ['Voces y raros', ['voces', 'chatarra']], ['Tuyo', ['mio']]];
   const KIT_ORDER = [].concat(...KIT_GROUPS.map(g => g[1]));
   // «Grabaciones»: el kit donde viven tus sonidos. Los demás kits no cambian nunca; aquí, el pad que aún no tiene grabación suena como el kit de base
   KITS.mio = { name: 'Grabaciones', sampled: true, own: true, slots: {} };
@@ -1043,6 +1046,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       steps: { kick: [0, 4, 8, 12], clap: [4, 12], hato: [2, 6, 10, 14], hatc: ODDS, p1: [3, 9, 14], p2: [11] } },
     { id: 'hard', name: 'Hard techno', kit: 'hard', bpm: 150, swing: 0,
       steps: { kick: [0, 4, 8, 12], clap: [4, 12], hato: [2, 6, 10, 14], hatc: ODDS, p2: [2, 3, 6, 7, 10, 11, 14, 15] } },
+    { id: 'rumble', name: 'Rumble', kit: 'rumble', bpm: 136, swing: 0, steps: { kick: [0, 4, 8, 12], clap: [4, 12], hato: [2, 6, 10, 14], hatc: ODDS } },
     { id: 'dnb', name: 'Drum & bass', kit: 'dnb', bpm: 174, swing: 0, steps: { kick: [0, 10], snare: [4, 12], clap: [7, 15], hatc: EVENS } },
     { id: 'break', name: 'Breakbeat', kit: 'break', bpm: 136, swing: 0,
       steps: { kick: [0, 2, 10, 11], snare: [4, 12], clap: [7, 9, 15], hatc: EVENS } },
@@ -1346,13 +1350,16 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   const NSLOTS = 8;
   const boolRows = (src, keys) => Object.fromEntries(keys.map(k => [k, row16().map((_, i) => !!(src && Array.isArray(src[k]) && src[k][i]))]));
+  // Capas de batería: lo hecho con otros kits, que sigue sonando con el suyo mientras se edita el de ahora
+  const cleanLayers = a => (Array.isArray(a) ? a.slice(0, 8) : []).filter(x => x && typeof x === 'object' && KITS[x.kit])
+    .map(x => ({ kit: x.kit, pattern: boolRows(x.pattern, SLOTS), mutes: Object.fromEntries(SLOTS.filter(k => x.mutes && x.mutes[k]).map(k => [k, true])) }));
   const emptyBank = () => ({ bank: Object.fromEntries(TYPES.map(t => [t, new Array(NSLOTS).fill(null)])), slot: Object.fromEntries(TYPES.map(t => [t, 0])) });
   function sanitizeBank(raw) { // los patrones numerados: ocho por pestaña
     const out = emptyBank();
     if (!raw || !raw.bank || typeof raw.bank !== 'object') return out;
     const int = (n, lo, hi, d) => (Number.isInteger(n) && n >= lo && n <= hi ? n : d);
     const mk = {
-      d: x => ({ kit: KITS[x.kit] ? x.kit : 'boom', pattern: boolRows(x.pattern, SLOTS), mutes: Object.fromEntries(SLOTS.filter(k => x.mutes && x.mutes[k]).map(k => [k, true])), preset: PRESETS.some(p => p.id === x.preset) ? x.preset : null }),
+      d: x => ({ kit: KITS[x.kit] ? x.kit : 'boom', pattern: boolRows(x.pattern, SLOTS), mutes: Object.fromEntries(SLOTS.filter(k => x.mutes && x.mutes[k]).map(k => [k, true])), preset: PRESETS.some(p => p.id === x.preset) ? x.preset : null, layers: cleanLayers(x.layers) }),
       c: x => ({ chords: [0, 1, 2, 3].map(i => (Array.isArray(x.chords) ? int(x.chords[i], 0, 6, null) : null)), color: int(x.color, 0, 2, 1), inst: INST[x.inst] ? x.inst : 'wurli', cpat: int(x.cpat, 0, CPATS.length - 1, 0) }),
       b: x => ({ bass: boolRows(x.bass, ['r', 'f', 'o']), bassSound: BASS_SOUNDS[x.bassSound] ? x.bassSound : 'upright' }),
       a: x => ({ pat: acidRows(x.pat), oct: int(x.oct, 0, 2, 1) }),
@@ -1365,7 +1372,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     return out;
   }
-  const emptyTema = () => ({ clips: { d: [], c: [], b: [], m: [], a: [] }, lanes: Object.fromEntries(TLANES.map(L => [L.id, []])), ov: Object.fromEntries(TLANES.map(L => [L.id, {}])), mute: {}, sec: [] });
+  const emptyTema = () => ({ clips: { d: [], c: [], b: [], m: [], a: [] }, lanes: Object.fromEntries(TLANES.map(L => [L.id, []])), ov: Object.fromEntries(TLANES.map(L => [L.id, {}])), mute: {}, sec: [], kb: {} }); // kb: el tono que se queda cada compás ya hecho cuando el tema cambia de tono
   function sanitizeTema(t) {
     const out = emptyTema();
     if (!t || typeof t !== 'object' || !t.clips || !t.lanes) return out;
@@ -1374,7 +1381,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const rows = (src, keys) => Object.fromEntries(keys.map(k => [k, row16().map((_, i) => !!(src && Array.isArray(src[k]) && src[k][i]))]));
     const harm = c => ({ key: int(c.key, 0, 11, 9), mode: c.mode === 'maj' ? 'maj' : 'min', chords: [0, 1, 2, 3].map(i => (Array.isArray(c.chords) ? int(c.chords[i], 0, 6, null) : null)) });
     const ref = c => (Number.isInteger(c.ref) && c.ref >= 0 && c.ref < NSLOTS ? { ref: c.ref } : null); // patrón numerado
-    out.clips.d = list(t.clips.d).map(c => ref(c) || { kit: KITS[c.kit] ? c.kit : 'boom', pattern: rows(c.pattern, SLOTS) });
+    out.clips.d = list(t.clips.d).map(c => ref(c) || Object.assign({ kit: KITS[c.kit] ? c.kit : 'boom', pattern: rows(c.pattern, SLOTS) }, Array.isArray(c.layers) && c.layers.length ? { layers: cleanLayers(c.layers) } : {}));
     out.clips.c = list(t.clips.c).map(c => ref(c) || Object.assign(harm(c), { color: int(c.color, 0, 2, 1), inst: INST[c.inst] ? c.inst : 'wurli', cpat: int(c.cpat, 0, CPATS.length - 1, 0) }));
     out.clips.a = list(t.clips.a).map(c => ref(c) || { key: int(c.key, 0, 11, 9), mode: c.mode === 'maj' ? 'maj' : 'min', oct: int(c.oct, 0, 2, 1), pat: acidRows(c.pat) });
     out.clips.m = list(t.clips.m).map(c => ref(c) || Object.assign({ key: int(c.key, 0, 11, 9), mode: c.mode === 'maj' ? 'maj' : 'min' }, sanitizeMel(c)));
@@ -1392,6 +1399,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         out.ov[L.id][bar] = L.type === 'd' ? rows(o, L.slots) : L.type === 'a' ? acidRows(o) : L.type === 'm' ? melRows(o) : L.type === 'b' ? rows(o, ['r', 'f', 'o']) : { deg: int(o.deg, 0, 6, null), alt: !!o.alt };
       }
     }
+    if (t.kb && typeof t.kb === 'object') for (const k of Object.keys(t.kb)) {
+      const b = +k, v = t.kb[k];
+      if (Number.isInteger(b) && b >= 0 && b < MAX_BARS && Array.isArray(v)) out.kb[b] = [int(v[0], 0, 11, 9), v[1] === 'maj' ? 'maj' : 'min'];
+    }
     if (Array.isArray(t.sec)) out.sec = t.sec.slice(0, 48) // las secciones de la canción: intro, verso, estribillo…
       .filter(x => x && Number.isInteger(x.b) && x.b >= 0 && x.b < MAX_BARS && Number.isInteger(x.len) && x.len > 0 && typeof x.n === 'string')
       .map(x => ({ b: x.b, len: Math.min(x.len, MAX_BARS - x.b), n: x.n.slice(0, 18), r: SEC_COLOR[x.r] ? x.r : 'verso' })).sort((a, b) => a.b - b.b);
@@ -1401,7 +1412,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const p = PRESETS[0];
     return {
       v: 2, bpm: p.bpm, swing: p.swing, rec: false, tab: 'drums',
-      kit: p.kit, pattern: presetPattern(p), mutes: {}, preset: p.id,
+      kit: p.kit, pattern: presetPattern(p), mutes: {}, preset: p.id, layers: [], kitAdd: true,
       key: 9, mode: 'min', chords: [0, 5, 2, 6], color: 1, inst: 'wurli', cpat: 0,
       bassSound: 'upright', bass: { r: row16([0, 10]), f: row16(), o: row16([7]) },
       on: { chords: true, bass: true, acid: true, mel: true },
@@ -1422,6 +1433,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const s = d;
     const src = raw.pattern;
     const alias = raw.v === 2 ? {} : { p1: 'clave', p2: 'conga', p3: 'bell' }; // versión anterior
+    s.layers = cleanLayers(raw.layers).filter(l => l.kit !== raw.kit); s.kitAdd = raw.kitAdd !== false;
     s.pattern = emptyPattern();
     for (const slot of SLOTS) {
       const a = src[slot] || src[alias[slot]];
@@ -1453,7 +1465,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         (e.k === 'c' && num(e.low) && Array.isArray(e.up) && e.up.every(num)) ||
         (e.k === 'b' && num(e.m)) ||
         (e.k === 'g' && GLIDE[e.s] && Array.isArray(e.pts) && e.pts.length > 0 && e.pts.length <= 3000 && e.pts.every(q => Array.isArray(q) && q.length === 3 && q.every(num)))));
-      s.song.ev.forEach(e => { if (e.k !== 'd' && !num(e.d)) e.d = 4; });
+      s.song.ev.forEach(e => { if (e.k !== 'd' && !num(e.d)) e.d = 4; if (e.k === 'd' && e.kit !== undefined && !KITS[e.kit]) delete e.kit; });
       const m = raw.song.mute || {};
       s.song.mute = { d: !!m.d, c: !!m.c, b: !!m.b, g: !!m.g };
       s.song.quant = [0, 1, 2].includes(raw.song.quant) ? raw.song.quant : 1;
@@ -1719,15 +1731,16 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   const loadVinyl = () => loadSet('vinyl', { loop: 'vinyl' });
   function loadCurrent() {
-    loadKit(state.kit); loadInst(state.inst); loadInst(state.mel.inst); loadBass(state.bassSound);
+    loadKit(state.kit); (state.layers || []).forEach(l => loadKit(l.kit)); loadInst(state.inst); loadInst(state.mel.inst); loadBass(state.bassSound);
     if (state.mix.vinylOn) loadVinyl();
     loadTemaSets();
   }
   function loadTemaSets() { // kits y sonidos que usan los clips del tema
     const c = state.tema.clips;
-    c.d.forEach(x => { if (x.kit) loadKit(x.kit); }); c.c.forEach(x => { if (x.inst) loadInst(x.inst); }); c.b.forEach(x => { if (x.bassSound) loadBass(x.bassSound); });
+    const lk = x => (x.layers || []).forEach(l => loadKit(l.kit));
+    c.d.forEach(x => { if (x.kit) { loadKit(x.kit); lk(x); } }); new Set(state.song.ev.map(e => e.kit).filter(Boolean)).forEach(k => loadKit(k)); c.c.forEach(x => { if (x.inst) loadInst(x.inst); }); c.b.forEach(x => { if (x.bassSound) loadBass(x.bassSound); });
     const k = state.bank; // y los de los patrones numerados
-    k.d.forEach(x => { if (x) loadKit(x.kit); }); k.c.forEach(x => { if (x) loadInst(x.inst); }); k.b.forEach(x => { if (x) loadBass(x.bassSound); });
+    k.d.forEach(x => { if (x) { loadKit(x.kit); lk(x); } }); k.c.forEach(x => { if (x) loadInst(x.inst); }); k.b.forEach(x => { if (x) loadBass(x.bassSound); });
     k.m.forEach(x => { if (x) loadInst(x.inst); }); c.m.forEach(x => { if (x.inst) loadInst(x.inst); });
   }
 
@@ -2102,7 +2115,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (job !== canJob || state.can !== want) return;
       canGrid = g;
       if (how !== 'keep') want.shift = g.shift;
-      if (how === 'fresh') { state.key = g.key; state.mode = g.mode; }
+      if (how === 'fresh') keyChange(() => { state.key = g.key; state.mode = g.mode; });
       canArr = SongScan.arrange(g, want.shift, state.key, state.mode);
       keepCanTempo();
       canBusy = '';
@@ -2202,6 +2215,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     withUndo('Mi versión de «' + c.name + '»: acordes y bajo en ' + nb + ' compases, melodía en ' + nm + '. La canción sigue de fondo: bájala en Mezcla para oír solo la versión.', () => {
       const T = state.tema, none = () => new Array(NSLOTS).fill(null);
       for (const id of ['c', 'b', 'm']) { T.lanes[id] = []; T.ov[id] = {}; }
+      T.kb = {};
       compactTema();
       if (firstB >= 0) {
         const cnt = {};
@@ -2352,7 +2366,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const e = sets[name].bufs[slot];
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = e.buf;
-    g.gain.value = SLOT_GAIN[slot];
+    g.gain.value = (KITS[kit].gain && KITS[kit].gain[slot]) || SLOT_GAIN[slot];
     src.connect(g).connect(via(drumBus));
     if (slot === 'hatc' || slot === 'hato') { chokeHat(t); if (slot === 'hato') openHatGain = g; }
     src.start(t, e.off);
@@ -2510,6 +2524,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (suppress[slot] !== undefined && Math.abs(suppress[slot] - t) < 0.002) continue;
       playDrum(slot, t);
     }
+    if (!only || only === 'd') for (const ly of state.layers) for (const slot of SLOTS) if (ly.pattern[slot][st] && !ly.mutes[slot]) playDrum(slot, t, ly.kit); // lo hecho con otros kits
     if (state.on.acid && (!only || only === 'a')) acidStep(acidCfg(), st, t, sd);
     if (state.on.mel && (!only || only === 'm')) melStep(melCfg(), st, t, sd);
     const deg = state.chords[bar];
@@ -2524,8 +2539,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (vi === null || vi === undefined) return null;
     const raw = T.clips[L.type][vi];
     if (!raw) return null;
-    const isRef = raw.ref !== undefined, clip = isRef ? clipOf(L.type, raw.ref) : raw;
+    const isRef = raw.ref !== undefined;
+    let clip = isRef ? clipOf(L.type, raw.ref) : raw;
     if (!clip) return null; // número sin patrón todavía: silencio
+    const kb = isRef && L.type !== 'd' && T.kb ? T.kb[bar] : null; // este compás se quedó en su tono cuando el tema cambió a otro
+    const clip0 = clip;
+    if (kb) clip = Object.assign({}, clip0, { key: kb[0], mode: kb[1] });
     const ov = T.ov[L.id][bar];
     if (L.type === 'd') return { clip, pattern: ov ? Object.assign({}, clip.pattern, ov) : clip.pattern };
     if (L.type === 'a' || L.type === 'm') return { clip, cfg: ov ? Object.assign({}, clip, { pat: ov }) : clip };
@@ -2540,13 +2559,44 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (L.type === 'b' && ov) cfg = Object.assign({}, cfg, { bass: ov });
     return { clip, deg, cfg, base };
   }
+  // Tono por compás: al cambiar de tono, los compases ya hechos del tema se apuntan el que tenían y no se mueven. Así una canción puede cambiar de tono.
+  const PITCHED = ['c', 'b', 'm', 'a'];
+  const barPitched = b => PITCHED.some(id => { const v = state.tema.lanes[id][b]; return v !== null && v !== undefined; });
+  function holdKeys(k0, m0) {
+    const T = state.tema;
+    let n = 0;
+    if (!T.kb) T.kb = {};
+    for (const b of Object.keys(T.kb)) if (!barPitched(+b)) delete T.kb[b];
+    for (let b = 0, end = temaEndBar(); b < end; b++) if (!T.kb[b] && barPitched(b)) { T.kb[b] = [k0, m0]; n++; }
+    return n;
+  }
+  function keyChange(fn) { // cualquier cambio de tono pasa por aquí; devuelve cuántos compases se han quedado en el de antes
+    const k0 = state.key, m0 = state.mode;
+    fn();
+    return state.key === k0 && state.mode === m0 ? 0 : holdKeys(k0, m0);
+  }
+  const keyText = (k, m) => noteName(k, { key: k, mode: m }) + (m === 'min' ? ' menor' : ' mayor');
+  let keyFrom = null; // de qué tono viene el tema, mientras dura el aviso
+  function keyNote(n, k0, m0) {
+    if (n > 0) keyFrom = keyText(k0, m0);
+    if (!keyFrom) return;
+    const from = keyFrom;
+    setHintAct('Lo que ya está en el tema se queda en ' + from + '. Lo que hagas ahora sonará en ' + keyText(state.key, state.mode) + '.', 'Cambiar todo', () => {
+      withUndo('Todo el tema pasado a ' + keyText(state.key, state.mode) + '.', () => { state.tema.kb = {}; });
+    }, () => { keyFrom = null; });
+    keyFrom = from;
+  }
   function temaStep(n, t) {
     const bar = Math.floor(n / STEPS), st = n % STEPS, sd = stepDur();
     for (const L of TLANES) {
       if (solo ? solo !== L.id : state.tema.mute[L.id]) continue;
       const x = temaBar(L, bar);
       if (!x) continue;
-      if (L.type === 'd') { for (const slot of L.slots) if (x.pattern[slot][st]) playDrum(slot, t, x.clip.kit); continue; }
+      if (L.type === 'd') {
+        for (const slot of L.slots) if (x.pattern[slot][st]) playDrum(slot, t, x.clip.kit);
+        if (x.clip.layers) for (const ly of x.clip.layers) for (const slot of L.slots) if (ly.pattern[slot][st] && !(ly.mutes && ly.mutes[slot])) playDrum(slot, t, ly.kit);
+        continue;
+      }
       if (L.type === 'a') { acidStep(x.cfg, st, t, sd); continue; }
       if (L.type === 'm') { melStep(x.cfg, st, t, sd); continue; }
       if (x.deg === null) continue;
@@ -2632,7 +2682,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         if (qp < n || qp >= n + 1 || mute[ev.k] || (solo && solo !== 'dir') || (recPass && ev.take === takeId)) continue;
         const when = q && ev.k !== 'g' ? t : raw + (qp - n) * sd;
         if (ev.k === 'g') playGlide(ev, when, sd);
-        else if (ev.k === 'd') playDrum(ev.s, when);
+        else if (ev.k === 'd') playDrum(ev.s, when, ev.kit); // cada golpe grabado, con el kit con el que se tocó
         else if (ev.k === 'c') playVoicing({ low: ev.low, upper: ev.up }, when, clampN(ev.d * sd - 0.03, 0.08, 8));
         else bassNote(ev.m, when, clampN(ev.d * sd - 0.015, 0.08, 4));
       }
@@ -2738,7 +2788,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     flashPad(slot);
     whenRunning(() => {
       playDrum(slot, ctx.currentTime);
-      if (playing && engine === 'song') recEvent({ k: 'd', s: slot });
+      if (playing && engine === 'song') recEvent({ k: 'd', s: slot, kit: state.kit });
       else if (playing && state.rec) recordHit(slot);
     }, () => playDrum(slot, ctx.currentTime));
   }
@@ -3017,7 +3067,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('kit-val').textContent = kit.name;
     for (const slot of SLOTS) {
       const k = kit.slots[slot], label = slotLabel(slot);
-      for (let s = 0; s < STEPS; s++) drumGrid.renderCell(slot, s, label);
+      for (let s = 0; s < STEPS; s++) { drumGrid.renderCell(slot, s, label); drumGrid.cells[slot][s].classList.toggle('ghost', state.layers.some(l => l.pattern[slot][s] && !l.mutes[slot])); }
       const muted = !!state.mutes[slot];
       drumGrid.rows[slot].classList.toggle('muted', muted);
       drumGrid.labs[slot].textContent = k[1];
@@ -3031,6 +3081,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     $('presets').querySelectorAll('button[data-p]').forEach(b =>
       b.setAttribute('aria-pressed', b.dataset.p === state.preset ? 'true' : 'false'));
+    $('presets').querySelectorAll('button.layer').forEach(b => b.remove());
+    let after = $('kit');
+    for (const l of state.layers) { // las otras capas: un toque y se edita esa
+      const b = document.createElement('button');
+      b.className = 'layer'; b.dataset.kit = l.kit; b.textContent = '+ ' + KITS[l.kit].name;
+      b.setAttribute('aria-label', 'Editar lo hecho con el kit ' + KITS[l.kit].name);
+      b.addEventListener('click', () => goLayer(l.kit));
+      after.after(b); after = b;
+    }
   }
   function renderChords() {
     $('key-val').textContent = keyLabel();
@@ -3338,7 +3397,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const bars = temaBars(), w = bars * TCW, liveY = TLANES.length * (TLH + TGAP), vozY = liveY + 16, h = vozY + 14;
     const dpr = Math.min(3, window.devicePixelRatio || 1, 8192 / w);
     const cv = $('tema-canvas'), rl = $('tema-ruler');
-    const sec = state.tema.sec, rh = sec.length ? 30 : 16, ry = rh - 16; // con secciones, la regla crece para nombrarlas
+    const sec = state.tema.sec, kbs = state.tema.kb || {}, kh = Object.keys(kbs).length ? 11 : 0; // con cambios de tono, una línea más para verlos
+    const rh = (sec.length ? 30 : 16) + kh, ry = rh - kh - 16; // con secciones, la regla crece para nombrarlas
     if (temaDrawn !== bars || cv.width !== Math.round(w * dpr) || rl.height !== Math.round(rh * dpr)) {
       cv.width = rl.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr); rl.height = Math.round(rh * dpr);
@@ -3367,6 +3427,18 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       r.font = (b % 4 === 0 ? '700 ' : '500 ') + '9.5px sans-serif';
       r.fillStyle = b % 4 === 0 ? cInk : cMuted;
       r.fillText(String(b + 1), b * TCW + 2, ry + 8);
+    }
+    if (kh) { // el tono de cada tramo, allí donde cambia
+      let last = '';
+      r.font = '700 8.5px sans-serif';
+      for (let b = 0; b < bars; b++) {
+        if (!barPitched(b)) continue;
+        const k = kbs[b] || [state.key, state.mode], nm = noteName(k[0], { key: k[0], mode: k[1] }) + (k[1] === 'min' ? 'm' : '');
+        if (nm === last) continue;
+        last = nm;
+        r.fillStyle = '#FF6AA8'; r.fillRect(b * TCW, rh - 11, 1.5, 11);
+        r.fillStyle = cInk; r.fillText(nm, b * TCW + 4, rh - 5);
+      }
     }
     const g = cv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
@@ -3413,11 +3485,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       else { g.fillStyle = e.k === 'c' ? (DEG_COLOR[e.c] || '#B58CFF') : '#4DB5FF'; g.fillRect(x, liveY + (e.k === 'c' ? 3 : 9), Math.max(2, ((e.d || 1) / STEPS) * TCW - 1), 3); }
     }    g.globalAlpha = 1;
   }
+  const flatLayers = ls => (ls || []).map(l => ({ kit: l.kit, pattern: Object.fromEntries(SLOTS.map(sl => [sl, l.mutes && l.mutes[sl] ? row16() : l.pattern[sl].slice()])), mutes: {} })); // las filas calladas, ya vacías
   function snapshotOf(type) { // copia del patrón del editor, tal como se pega en el tema
     if (type === 'd') {
       const pattern = {};
       for (const sl of SLOTS) pattern[sl] = state.mutes[sl] ? row16() : state.pattern[sl].slice();
-      return { kit: state.kit, pattern };
+      return Object.assign({ kit: state.kit, pattern }, state.layers.length ? { layers: flatLayers(state.layers) } : {});
     }
     if (type === 'a') return { key: state.key, mode: state.mode, oct: state.acid.oct, pat: acidRows(state.acid.pat) };
     if (type === 'm') return { key: state.key, mode: state.mode, oct: state.mel.oct, inst: state.mel.inst, pat: melRows(state.mel.pat) };
@@ -3428,7 +3501,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // --- Patrones numerados: cada pestaña guarda ocho; el tema apunta al número, así que retocar un patrón lo cambia allí donde esté
   function slotSnap(type) {
     const j = x => JSON.parse(JSON.stringify(x));
-    if (type === 'd') return { kit: state.kit, pattern: j(state.pattern), mutes: j(state.mutes), preset: state.preset };
+    if (type === 'd') return { kit: state.kit, pattern: j(state.pattern), mutes: j(state.mutes), preset: state.preset, layers: j(state.layers) };
     if (type === 'c') return { chords: state.chords.slice(), color: state.color, inst: state.inst, cpat: state.cpat };
     if (type === 'b') return { bass: j(state.bass), bassSound: state.bassSound };
     if (type === 'm') return { pat: melRows(state.mel.pat), oct: state.mel.oct, inst: state.mel.inst };
@@ -3436,7 +3509,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   function applySlot(type, x) {
     const j = v => JSON.parse(JSON.stringify(v));
-    if (type === 'd') Object.assign(state, { kit: x.kit, pattern: j(x.pattern), mutes: j(x.mutes), preset: x.preset });
+    if (type === 'd') Object.assign(state, { kit: x.kit, pattern: j(x.pattern), mutes: j(x.mutes), preset: x.preset, layers: cleanLayers(x.layers).filter(l => l.kit !== x.kit) });
     else if (type === 'c') Object.assign(state, { chords: x.chords.slice(), color: x.color, inst: x.inst, cpat: x.cpat });
     else if (type === 'b') Object.assign(state, { bass: j(x.bass), bassSound: x.bassSound });
     else if (type === 'm') state.mel = { pat: j(x.pat), oct: x.oct, inst: x.inst };
@@ -3447,7 +3520,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (n === state.slot[type]) return snapshotOf(type);
     const x = state.bank[type][n];
     if (!x) return null;
-    if (type === 'd') { const pattern = {}; for (const sl of SLOTS) pattern[sl] = x.mutes[sl] ? row16() : x.pattern[sl]; return { kit: x.kit, pattern }; }
+    if (type === 'd') { const pattern = {}; for (const sl of SLOTS) pattern[sl] = x.mutes[sl] ? row16() : x.pattern[sl]; return { kit: x.kit, pattern, layers: x.layers && x.layers.length ? flatLayers(x.layers) : undefined }; }
     if (type === 'a') return { key: state.key, mode: state.mode, oct: x.oct, pat: x.pat };
     if (type === 'm') return { key: state.key, mode: state.mode, oct: x.oct, inst: x.inst, pat: x.pat };
     if (type === 'c') return { key: state.key, mode: state.mode, chords: x.chords, color: x.color, inst: x.inst, cpat: x.cpat };
@@ -3496,6 +3569,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     while (a.length <= bar) a.push(null);
     if (a[bar] !== v) delete state.tema.ov[id][bar]; // lo editado a mano se va con el compás
     a[bar] = v;
+    if (v === null && state.tema.kb && state.tema.kb[bar] && !barPitched(bar)) delete state.tema.kb[bar]; // compás vacío: ya no guarda tono
     while (a.length && a[a.length - 1] === null) a.pop();
   }
   function compactTema() { // quita variantes sin usar, así las letras no se disparan
@@ -3551,10 +3625,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (ov && (L.type === 'a' || L.type === 'm')) c.pat = JSON.parse(JSON.stringify(ov));
     withUndo(free < 0 ? 'Compás copiado encima de tu patrón de ahora (no quedan números libres).' : 'Compás copiado al patrón ' + (free + 1) + '. Píntalo donde quieras.', () => {
       if (free >= 0) switchSlot(L.type, free);
-      if (L.type === 'd') Object.assign(state, { pattern: c.pattern, kit: c.kit, mutes: {}, preset: null });
-      else if (L.type === 'c') Object.assign(state, { key: c.key, mode: c.mode, chords: c.chords, color: c.color, inst: c.inst, cpat: c.cpat });
-      else if (L.type === 'a') { Object.assign(state, { key: c.key, mode: c.mode }); Object.assign(state.acid, { pat: c.pat, oct: c.oct }); }
-      else if (L.type === 'm') { Object.assign(state, { key: c.key, mode: c.mode }); state.mel = { pat: c.pat, oct: c.oct, inst: c.inst }; }
+      if (L.type === 'd') Object.assign(state, { pattern: c.pattern, kit: c.kit, mutes: {}, preset: null, layers: cleanLayers(c.layers).filter(l => l.kit !== c.kit) });
+      else if (L.type === 'c') keyChange(() => Object.assign(state, { key: c.key, mode: c.mode, chords: c.chords, color: c.color, inst: c.inst, cpat: c.cpat }));
+      else if (L.type === 'a') { keyChange(() => Object.assign(state, { key: c.key, mode: c.mode })); Object.assign(state.acid, { pat: c.pat, oct: c.oct }); }
+      else if (L.type === 'm') { keyChange(() => Object.assign(state, { key: c.key, mode: c.mode })); state.mel = { pat: c.pat, oct: c.oct, inst: c.inst }; }
       else Object.assign(state, { bass: c.bass, bassSound: c.bassSound });
       loadCurrent();
     });
@@ -3848,7 +3922,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const ownName = id => { if (id === 'bass') return 'Bajo'; const k = KITS[state.kit === 'mio' ? ownBase() : state.kit].slots[id]; return k[0] + (k[2] ? ' ' + k[2] : ''); };
   function ownGoKit() { // lo grabado vive en «Grabaciones»: se pone ese kit, y el que había queda de base para los pads sin grabar
     if (state.kit === 'mio') return;
-    state.ownBase = state.kit; state.kit = 'mio';
+    state.ownBase = state.kit; changeKit('mio');
     loadKit('mio'); save();
   }
   const ownDur = o => (o.b - o.a) / o.sr;
@@ -4797,11 +4871,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         if (playing && state.rec) return 'Grabando: lo que toques en los pads se queda en el patrón.';
         if (playing) return 'Sonando. Toca encima o cambia pasos en vivo.';
         if (state.rec) return 'Grabación lista. Dale a Tocar y marca el ritmo en los pads.';
+        if (state.layers.length) return 'Kit ' + KITS[state.kit].name + ' para lo que añadas ahora. Lo hecho con ' + state.layers.map(l => KITS[l.kit].name).join(', ') + ' sigue sonando igual: son los puntos de la rejilla. Toca «+ ' + KITS[state.layers[state.layers.length - 1].kit].name + '» para volver a editarlo.';
         return 'Arrastra por la rejilla para pintar pasos. Doble toque en el nombre de una fila la rellena. Mantén pulsado un pad o un nombre para grabar tu propio sonido.';
     }
   }
+  let hintAct = null; // un botón propio en el aviso: { label, fn, off }
+  function setHintAct(text, label, fn, off) {
+    setHint(text);
+    hintAct = { label, fn, off };
+    paintHint();
+    undoTimer = setTimeout(() => setHint(), 9000);
+  }
   function setHint(text, withUndo) {
     if (text === undefined && undoState) return; // no pisa el aviso con Deshacer
+    if (hintAct) { const off = hintAct.off; hintAct = null; if (off) off(); }
     clearTimeout(undoTimer);
     if (!withUndo) undoState = null;
     hintText = text || defaultHint();
@@ -4821,6 +4904,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
           if (state.can) keepCanTempo(); else state.bpm = Math.round(state.bpm);
           loadCurrent(); renderAll(); save(); setHint();
         });
+        el.appendChild(b);
+      } else if (hintAct && !el.closest('[hidden]')) {
+        const b = document.createElement('button'), act = hintAct;
+        b.textContent = act.label; b.id = 'hint-act';
+        b.addEventListener('click', () => { if (hintAct === act) act.fn(); });
         el.appendChild(b);
       }
     });
@@ -4855,14 +4943,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   function loadPreset(p) {
     withUndo('Cargado: ' + p.name + ' a ' + p.bpm + ' bpm.', () => {
-      Object.assign(state, { pattern: presetPattern(p), kit: p.kit, bpm: p.bpm, swing: p.swing, mutes: {}, preset: p.id }); keepCanTempo();
+      Object.assign(state, { pattern: presetPattern(p), kit: p.kit, layers: [], bpm: p.bpm, swing: p.swing, mutes: {}, preset: p.id }); keepCanTempo(); // un ritmo de ejemplo empieza de cero, sin capas
       loadKit(p.kit);
     });
   }
-  function openPick(title, groups, names, cur, pick) { // una hoja con todos los sonidos por familias; al tocar uno se pone y se oye, y la hoja sigue abierta para probar otro
+  function openPick(title, groups, names, cur, pick, head) { // una hoja con todos los sonidos por familias; al tocar uno se pone y se oye, y la hoja sigue abierta para probar otro
     $('pick-name').textContent = title;
     const box = $('pick-list'), all = [];
     box.innerHTML = '';
+    if (head) box.appendChild(head());
     for (const [g, ids] of groups) {
       const h = document.createElement('h3'), nav = document.createElement('nav');
       h.textContent = g; nav.className = 'chips';
@@ -4876,19 +4965,57 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     openSheet('pick');
   }
+  const patHas = p => SLOTS.some(sl => p[sl].some(Boolean));
+  function switchLayer(id) { // lo hecho se queda sonando con su kit y se pasa a editar el de otro
+    if (id === state.kit || !KITS[id]) return false;
+    const old = state.kit, keep = patHas(state.pattern);
+    state.song.ev.forEach(e => { if (e.k === 'd' && !e.kit) e.kit = old; }); // lo grabado en Directo también se queda con su kit
+    if (keep) { state.layers.push({ kit: old, pattern: state.pattern, mutes: state.mutes }); if (state.layers.length > 8) state.layers.shift(); }
+    const i = state.layers.findIndex(l => l.kit === id), had = i >= 0 ? state.layers.splice(i, 1)[0] : null;
+    Object.assign(state, { kit: id, pattern: had ? had.pattern : emptyPattern(), mutes: had ? had.mutes : {}, preset: null });
+    return keep;
+  }
+  function changeKit(id) { // el mismo ritmo, con otro kit
+    const i = state.layers.findIndex(l => l.kit === id);
+    if (i >= 0) { const l = state.layers.splice(i, 1)[0]; for (const sl of SLOTS) for (let st = 0; st < STEPS; st++) if (l.pattern[sl][st] && !l.mutes[sl]) state.pattern[sl][st] = true; } // ya había una capa con ese kit: se juntan
+    state.kit = id;
+  }
+  function layerHint() { // con capas, el aviso de la pestaña ya lo cuenta
+    if (!state.layers.length || state.kit === 'mio') return false;
+    setHint();
+    return true;
+  }
+  function goLayer(id) {
+    switchLayer(id);
+    loadKit(id); renderDrums(); save();
+    if (!layerHint()) kitHint();
+  }
   function pickKit() {
+    const head = () => { // qué pasa con lo ya hecho al elegir otro kit
+      const f = document.createDocumentFragment(), h = document.createElement('h3'), nav = document.createElement('nav');
+      h.textContent = 'Al elegir otro kit'; nav.className = 'chips'; nav.id = 'kit-how';
+      for (const [on, txt] of [[true, 'Se suma: lo hecho sigue con su kit'], [false, 'Se cambia el kit de lo hecho']]) {
+        const b = document.createElement('button');
+        b.textContent = txt; b.setAttribute('aria-pressed', state.kitAdd === on ? 'true' : 'false');
+        b.addEventListener('click', () => { state.kitAdd = on; save(); nav.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); });
+        nav.appendChild(b);
+      }
+      f.appendChild(h); f.appendChild(nav);
+      return f;
+    };
     openPick('Kit de batería', KIT_GROUPS, id => KITS[id].name, state.kit, id => {
-      state.kit = id;
+      if (state.kitAdd) switchLayer(id); else changeKit(id);
       loadKit(id).then(() => { if (!playing && state.kit === id) whenRunning(() => { const t = ctx.currentTime + 0.02; playDrum('kick', t); playDrum('hatc', t + 0.16); playDrum('snare', t + 0.32); playDrum('p1', t + 0.56); }); });
-      renderDrums(); save(); kitHint();
-    });
+      renderDrums(); save();
+      if (!layerHint()) kitHint();
+    }, head);
   }
   function kitHint() {
     const n = state.kit === 'mio' ? Object.keys(ownNames()).length : -1;
     setHint(n < 0 ? undefined : n ? 'Kit «Grabaciones»: ' + (n === 1 ? 'tu sonido' : 'tus ' + n + ' sonidos') + '. Los pads sin grabar suenan como ' + KITS[ownBase()].name + '. Mantén pulsado un pad para grabar.' : 'Kit «Grabaciones»: aún vacío, suena como ' + KITS[ownBase()].name + '. Mantén pulsado un pad para grabar tu sonido.');
   }
   function nextKit() {
-    state.kit = KIT_ORDER[(KIT_ORDER.indexOf(state.kit) + 1) % KIT_ORDER.length];
+    changeKit(KIT_ORDER[(KIT_ORDER.indexOf(state.kit) + 1) % KIT_ORDER.length]);
     loadKit(state.kit);
     renderDrums(); save(); kitHint();
   }
@@ -4945,7 +5072,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     assignChord(d);
   }
   function loadProg(p) {
-    withUndo('Rueda: ' + p.name + '.', () => { state.mode = p.mode; state.chords = p.deg.slice(); selSlot = null; });
+    withUndo('Rueda: ' + p.name + '.', () => { keyChange(() => { state.mode = p.mode; }); state.chords = p.deg.slice(); selSlot = null; });
   }
   function randomProg() {
     withUndo('Rueda al azar.', () => {
@@ -4959,7 +5086,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     });
   }
   const cycle = (key, n) => { state[key] = (state[key] + 1) % n; renderChords(); save(); };
-  function setKey(k) { state.key = ((k % 12) + 12) % 12; renderChords(); save(); }
+  function setKey(k) {
+    const k0 = state.key, m0 = state.mode, n = keyChange(() => { state.key = ((k % 12) + 12) % 12; });
+    renderChords(); save(); keyNote(n, k0, m0);
+    if (n) drawTema();
+  }
 
   // --- Directo
   let liveIdx = 0;      // compás que toca el botón Armonía
@@ -5234,7 +5365,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (playing && engine === 'song') { stopCan(); startCan(); }
     });
     $('can-rel').addEventListener('click', () => { // el relativo: mismas notas, otro centro (La menor ↔ Do mayor)
-      if (state.mode === 'min') { state.key = (state.key + 3) % 12; state.mode = 'maj'; } else { state.key = (state.key + 9) % 12; state.mode = 'min'; }
+      keyChange(() => { if (state.mode === 'min') { state.key = (state.key + 3) % 12; state.mode = 'maj'; } else { state.key = (state.key + 9) % 12; state.mode = 'min'; } });
       if (canGrid) canArr = SongScan.arrange(canGrid, state.can.shift, state.key, state.mode);
       canNote = 'Tono cambiado a ' + modeLabel() + '. Para cualquier otro, cámbialo en Acordes.';
       save(); renderAll();
@@ -5338,6 +5469,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
             if (o) state.tema.ov[L.id][end + b] = JSON.parse(JSON.stringify(o));
           });
         }
+        const kb = state.tema.kb || (state.tema.kb = {});
+        for (let b = 0; b < end; b++) if (kb[b] && barPitched(end + b)) kb[end + b] = kb[b].slice();
         const take = maxTake() + 1;
         state.song.ev = state.song.ev.concat(state.song.ev.map(ev => Object.assign(JSON.parse(JSON.stringify(ev)), { p: ev.p + end * STEPS, take })));
       });
@@ -5464,7 +5597,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       save();
     });
     $('clear').addEventListener('click', () => {
-      if (state.tab === 'drums') withUndo('Batería borrada.', () => { state.pattern = emptyPattern(); state.preset = null; });
+      if (state.tab === 'drums') withUndo(state.layers.length ? 'Borrado lo del kit ' + KITS[state.kit].name + '. Sigue sonando: ' + state.layers.map(l => KITS[l.kit].name).join(', ') + '. Toca su «+» para borrarlo también.' : 'Batería borrada.', () => { state.pattern = emptyPattern(); state.preset = null; });
       else if (state.tab === 'chords') withUndo('Rueda vaciada.', () => { state.chords = [null, null, null, null]; selSlot = 0; });
       else if (state.tab === 'bass') withUndo('Bajo borrado.', () => { state.bass = { r: row16(), f: row16(), o: row16() }; });
       else if (state.tab === 'acid') withUndo('Línea de ácido borrada.', () => { state.acid.pat = acidRows(null); });
@@ -5507,7 +5640,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       setHint(n < 10 ? 'Toque ' + n + ' de 10 · ' + state.bpm + ' bpm. Sigue al pulso para afinarlo.' : 'Tempo fijado con tus últimos 10 toques: ' + state.bpm + ' bpm.');
     });
 
-    $('key-mode').addEventListener('click', () => { state.mode = state.mode === 'min' ? 'maj' : 'min'; renderChords(); save(); });
+    $('key-mode').addEventListener('click', () => {
+      const k0 = state.key, m0 = state.mode, n = keyChange(() => { state.mode = state.mode === 'min' ? 'maj' : 'min'; });
+      renderChords(); save(); keyNote(n, k0, m0);
+      if (n) drawTema();
+    });
     $('color').addEventListener('click', () => cycle('color', COLORS.length));
     $('cpat').addEventListener('click', () => cycle('cpat', CPATS.length));
     $('inst').addEventListener('click', () => openPick('Sonido de los acordes', INST_GROUPS, id => INST[id].name, state.inst, id => {
@@ -5664,7 +5801,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       setMode('normal');
       withUndo('Traído de los pads: ' + p.name + '. Dale a Tocar y edítalo a tu gusto.', () => {
         if (p.kit === 'mio' && p.base !== 'mio' && KITS[p.base]) state.ownBase = p.base;
-          Object.assign(state, { pattern: presetPattern({ steps: p.drums }), kit: p.kit, bpm: Math.min(BPM_MAX, Math.max(BPM_MIN, p.bpm)), swing: p.swing, mutes: {}, preset: null, key: p.key, mode: p.mode });
+          keyChange(() => Object.assign(state, { pattern: presetPattern({ steps: p.drums }), kit: p.kit, layers: [], bpm: Math.min(BPM_MAX, Math.max(BPM_MIN, p.bpm)), swing: p.swing, mutes: {}, preset: null, key: p.key, mode: p.mode }));
         Object.assign(state, { chords: p.chords.deg.slice(0, BARS), color: p.chords.color, inst: p.chords.inst, cpat: p.chords.cpat });
         state.bass = { r: row16(p.bass.r), f: row16(p.bass.f), o: row16(p.bass.o) }; state.bassSound = p.bassSound;
         state.mel = { pat: p.mel.rows ? melRows(p.mel.rows) : melPat(MEL_PATS.find(x => x.id === p.mel.pat) || MEL_PATS[0]), oct: [0, 1, 2].includes(p.mel.oct) ? p.mel.oct : 1, inst: p.mel.inst }; // rows: la melodía retocada en el pad
@@ -5681,8 +5818,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     openWheel(degs, mode, key, color) { // una progresión en la rueda de acordes
       setMode('normal');
       withUndo('Progresión puesta en la rueda. Dale a Tocar.', () => {
-        state.chords = degs.slice(0, BARS); state.mode = mode; state.on.chords = true;
-        if (key !== undefined) state.key = key;
+        state.chords = degs.slice(0, BARS); state.on.chords = true;
+        keyChange(() => { state.mode = mode; if (key !== undefined) state.key = key; });
         if (color !== undefined) state.color = color;
         selSlot = null;
       });
