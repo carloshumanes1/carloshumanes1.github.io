@@ -29,6 +29,13 @@
     if (e.t === 'd') x = DRUMS.includes(e.n) ? { t: 'd', p: e.p, d: 0, n: e.n } : null;
     else if (e.t === 'c') x = Number.isInteger(e.n) && e.n >= 0 && e.n < 7 ? { t: 'c', p: e.p, d, n: e.n, a: !!e.a } : null;
     else if (e.t === 'b' || e.t === 'm') x = Number.isInteger(e.n) && e.n >= 0 && e.n < 8 ? { t: e.t, p: e.p, d, n: e.n, o: Math.round(num(e.o, 0, 2, e.t === 'b' ? 0 : 1)) } : null;
+    if (x && x.t === 'd') { if (typeof e.kit === 'string') x.kit = e.kit.slice(0, 20); }
+    else if (x) { // cómo se grabó: tono, modo, sonido y, en los acordes, color
+      if (Number.isInteger(e.k) && e.k >= 0 && e.k < 12) x.k = e.k;
+      if (e.md === 'maj' || e.md === 'min') x.md = e.md;
+      if (typeof e.s === 'string') x.s = e.s.slice(0, 20);
+      if (x.t === 'c' && Number.isInteger(e.c) && e.c >= 0 && e.c < 3) x.c = e.c;
+    }
     if (x && e.g && x.t !== 'd') x.g = 1; // ligada a la nota anterior: se llegó a ella deslizando el dedo, sin volver a atacar
     if (x && typeof e.v === 'number' && e.v !== 1) x.v = num(e.v, VOL_MIN, VOL_MAX, 1); // volumen de la nota; sin él suena al 100 %
     return x;
@@ -50,31 +57,61 @@
       const bars = [1, 2, 4, 8].includes(p.bars) ? p.bars : null;
       return { bars, len: !bars && p.len > 0.3 && p.len <= FREE_MAX ? +p.len : null, ev };
     });
+    pin(d);
     return d;
   }
+  // Lo grabado se queda como se grabó. Cada nota lleva su tono, su modo, su sonido (o su kit) y su color; lo que falte se rellena con lo de ahora.
+  // Así cambiar el Tono, el Kit o el Sonido solo afecta a lo que se toque a partir de entonces, y todo convive.
+  const trackSound = (M, t) => (t === 'c' ? M.inst : t === 'b' ? M.bass : M.mel);
+  function pinEv(M, e) {
+    if (e.t === 'd') { if (!e.kit) e.kit = M.kit; return e; }
+    if (!Number.isInteger(e.k)) e.k = M.key;
+    if (!e.md) e.md = M.mode;
+    if (!e.s) e.s = trackSound(M, e.t);
+    if (e.t === 'c' && !Number.isInteger(e.c)) e.c = M.color;
+    return e;
+  }
+  function pin(M) { for (const p of M.parts) for (const e of p.ev) pinEv(M, e); }
   function fixSounds() { // por si un tema guardado trae un sonido que ya no existe
     if (!A.KITS[man.kit]) man.kit = 'boom';
     if (!A.INST_ORDER.includes(man.inst)) man.inst = 'wurli';
     if (!A.BASS_SOUNDS[man.bass]) man.bass = 'upright';
     if (!A.MEL_ORDER.includes(man.mel)) man.mel = 'flauta';
+    for (const p of man.parts) for (const e of p.ev) { // y lo mismo nota a nota
+      if (e.t === 'd') { if (!A.KITS[e.kit]) e.kit = man.kit; }
+      else if (e.t === 'b') { if (!A.BASS_SOUNDS[e.s]) e.s = man.bass; }
+      else if (!A.INST[e.s]) e.s = e.t === 'c' ? man.inst : man.mel;
+    }
   }
   const save = () => { A.state.man = man; A.save(); };
-  const loadSounds = () => { A.loadKit(man.kit); A.loadInst(man.inst); A.loadInst(man.mel); A.loadBass(man.bass); };
+  function loadSounds() { // los de ahora y los de todo lo grabado
+    A.loadKit(man.kit); A.loadInst(man.inst); A.loadInst(man.mel); A.loadBass(man.bass);
+    const seen = new Set();
+    for (const p of man.parts) for (const e of p.ev) {
+      const id = e.t + ':' + (e.t === 'd' ? e.kit : e.s);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (e.t === 'd') { if (A.KITS[e.kit]) A.loadKit(e.kit); } else if (e.t === 'b') { if (A.BASS_SOUNDS[e.s]) A.loadBass(e.s); } else if (A.INST[e.s]) A.loadInst(e.s);
+    }
+  }
 
   // ---------- Sonido ----------
   const cfg = alt => ({ key: man.key, mode: alt ? (man.mode === 'maj' ? 'min' : 'maj') : man.mode, color: man.color, inst: man.inst });
-  const bassMidi = (n, o) => A.fold(man.key, 28) + A.SCALES[man.mode][n % 7] + 12 * Math.floor(n / 7) + 12 * o;
-  const melMidi = (n, o) => A.melMidi({ key: man.key, mode: man.mode, oct: o, inst: man.mel }, n);
+  // Cada nota suena con lo que lleva apuntado
+  const kOf = e => (Number.isInteger(e.k) ? e.k : man.key), mdOf = e => e.md || man.mode, sOf = e => e.s || trackSound(man, e.t);
+  const cfgE = e => { const md = mdOf(e); return { key: kOf(e), mode: e.a ? (md === 'maj' ? 'min' : 'maj') : md, color: Number.isInteger(e.c) ? e.c : man.color, inst: sOf(e) }; };
+  const bassMidi = e => A.fold(kOf(e), 28) + A.SCALES[mdOf(e)][e.n % 7] + 12 * Math.floor(e.n / 7) + 12 * e.o;
+  const melMidi = e => A.melMidi({ key: kOf(e), mode: mdOf(e), oct: e.o, inst: sOf(e) }, e.n);
   const evVol = e => (typeof e.v === 'number' ? e.v : 1);
   function sound(e, t, dur) { // devuelve las voces, para poder cortarlas al soltar
     const v = evVol(e);
-    if (e.t === 'd') { A.playDrum(e.n, t, man.kit, false, undefined, v); return []; }
-    if (e.t === 'c') return A.playVoicing(A.voicing(e.n, cfg(e.a)), t, dur, man.inst, v);
-    if (e.t === 'b') return [A.bassNote(bassMidi(e.n, e.o), t, dur, man.bass, v)];
-    return [A.melNote(melMidi(e.n, e.o), t, dur, man.mel, v)];
+    if (e.t === 'd') { A.playDrum(e.n, t, e.kit || man.kit, false, undefined, v); return []; }
+    if (e.t === 'c') return A.playVoicing(A.voicing(e.n, cfgE(e)), t, dur, sOf(e), v);
+    if (e.t === 'b') return [A.bassNote(bassMidi(e), t, dur, sOf(e), v)];
+    return [A.melNote(melMidi(e), t, dur, sOf(e), v)];
   }
   // Deslizar: las notas que da cada pad, en el mismo orden que sus voces, y cuánto hay que mover cada voz para ir de un pad a otro
-  const midis = e => (e.t === 'c' ? A.voicing(e.n, cfg(e.a)).all : [e.t === 'b' ? bassMidi(e.n, e.o) : melMidi(e.n, e.o)]);
+  const midis = e => (e.t === 'c' ? A.voicing(e.n, cfgE(e)).all : [e.t === 'b' ? bassMidi(e) : melMidi(e)]);
   const centsTo = (from, to) => { const a = midis(from), b = midis(to); return a.map((x, i) => (b[Math.min(i, b.length - 1)] - x) * 100); };
   function chainOf(ev, i, len) { // las notas ligadas que siguen a esta: suenan como una sola que va cambiando de altura
     const out = [];
@@ -219,11 +256,11 @@
   }
 
   // ---------- Tocar los pads ----------
-  function padEv(el) {
+  function padEv(el) { // la nota de un pad, con el tono, el sonido y el kit de ahora apuntados
     const t = man.track, n = el.dataset.n;
-    if (t === 'd') return { t, p: 0, d: 0, n };
-    if (t === 'c') return { t, p: 0, d: 0, n: +n, a: man.alt };
-    return { t, p: 0, d: 0, n: +n, o: t === 'b' ? man.octB : man.octM };
+    if (t === 'd') return { t, p: 0, d: 0, n, kit: man.kit };
+    if (t === 'c') return pinEv(man, { t, p: 0, d: 0, n: +n, a: man.alt });
+    return pinEv(man, { t, p: 0, d: 0, n: +n, o: t === 'b' ? man.octB : man.octM });
   }
   function recLive(h, ev, now) { // apunta lo que se toca: en el bucle libre que se está midiendo o en la vuelta que se graba
     if (free) {
@@ -378,13 +415,41 @@
     reindex(); save(); renderAll();
     say('Pista borrada (' + n + (n === 1 ? ' nota' : ' notas') + '). «Deshacer» la recupera.');
   }
+  const soundName = (t, id) => (t === 'd' ? A.KITS[id] : t === 'b' ? A.BASS_SOUNDS[id] : A.INST[id]).name;
+  const curSound = t => (t === 'd' ? man.kit : trackSound(man, t));
+  const evSound = e => (e.t === 'd' ? e.kit : e.s);
+  const others = (t, test) => man.parts[man.part].ev.filter(e => e.t === t && test(e)); // lo grabado en esta parte que no va como lo de ahora
   function cycleSound() {
-    const next = (list, cur) => list[(list.indexOf(cur) + 1) % list.length];
-    if (man.track === 'd') man.kit = next(A.KIT_ORDER, man.kit);
-    else if (man.track === 'c') man.inst = next(A.INST_ORDER, man.inst);
-    else if (man.track === 'b') man.bass = next(A.BASS_ORDER, man.bass);
+    const next = (list, cur) => list[(list.indexOf(cur) + 1) % list.length], t = man.track;
+    if (t === 'd') man.kit = next(A.KIT_ORDER, man.kit);
+    else if (t === 'c') man.inst = next(A.INST_ORDER, man.inst);
+    else if (t === 'b') man.bass = next(A.BASS_ORDER, man.bass);
     else man.mel = next(A.MEL_ORDER, man.mel);
     loadSounds(); save(); renderSound(); renderPads();
+    const old = others(t, e => evSound(e) !== curSound(t));
+    if (old.length) say('Lo grabado sigue con ' + [...new Set(old.map(e => soundName(t, evSound(e))))].join(', ') + '. Lo que toques ahora suena con ' + soundName(t, curSound(t)) + '. Mantén pulsado «' + (t === 'd' ? 'Kit' : 'Sonido') + '» para pasarlo todo.', 7000);
+  }
+  function soundToAll() { // mantener pulsado Kit o Sonido: lo grabado de esta pista en esta parte pasa al de ahora
+    const t = man.track, old = others(t, e => evSound(e) !== curSound(t)), name = TRACKS.find(x => x.id === t).name.toLowerCase();
+    if (!old.length) { say('Todo lo grabado de ' + name + ' en esta parte ya suena con ' + soundName(t, curSound(t)) + '.'); return; }
+    pushUndo(man.part);
+    for (const e of others(t, () => true)) { if (t === 'd') e.kit = man.kit; else e.s = curSound(t); }
+    save(); draw();
+    say('Lo grabado de ' + name + ' en la parte ' + PARTS[man.part] + ' pasa a ' + soundName(t, curSound(t)) + '. «Deshacer» lo devuelve.', 6000);
+  }
+  function keyToAll() { // lo grabado en esta parte pasa al tono de ahora
+    const old = man.parts[man.part].ev.filter(e => e.t !== 'd' && (e.k !== man.key || e.md !== man.mode));
+    if (!old.length) return;
+    pushUndo(man.part);
+    for (const e of old) { e.k = man.key; e.md = man.mode; }
+    save(); draw(); renderKey();
+    say('La parte ' + PARTS[man.part] + ' entera pasa a ' + keyName() + (man.mode === 'maj' ? ' mayor' : ' menor') + '. «Deshacer» lo devuelve.', 6000);
+  }
+  function keyNote() { // tras cambiar de tono o de modo: lo grabado no se mueve
+    const old = man.parts[man.part].ev.filter(e => e.t !== 'd' && (e.k !== man.key || e.md !== man.mode));
+    if (!old.length) return;
+    const names = [...new Set(old.map(e => A.noteName(e.k, { key: e.k, mode: e.md }) + (e.md === 'maj' ? ' mayor' : ' menor')))];
+    say('Lo grabado sigue en ' + names.join(' y ') + '. Lo que toques ahora va en ' + keyName() + (man.mode === 'maj' ? ' mayor' : ' menor') + '. Para pasarlo todo: Tono → «Pasar la parte ' + PARTS[man.part] + '…».', 8000);
   }
   function onOpt2() {
     if (man.track === 'c') man.color = (man.color + 1) % 3;
@@ -436,6 +501,7 @@
       + '<button class="m-key-home" id="m-key-home"></button>'
       + '<div class="m-key-grid" id="m-key-grid" role="group" aria-label="Elegir tónica">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(k => '<button data-k="' + k + '" aria-pressed="false"><b></b><small></small></button>').join('') + '</div>'
       + '<button class="m-key-set" id="m-key-set"></button>'
+      + '<button class="m-key-set" id="m-key-all"></button>'
       + '<p class="m-ed-info">Todo lo grabado y los pads pasan al tono que elijas, también mientras suena. La tónica inicial es a la que vuelves con el botón de arriba.</p>'
       + '</section>'
       + '<div class="m-ed-back" id="m-ed-back" hidden></div>'
@@ -462,9 +528,18 @@
       save(); renderSound();
       say(man.slide === 'glide' ? 'Transición continua: con un pad pulsado, desliza el dedo hasta otro y el sonido pasa de uno a otro sin cortarse.' : man.slide === 'step' ? 'Transición a saltos: al deslizar el dedo, cada pad por el que pasas suena de nuevo.' : 'Sin transición: deslizar el dedo no cambia de pad.', 6000);
     });
-    on('m-mode', () => { man.mode = man.mode === 'maj' ? 'min' : 'maj'; save(); renderOpts(); renderPads(); renderSound(); });
+    on('m-mode', () => { man.mode = man.mode === 'maj' ? 'min' : 'maj'; save(); renderOpts(); renderPads(); renderSound(); renderKey(); keyNote(); });
     on('m-copy', copyPart); on('m-wipe', wipePart);
-    on('m-sound', cycleSound); on('m-opt2', onOpt2);
+    { // Kit o Sonido: un toque pasa al siguiente; mantenido, lleva lo grabado al de ahora
+      const b = $('m-sound');
+      let hold = 0, held = false;
+      const end = () => { clearTimeout(hold); hold = 0; };
+      b.addEventListener('pointerdown', () => { held = false; end(); hold = setTimeout(() => { held = true; soundToAll(); }, 550); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, end);
+      b.addEventListener('contextmenu', e => e.preventDefault());
+      b.addEventListener('click', () => { if (held) { held = false; return; } cycleSound(); });
+    }
+    on('m-opt2', onOpt2);
     on('m-alt', () => { man.alt = !man.alt; save(); renderSound(); renderPads(); });
     on('m-audio', onAudio);
     for (const [id, step] of [['m-bpm-down', -1], ['m-bpm-up', 1]]) { // un toque: de uno en uno; mantenido: corre
@@ -486,6 +561,7 @@
     edBuild();
     on('m-key-done', closeKey); on('m-key-back', closeKey);
     on('m-key-home', () => setKey(man.key0));
+    on('m-key-all', keyToAll);
     on('m-key-set', () => { man.key0 = man.key; save(); renderOpts(); renderKey(); say('Tónica inicial: ' + keyName() + '.'); });
     root.querySelectorAll('#m-key-grid button').forEach(b => b.addEventListener('click', () => setKey(+b.dataset.k)));
     const pads = $('m-pads');
@@ -516,6 +592,7 @@
     const was = man.key;
     man.key = ((k % 12) + 12) % 12;
     save(); renderOpts(); renderPads(); renderSound(); renderKey();
+    if (was !== man.key) keyNote();
     if (was !== man.key && !run && !free) A.whenRunning(() => A.playVoicing(A.voicing(0, cfg(false)), A.ctx.currentTime, 0.7, man.inst)); // parado: se oye el acorde de la nueva tónica
   }
   function renderKey() {
@@ -525,6 +602,8 @@
     $('m-key-home').textContent = home ? 'Estás en la tónica inicial: ' + tonic(man.key0) : '‹ Volver a la tónica inicial: ' + tonic(man.key0);
     $('m-key-home').disabled = home;
     $('m-key-set').textContent = 'Hacer de ' + keyName() + ' la tónica inicial'; $('m-key-set').hidden = home;
+    const moved = man.parts[man.part].ev.some(e => e.t !== 'd' && (e.k !== man.key || e.md !== man.mode)); // hay algo grabado en otro tono
+    $('m-key-all').textContent = 'Pasar la parte ' + PARTS[man.part] + ' entera a ' + keyName() + (man.mode === 'maj' ? ' mayor' : ' menor'); $('m-key-all').hidden = !moved;
     root.querySelectorAll('#m-key-grid button').forEach(b => {
       const k = +b.dataset.k;
       b.setAttribute('aria-pressed', k === man.key ? 'true' : 'false');
@@ -546,14 +625,16 @@
   const edList = () => edPart().ev.filter(e => e.t === ed.t);
   const edQ = e => (e.o || 0) * 7 + e.n; // altura de una nota de bajo o melodía, en grados de la escala
   function edRows() { // filas del dibujo, de arriba abajo
-    if (ed.t === 'd') return DRUMS.map(n => ({ key: n, label: A.KITS[man.kit].slots[n][1] || A.KITS[man.kit].slots[n][0].slice(0, 4) }));
-    if (ed.t === 'c') return [6, 5, 4, 3, 2, 1, 0].map(n => ({ key: n, label: A.chordInfo(n, cfg(false)).name }));
+    const L = edList(), one = f => new Set(L.map(f)).size === 1; // si todo va en el mismo tono o kit, las filas llevan sus nombres; si no, el número de grado
+    if (ed.t === 'd') { const kit = one(e => e.kit) ? L[0].kit : man.kit; return DRUMS.map(n => ({ key: n, label: A.KITS[kit].slots[n][1] || A.KITS[kit].slots[n][0].slice(0, 4) })); }
+    const same = one(e => e.k + e.md), K = same ? { key: L[0].k, mode: L[0].md } : null;
+    if (ed.t === 'c') return [6, 5, 4, 3, 2, 1, 0].map(n => ({ key: n, label: K ? A.chordInfo(n, Object.assign(cfg(false), K)).name : (n + 1) + 'º' }));
     const qs = edList().map(edQ);
     let lo = Math.min.apply(null, qs) - 1, hi = Math.max.apply(null, qs) + 1;
     while (hi - lo < 7) { if (hi < 21) hi++; if (hi - lo < 7 && lo > 0) lo--; if (hi >= 21 && lo <= 0) break; }
     lo = Math.max(0, lo); hi = Math.min(21, hi);
     const rows = [];
-    for (let q = hi; q >= lo; q--) rows.push({ key: q, label: A.noteName((man.key + A.SCALES[man.mode][q % 7]) % 12, man) });
+    for (let q = hi; q >= lo; q--) rows.push({ key: q, label: K ? A.noteName((K.key + A.SCALES[K.mode][q % 7]) % 12, K) : (q % 7 + 1) + 'ª' });
     return rows;
   }
   const edRowOf = (e, rows) => rows.findIndex(r => r.key === (ed.t === 'b' || ed.t === 'm' ? edQ(e) : e.n));
@@ -582,9 +663,9 @@
     return 'compás ' + (Math.floor(b / 4) + 1) + ', tiempo ' + (Math.abs(beat - Math.round(beat)) < 0.005 ? String(Math.round(beat)) : beat.toFixed(2).replace('.', ','));
   }
   function edName(e) {
-    if (e.t === 'd') return A.KITS[man.kit].slots[e.n][0];
-    if (e.t === 'c') return A.chordInfo(e.n, cfg(e.a)).name;
-    return A.noteName((man.key + A.SCALES[man.mode][e.n % 7]) % 12, man);
+    if (e.t === 'd') return A.KITS[e.kit || man.kit].slots[e.n][0] + ' · ' + A.KITS[e.kit || man.kit].name;
+    if (e.t === 'c') return A.chordInfo(e.n, cfgE(e)).name;
+    return A.noteName((kOf(e) + A.SCALES[mdOf(e)][e.n % 7]) % 12, { key: kOf(e), mode: mdOf(e) });
   }
   function edRender() {
     if (!ed) return;

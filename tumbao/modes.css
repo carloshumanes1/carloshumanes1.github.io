@@ -81,6 +81,7 @@
 .m-key-home:disabled { background: transparent; border-color: var(--line); color: var(--muted); }
 .m-key-set { height: 44px; background: var(--surface); border-color: var(--line); color: var(--ink); font-size: 13.5px; }
 .m-key-set[hidden] { display: none; }
+#m-sound { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .m-hint { margin: 0; min-height: 34px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .man-in .pads { min-height: 176px; }
 .man-in .opts.one { grid-template-columns: 1fr; }
