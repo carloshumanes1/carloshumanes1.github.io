@@ -88,7 +88,12 @@
 .man-in .opts.two { grid-template-columns: repeat(2, 1fr); }
 #m-alt[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 #m-alt[aria-pressed="true"] small, #m-alt[aria-pressed="true"] span { color: inherit; }
+.m-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: none; }
 .m-audio { height: 44px; font-size: 13px; color: var(--muted); flex: none; }
+#m-nx-open { color: var(--ink); }
+.m-nx .m-ed-row button { height: 46px; white-space: normal; line-height: 1.15; font-size: 13px; }
+.m-nx .m-ed-row[hidden] { display: none; }
+.m-nx .m-ed-row button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .m-audio.on { background: var(--rec); border-color: var(--rec); color: #fff; }
 .m-audio.ready { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 

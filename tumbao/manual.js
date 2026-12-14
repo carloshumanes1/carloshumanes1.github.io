@@ -493,8 +493,18 @@
       + '<p class="m-hint" id="m-hint" aria-live="polite"></p>'
       + '<div class="opts" id="m-snd"><button class="opt" id="m-key"><small class="cap">Tono</small><span></span></button><button class="opt" id="m-slide"><small class="cap">Transición</small><span></span></button><button class="opt" id="m-sound"><small class="cap"></small><span></span></button><button class="opt" id="m-opt2"><small class="cap"></small><span></span></button><button class="opt" id="m-alt" aria-pressed="false"><small class="cap">Acordes</small><span></span></button></div>'
       + '<div class="pads" id="m-pads"></div>'
-      + '<button class="btn m-audio" id="m-audio"></button>'
+      + '<div class="m-foot"><button class="btn m-audio" id="m-audio"></button><button class="btn m-audio" id="m-nx-open">Pasar a Normal ›</button></div>'
       + '</div>'
+      + '<div class="m-ed-back" id="m-nx-back" hidden></div>'
+      + '<section class="sheet m-key m-nx" id="m-nx" role="dialog" aria-modal="true" aria-labelledby="m-nx-title" hidden>'
+      + '<header><h2 id="m-nx-title"><small>Pasar a Normal</small><span></span></h2><button class="btn" id="m-nx-done">Cerrar</button></header>'
+      + '<div class="m-ed-row" id="m-nx-what"><span>Qué</span><button data-w="one" aria-pressed="false"></button><button data-w="all" aria-pressed="false"></button></div>'
+      + '<div class="m-ed-row" id="m-nx-reps"><span>Vueltas</span>' + [1, 2, 4, 8].map(n => '<button data-r="' + n + '" aria-pressed="false">' + n + '</button>').join('') + '</div>'
+      + '<div class="m-ed-row" id="m-nx-at"><span>Dónde</span><button data-a="end" aria-pressed="false"></button><button data-a="start" aria-pressed="false">Desde el compás 1</button></div>'
+      + '<p class="m-ed-info" id="m-nx-info" aria-live="polite"></p>'
+      + '<button class="m-key-home" id="m-nx-go"></button>'
+      + '<p class="m-ed-info">Pasa tal cual suena aquí: cada nota en su sitio, con su tono, su sonido, su kit y su volumen. Las pistas calladas (M) no pasan. En Normal queda en la pestaña Directo, donde puedes callar o borrar cada pista, y suena también en Tema. Aquí no se borra nada.</p>'
+      + '</section>'
       + '<div class="m-ed-back" id="m-key-back" hidden></div>'
       + '<section class="sheet m-key" id="m-key-sheet" role="dialog" aria-modal="true" aria-labelledby="m-key-title" hidden>'
       + '<header><h2 id="m-key-title"><small>Tónica</small><span></span></h2><button class="btn" id="m-key-done">Cerrar</button></header>'
@@ -542,6 +552,10 @@
     on('m-opt2', onOpt2);
     on('m-alt', () => { man.alt = !man.alt; save(); renderSound(); renderPads(); });
     on('m-audio', onAudio);
+    on('m-nx-open', openNx); on('m-nx-done', closeNx); on('m-nx-back', closeNx); on('m-nx-go', goNx);
+    root.querySelectorAll('#m-nx-what button').forEach(b => b.addEventListener('click', () => { nx.all = b.dataset.w === 'all'; renderNx(); }));
+    root.querySelectorAll('#m-nx-reps button').forEach(b => b.addEventListener('click', () => { nx.reps = +b.dataset.r; renderNx(); }));
+    root.querySelectorAll('#m-nx-at button').forEach(b => b.addEventListener('click', () => { nx.at = b.dataset.a; renderNx(); }));
     for (const [id, step] of [['m-bpm-down', -1], ['m-bpm-up', 1]]) { // un toque: de uno en uno; mantenido: corre
       let rep = 0;
       const end = () => { clearInterval(rep); rep = 0; };
@@ -618,6 +632,72 @@
     $('m-key-done').focus({ preventScroll: true });
   }
   function closeKey() { $('m-key-back').hidden = true; $('m-key-sheet').hidden = true; }
+  // ---------- Pasar a Normal: las partes, nota a nota, a la canción del modo normal ----------
+  let nx = { all: false, reps: 4, at: 'end' };
+  function exportPart(P) { // lo que suena de una parte, ya con notas y sonidos concretos; sitios y duraciones, en fracción de la vuelta
+    const len = lenOf(P), ev = P.ev, out = [], inChain = new Set();
+    if (!len) return null;
+    for (let i = 0; i < ev.length; i++) {
+      const e = ev[i];
+      if (man.mute[e.t] || inChain.has(e)) continue;
+      const v = evVol(e) !== 1 ? { v: evVol(e) } : {};
+      if (e.t === 'd') { out.push({ p: e.p, d: 0, x: Object.assign({ k: 'd', s: e.n, kit: e.kit || man.kit }, v) }); continue; }
+      let d = Math.max((e.t === 'c' ? 0.16 : 0.09) / len, e.d);
+      const chain = chainOf(ev, i, len), gl = []; // lo tocado deslizando el dedo: una sola nota que va cambiando de altura
+      for (const x of chain) { inChain.add(x); gl.push([x.p - e.p, centsTo(e, x)]); }
+      if (chain.length) { const z = chain[chain.length - 1]; d = Math.max(d, z.p + z.d - e.p); }
+      let x;
+      if (e.t === 'c') { const vo = A.voicing(e.n, cfgE(e)); x = { k: 'c', low: vo.low, up: vo.upper.slice(), c: e.n, inst: sOf(e) }; }
+      else if (e.t === 'b') x = { k: 'b', m: bassMidi(e), snd: sOf(e) };
+      else x = { k: 'm', m: melMidi(e), inst: sOf(e) };
+      out.push(Object.assign({ p: e.p, d, x: Object.assign(x, v) }, gl.length ? { gl } : {}));
+    }
+    const bars = barsOf(P);
+    return { bars, len: bars ? 0 : P.len, ev: out };
+  }
+  const nxFilled = () => man.parts.map((P, i) => i).filter(i => man.parts[i].ev.length && lenOf(man.parts[i]));
+  const nxWhich = () => { const f = nxFilled(); return nx.all || !f.includes(man.part) ? f : [man.part]; };
+  const nxSize = P => { const b = barsOf(P); return b ? b + (b === 1 ? ' compás' : ' compases') : (Math.round(P.len * 10) / 10 + ' s').replace('.', ','); };
+  function renderNx() {
+    const filled = nxFilled(), cur = filled.includes(man.part);
+    if (filled.length < 2) nx.all = false;
+    const which = nxWhich(), end = A.songEnd, letters = which.map(i => PARTS[i]);
+    $('m-nx-title').lastChild.textContent = letters.length > 1 ? 'Partes ' + letters.join(', ') : 'Parte ' + letters[0];
+    const [one, all] = $('m-nx-what').querySelectorAll('button');
+    one.textContent = 'Parte ' + PARTS[man.part]; all.textContent = 'Todas: ' + filled.map(i => PARTS[i]).join(', ');
+    one.setAttribute('aria-pressed', nx.all ? 'false' : 'true'); all.setAttribute('aria-pressed', nx.all ? 'true' : 'false');
+    $('m-nx-what').hidden = filled.length < 2 || !cur;
+    root.querySelectorAll('#m-nx-reps button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === nx.reps ? 'true' : 'false'));
+    $('m-nx-at').hidden = end === 0;
+    const [aEnd, aStart] = $('m-nx-at').querySelectorAll('button');
+    aEnd.textContent = 'Detrás de lo que hay · compás ' + (end + 1);
+    aEnd.setAttribute('aria-pressed', nx.at === 'end' ? 'true' : 'false'); aStart.setAttribute('aria-pressed', nx.at === 'start' ? 'true' : 'false');
+    const muted = TRACKS.filter(t => man.mute[t.id]).map(t => t.name.toLowerCase());
+    $('m-nx-info').textContent = which.map(i => 'Parte ' + PARTS[i] + ': ' + nxSize(man.parts[i]) + ' × ' + nx.reps).join(' · ')
+      + (muted.length ? '. No pasa lo callado: ' + muted.join(', ') + '.' : '.');
+    $('m-nx-go').textContent = 'Pasar a Normal ›';
+  }
+  function openNx() {
+    if (free) { say('Cierra antes el bucle que estás grabando.'); return; }
+    if (run && run.rec) { say('Para la grabación antes de pasar la parte a Normal.'); return; }
+    if (!nxFilled().length) { say('Todavía no hay nada grabado que pasar a Normal.'); return; }
+    held.forEach((h, id) => padUp(id));
+    const P = man.parts[man.part], b = barsOf(P);
+    nx.reps = b >= 8 ? 1 : b >= 4 ? 2 : 4;
+    nx.all = false; nx.at = 'end';
+    $('m-nx-back').hidden = false; $('m-nx').hidden = false;
+    renderNx();
+    $('m-nx-done').focus({ preventScroll: true });
+  }
+  function closeNx() { $('m-nx-back').hidden = true; $('m-nx').hidden = true; }
+  function goNx() {
+    const which = nxWhich(), parts = which.map(i => exportPart(man.parts[i])).filter(Boolean);
+    const name = which.length > 1 ? 'partes ' + which.map(i => PARTS[i]).join(', ') : 'parte ' + PARTS[which[0]];
+    if (run) stopRun();
+    const err = A.openManual({ name: name + (nx.reps > 1 ? ' × ' + nx.reps : ''), bpm: man.bpm, reps: nx.reps, at: nx.at, parts });
+    if (err) { $('m-nx-info').textContent = err; return; }
+    closeNx();
+  }
   // ---------- Editor de una pista: tocar la pista la abre ampliada para mover cada nota y cambiarle el volumen ----------
   let ed = null; // { t, part, sel, zoom, x (principio de lo que se ve, 0..1), dirty, drag }
   const ED_GUT = 40; // columna de nombres, a la izquierda
@@ -890,7 +970,7 @@
     const b = $('m-audio');
     if (audioBlob) b.textContent = 'Guardar audio';
     else if (audio) { const s = Math.floor((Date.now() - audioT0) / 1000); b.textContent = '■ Parar audio · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-    else b.textContent = '● Grabar el audio de lo que suena';
+    else b.textContent = '● Grabar audio';
     b.classList.toggle('on', !!audio); b.classList.toggle('ready', !!audioBlob);
   }
   function renderHint() {

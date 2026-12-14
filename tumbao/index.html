@@ -1464,8 +1464,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         (e.k === 'd' && SLOTS.includes(e.s)) ||
         (e.k === 'c' && num(e.low) && Array.isArray(e.up) && e.up.every(num)) ||
         (e.k === 'b' && num(e.m)) ||
+        (e.k === 'm' && num(e.m)) ||
         (e.k === 'g' && GLIDE[e.s] && Array.isArray(e.pts) && e.pts.length > 0 && e.pts.length <= 3000 && e.pts.every(q => Array.isArray(q) && q.length === 3 && q.every(num)))));
       s.song.ev.forEach(e => { if (e.k !== 'd' && !num(e.d)) e.d = 4; if (e.k === 'd' && e.kit !== undefined && !KITS[e.kit]) delete e.kit; });
+      s.song.ev.forEach(e => { // lo traído de Manual: cada nota con su sonido, su volumen y, si se deslizó el dedo, por dónde pasa
+        if (e.inst !== undefined && !INST[e.inst]) delete e.inst;
+        if (e.snd !== undefined && !BASS_SOUNDS[e.snd]) delete e.snd;
+        if (e.v !== undefined && !(num(e.v) && e.v >= 0 && e.v <= 1.5)) delete e.v;
+        if (e.gl !== undefined && !(Array.isArray(e.gl) && e.gl.length <= 64 && e.gl.every(q => Array.isArray(q) && num(q[0]) && (num(q[1]) || (Array.isArray(q[1]) && q[1].every(num)))))) delete e.gl;
+      });
       const m = raw.song.mute || {};
       s.song.mute = { d: !!m.d, c: !!m.c, b: !!m.b, g: !!m.g };
       s.song.quant = [0, 1, 2].includes(raw.song.quant) ? raw.song.quant : 1;
@@ -1765,7 +1772,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function loadTemaSets() { // kits y sonidos que usan los clips del tema
     const c = state.tema.clips;
     const lk = x => (x.layers || []).forEach(l => loadKit(l.kit));
-    c.d.forEach(x => { if (x.kit) { loadKit(x.kit); lk(x); } }); new Set(state.song.ev.map(e => e.kit).filter(Boolean)).forEach(k => loadKit(k)); c.c.forEach(x => { if (x.inst) loadInst(x.inst); }); c.b.forEach(x => { if (x.bassSound) loadBass(x.bassSound); });
+    c.d.forEach(x => { if (x.kit) { loadKit(x.kit); lk(x); } }); new Set(state.song.ev.map(e => e.kit).filter(Boolean)).forEach(k => loadKit(k));
+    new Set(state.song.ev.map(e => e.inst).filter(Boolean)).forEach(k => loadInst(k)); new Set(state.song.ev.map(e => e.snd).filter(Boolean)).forEach(k => loadBass(k)); c.c.forEach(x => { if (x.inst) loadInst(x.inst); }); c.b.forEach(x => { if (x.bassSound) loadBass(x.bassSound); });
     const k = state.bank; // y los de los patrones numerados
     k.d.forEach(x => { if (x) { loadKit(x.kit); lk(x); } }); k.c.forEach(x => { if (x) loadInst(x.inst); }); k.b.forEach(x => { if (x) loadBass(x.bassSound); });
     k.m.forEach(x => { if (x) loadInst(x.inst); }); c.m.forEach(x => { if (x.inst) loadInst(x.inst); });
@@ -2655,6 +2663,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   let songN = 0, startN = 0, endN = 0, recPass = false, takeId = 0, ending = false, songDirty = false;
   let openChord = null, openBass = null;
   const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const songLane = e => (e.k === 'm' ? 'g' : e.k); // la melodía traída de Manual comparte pista con lo continuo
   const quantPos = p => (state.song.quant === 1 ? Math.round(p) : state.song.quant === 2 ? Math.round(p / 2) * 2 : p);
   const maxTake = () => state.song.ev.reduce((m, e) => Math.max(m, e.take || 0), 0);
   const canEndBar = () => (state.can && state.can.on && canBuf ? Math.min(MAX_BARS, Math.ceil((state.can.dur - canOff()) / (STEPS * stepDur()))) : 0);
@@ -2707,12 +2716,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       const sd = stepDur(), q = state.song.quant, mute = state.song.mute;
       for (const ev of state.song.ev) {
         const qp = ev.k === 'g' ? ev.p : quantPos(ev.p); // lo continuo no se cuantiza
-        if (qp < n || qp >= n + 1 || mute[ev.k] || (solo && solo !== 'dir') || (recPass && ev.take === takeId)) continue;
+        if (qp < n || qp >= n + 1 || mute[songLane(ev)] || (solo && solo !== 'dir') || (recPass && ev.take === takeId)) continue;
         const when = q && ev.k !== 'g' ? t : raw + (qp - n) * sd;
+        let vs = null; // inst, snd, v y gl: lo que trae apuntado una nota venida de Manual
         if (ev.k === 'g') playGlide(ev, when, sd);
-        else if (ev.k === 'd') playDrum(ev.s, when, ev.kit); // cada golpe grabado, con el kit con el que se tocó
-        else if (ev.k === 'c') playVoicing({ low: ev.low, upper: ev.up }, when, clampN(ev.d * sd - 0.03, 0.08, 8));
-        else bassNote(ev.m, when, clampN(ev.d * sd - 0.015, 0.08, 4));
+        else if (ev.k === 'd') playDrum(ev.s, when, ev.kit, false, undefined, ev.v); // cada golpe grabado, con el kit con el que se tocó
+        else if (ev.k === 'c') vs = playVoicing({ low: ev.low, upper: ev.up }, when, clampN(ev.d * sd - 0.03, 0.08, ev.inst ? 30 : 8), ev.inst, ev.v);
+        else if (ev.k === 'm') vs = [melNote(ev.m, when, clampN(ev.d * sd - 0.025, 0.06, 30), ev.inst || state.mel.inst, ev.v)];
+        else vs = [bassNote(ev.m, when, clampN(ev.d * sd - 0.015, 0.08, ev.snd ? 30 : 4), ev.snd, ev.v)];
+        if (ev.gl && vs) for (const [dp, cents] of ev.gl) bendVoices(vs, cents, when + dp * sd, 0.045); // la misma nota, deslizándose a la siguiente
       }
     }
     const entry = { step: n, time: t, raw };
@@ -3349,7 +3361,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     for (let b = 0; b < Math.min(bars, temaEndBar()); b++) if (TLANES.some(L => state.tema.lanes[L.id][b] != null)) g.fillRect(b * BARW, 10, BARW - 1, 2);
     const x = p => (quantPos(p) / STEPS) * BARW, mute = state.song.mute;
     for (const e of state.song.ev) {
-      g.globalAlpha = mute[e.k] ? 0.3 : 1;
+      g.globalAlpha = mute[songLane(e)] ? 0.3 : 1;
+      if (e.k === 'm') { g.fillStyle = '#FFE45C'; g.fillRect(x(e.p), LANES.g + LANE_H - 5 - clampN((e.m - 48) / 40, 0, 1) * (LANE_H - 8), Math.max(2, (e.d / STEPS) * BARW - 1), 3); continue; }
       if (e.k === 'g') { // el dibujo de la nota subiendo y bajando
         const gy = m => LANES.g + LANE_H - 3 - clampN((m - 40) / 48, 0, 1) * (LANE_H - 6), gx = dp => ((e.p + dp) / STEPS) * BARW;
         g.strokeStyle = '#FFE45C'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
@@ -3506,8 +3519,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     g.globalAlpha = solo && solo !== 'dir' ? 0.22 : 1;
     const mute = state.song.mute; // lo grabado en Directo, solo para verlo
     for (const e of state.song.ev) {
-      if (mute[e.k]) continue;
+      if (mute[songLane(e)]) continue;
       const x = (quantPos(e.p) / STEPS) * TCW;
+      if (e.k === 'm') { g.fillStyle = MEL_COLOR; g.fillRect(x, liveY + 6, Math.max(2, ((e.d || 1) / STEPS) * TCW - 1), 2); continue; }
       if (e.k === 'g') { g.fillStyle = MEL_COLOR; g.fillRect((e.p / STEPS) * TCW, liveY + 6, Math.max(2, ((e.d || 1) / STEPS) * TCW - 1), 2); continue; }
       if (e.k === 'd') { g.fillStyle = SLOT_COLOR[e.s]; g.fillRect(x, liveY + 1 + SLOTS.indexOf(e.s) * 1.5, 2, 2); }
       else { g.fillStyle = e.k === 'c' ? (DEG_COLOR[e.c] || '#B58CFF') : '#4DB5FF'; g.fillRect(x, liveY + (e.k === 'c' ? 3 : 9), Math.max(2, ((e.d || 1) / STEPS) * TCW - 1), 3); }
@@ -5559,8 +5573,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       $('song-mute-' + k).addEventListener('click', () => { state.song.mute[k] = !state.song.mute[k]; renderSong(); save(); });
       $('song-clear-' + k).addEventListener('click', () => {
         if (playing && recPass) { setHint('Para la grabación antes de borrar una pista.'); return; }
-        if (!state.song.ev.some(e => e.k === k)) { setHint('La pista de ' + name + ' ya está vacía.'); return; }
-        withUndo('Pista de ' + name + ' borrada.', () => { state.song.ev = state.song.ev.filter(e => e.k !== k); });
+        if (!state.song.ev.some(e => songLane(e) === k)) { setHint('La pista de ' + name + ' ya está vacía.'); return; }
+        withUndo('Pista de ' + name + ' borrada.', () => { state.song.ev = state.song.ev.filter(e => songLane(e) !== k); });
       });
     }
     $('song-pos').addEventListener('click', () => setCursor(0));
@@ -5837,6 +5851,41 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         selSlot = null; keepCanTempo();
       });
       loadCurrent(); goTab('drums');
+    },
+    get songEnd() { return songEndBar(); }, // hasta qué compás hay algo en la canción de Normal
+    openManual(p) { // partes del looper de Manual, puestas nota a nota en la canción de Normal (lo grabado en Directo)
+      const fresh = playEndBar() === 0, hadEv = state.song.ev.length > 0;
+      const bpm = fresh && !state.can ? clampN(Math.round(p.bpm), BPM_MIN, BPM_MAX) : state.bpm, sd = 60 / bpm / 4;
+      const bar0 = p.at === 'start' ? 0 : songEndBar(), lens = p.parts.map(P => (P.bars ? P.bars * STEPS : P.len / sd));
+      const total = lens.reduce((a, L) => a + L * p.reps, 0), count = p.parts.reduce((a, P) => a + P.ev.length * p.reps, 0);
+      if (!count) return 'No hay nada que pasar: la parte está vacía o todas sus pistas están calladas.';
+      if (bar0 + Math.ceil(total / STEPS) > MAX_BARS) return 'No cabe: la canción de Normal llega hasta el compás ' + MAX_BARS + '. Prueba con menos vueltas.';
+      if (state.song.ev.length + count > 12000) return 'Son demasiadas notas de una vez. Prueba con menos vueltas.';
+      if (playing) stop();
+      setMode('normal');
+      const take = maxTake() + 1, lanes = new Set();
+      let text = 'Traído de Manual: ' + p.name + ', ' + (bar0 ? 'desde el compás ' + (bar0 + 1) : 'desde el principio') + '. Dale a Tocar.';
+      if (bpm !== Math.round(p.bpm) && p.parts.some(P => P.bars)) text += ' Va al tempo de Normal (' + state.bpm + ' bpm); en Manual iba a ' + Math.round(p.bpm) + '.';
+      if (hadEv && state.song.quant) text += ' «Cuantizar» está puesto: en «No» suena tal cual lo tocaste.';
+      withUndo(text, () => {
+        state.bpm = bpm;
+        if (!hadEv) state.song.quant = 0; // tal cual se tocó
+        let s0 = bar0 * STEPS;
+        p.parts.forEach((P, i) => {
+          const L = lens[i];
+          for (let r = 0; r < p.reps; r++, s0 += L) for (const e of P.ev) {
+            const x = Object.assign({}, e.x, { p: s0 + e.p * L, take });
+            if (x.k !== 'd') x.d = Math.max(0.2, e.d * L);
+            if (e.gl) x.gl = e.gl.map(q => [q[0] * L, q[1]]);
+            lanes.add(songLane(x));
+            state.song.ev.push(x);
+          }
+        });
+        lanes.forEach(k => { state.song.mute[k] = false; }); // que lo traído se oiga
+        state.rec = false; state.song.cursor = bar0; songPlayBar = 0; selSlot = null;
+      });
+      loadCurrent(); goTab('live');
+      return '';
     },
     openPreset(id) { // un ritmo de batería en la rejilla
       const p = PRESETS.find(x => x.id === id);
