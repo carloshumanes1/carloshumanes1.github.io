@@ -440,6 +440,23 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .brush .num { font-weight: 700; font-size: 11px; height: 24px; padding: 0 9px; border-radius: 9px; background: var(--c); color: #14172B; white-space: nowrap; }
 .opts.five .opt span { font-size: 12.5px; padding: 0 2px; }
 .opts.six { grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.tema-more { gap: 5px; }
+.opts.tema-more .opt { height: 40px; min-height: 0; flex-direction: row; gap: 8px; padding: 0 8px; }
+.opts.tema-more .opt span { max-width: none; overflow: visible; padding: 0; }
+.opts.tema-more .opt small { flex: none; }
+#tema-back[aria-disabled="true"] { opacity: 0.45; }
+.comb-lab { margin: 2px 0 -6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.comb-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.comb-list button { height: 54px; min-width: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 3px; }
+.comb-list button b { font-size: 17px; line-height: 1; }
+.comb-list button small { max-width: 100%; font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.comb-list button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.comb-list button[aria-pressed="true"] small { color: inherit; opacity: 0.75; }
+.comb-list button:disabled { opacity: 0.35; }
+.comb-acts { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.comb-acts .btn { height: 50px; font-weight: 700; }
+#comb-go { background: #FF5A2E; border-color: #FF5A2E; color: #14172B; }
+#comb-go:disabled, #comb-hear:disabled { opacity: 0.4; }
 .opts.six .opt { padding-left: 0; padding-right: 0; }
 .opts.six .opt span { font-size: 11.5px; letter-spacing: -0.02em; }
 .opts.six .opt small { font-size: 8px; }
@@ -643,6 +660,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <button class="opt" id="tema-voz"><small class="cap">Audio</small><span>Voz</span></button>
       <button class="opt" id="tema-wipe" aria-label="Borrar todo y empezar de cero"><small class="cap">De cero</small><span>Vaciar</span></button>
     </div>
+    <div class="opts two tema-more" role="group" aria-label="Deshacer y combinar">
+      <button class="opt" id="tema-back" aria-disabled="true"><small class="cap">Deshacer</small><span>‹ Atrás</span></button>
+      <button class="opt" id="tema-comb"><small class="cap">Dos en uno</small><span>Combinar</span></button>
+    </div>
     <div class="tema">
       <div class="tema-labs" id="tema-labs">
         <button class="song-pos" id="tema-pos" aria-label="Volver al compás 1">1</button>
@@ -824,6 +845,21 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   <div class="opts two">
     <button class="opt" id="fill-once"><small class="cap">La secuencia</small><span>Una vuelta</span></button>
     <button class="opt" id="fill-loop"><small class="cap">Repitiéndola</small><span>Hasta el final</span></button>
+  </div>
+</section>
+<section class="sheet" id="comb-sheet" role="dialog" aria-modal="true" aria-labelledby="comb-title" hidden>
+  <header>
+    <h2 id="comb-title"><small>Batería</small>Combinar dos patrones</h2>
+    <button class="btn" id="comb-done">Cerrar</button>
+  </header>
+  <h3 class="comb-lab">Uno</h3>
+  <div class="comb-list" id="comb-a" role="group" aria-label="Primer patrón"></div>
+  <h3 class="comb-lab">Con otro</h3>
+  <div class="comb-list" id="comb-b" role="group" aria-label="Segundo patrón"></div>
+  <p id="comb-info" aria-live="polite"></p>
+  <div class="comb-acts">
+    <button class="btn" id="comb-hear">▶ Oír</button>
+    <button class="btn" id="comb-go">Combinar</button>
   </div>
 </section>
 <section class="mode" id="home" aria-labelledby="home-title">
@@ -1507,6 +1543,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     saveTimer = setTimeout(() => {
       try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* sin almacenamiento: seguimos */ }
     }, 300);
+    histMark();
   }
   function loadStored() {
     try {
@@ -3676,6 +3713,103 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     });
     setTool('paint', true);
   }
+  // --- Atrás: una pila de pasos. Cada tanda de cambios seguidos es un paso; solo cuenta la música del modo normal
+  const HIST_KEYS = ['bpm', 'swing', 'kit', 'ownBase', 'pattern', 'mutes', 'preset', 'layers', 'kitAdd', 'key', 'mode', 'chords', 'color', 'inst', 'cpat', 'bassSound', 'bass', 'on', 'acid', 'mel', 'glide', 'song', 'tema', 'bank', 'slot', 'mix'];
+  let hist = [], histBase = null, histTimer = 0;
+  const histPick = () => { const o = {}; for (const k of HIST_KEYS) o[k] = state[k]; return JSON.stringify(o, (k, v) => (k === 'cursor' ? 0 : v)); }; // el cursor no cuenta como cambio
+  function renderBack() {
+    const b = $('tema-back');
+    b.setAttribute('aria-disabled', hist.length ? 'false' : 'true');
+    b.firstElementChild.textContent = hist.length ? 'Deshacer · ' + hist.length : 'Deshacer';
+  }
+  function histSettle() { // los cambios ya han parado: lo de antes pasa a ser un paso al que se puede volver
+    clearTimeout(histTimer); histTimer = 0;
+    const now = histPick();
+    if (histBase !== null && now !== histBase) {
+      hist.push(histBase);
+      let size = hist.reduce((a, x) => a + x.length, 0);
+      while (hist.length > 1 && (hist.length > 40 || size > 6e6)) size -= hist.shift().length; // sin llenar la memoria del móvil
+    }
+    histBase = now;
+    renderBack();
+  }
+  function histMark() { clearTimeout(histTimer); histTimer = setTimeout(histSettle, 600); }
+  function goBack() {
+    if (playing && recPass) { setHint('Para la grabación antes de volver atrás.'); return; }
+    histSettle();
+    if (!hist.length) { setHint('No hay nada más que deshacer.'); return; }
+    const prev = hist.pop(), cur = state.song.cursor;
+    if (barEdit) closeBarEdit();
+    Object.assign(state, JSON.parse(prev));
+    state.song.cursor = cur;
+    histBase = prev;
+    if (state.can) keepCanTempo();
+    undoState = null; clearTimeout(undoTimer); selSlot = null;
+    loadCurrent(); renderAll(); save(); renderBack();
+    setHint('Un paso atrás.' + (hist.length ? ' Quedan ' + hist.length + '.' : ' Ya no quedan más.'));
+  }
+  // --- Combinar: dos patrones de batería en uno nuevo; cada uno sigue sonando con su kit
+  const comb = { a: -1, b: -1 };
+  const drumSlot = n => (n === state.slot.d ? slotSnap('d') : state.bank.d[n]);
+  const drumKits = x => [...new Set([x.kit].concat((x.layers || []).map(l => l.kit)))].map(k => KITS[k].name).join(' + ');
+  function combineDrums(a, b) {
+    const flat = x => [{ kit: x.kit, pattern: x.pattern, mutes: x.mutes }].concat(x.layers || []);
+    const byKit = new Map();
+    for (const part of flat(drumSlot(a)).concat(flat(drumSlot(b)))) {
+      let cur = byKit.get(part.kit);
+      if (!cur) byKit.set(part.kit, cur = { kit: part.kit, pattern: emptyPattern(), mutes: {} });
+      for (const sl of SLOTS) if (!(part.mutes && part.mutes[sl])) part.pattern[sl].forEach((v, i) => { if (v) cur.pattern[sl][i] = true; }); // las filas calladas no pasan
+    }
+    const list = [...byKit.values()];
+    return { kit: list[0].kit, pattern: list[0].pattern, mutes: {}, preset: null, layers: list.slice(1, 9) };
+  }
+  const combFree = () => { for (let n = 0; n < NSLOTS; n++) if (!slotFilled('d', n)) return n; return -1; };
+  function renderComb() {
+    const filled = Array.from({ length: NSLOTS }, (_, n) => n).filter(n => slotFilled('d', n));
+    if (!filled.includes(comb.a)) comb.a = state.slot.d;
+    if (!filled.includes(comb.b) || comb.b === comb.a) { const o = filled.find(n => n !== comb.a); comb.b = o === undefined ? -1 : o; }
+    for (const key of ['a', 'b']) {
+      const box = $('comb-' + key);
+      box.textContent = '';
+      for (const n of filled) {
+        const btn = document.createElement('button'), num = document.createElement('b'), kit = document.createElement('small');
+        num.textContent = String(n + 1); kit.textContent = drumKits(drumSlot(n));
+        btn.append(num, kit);
+        btn.setAttribute('aria-pressed', comb[key] === n ? 'true' : 'false');
+        btn.setAttribute('aria-label', 'Patrón ' + (n + 1) + ', ' + kit.textContent);
+        btn.disabled = key === 'b' && n === comb.a;
+        btn.addEventListener('click', () => { comb[key] = n; renderComb(); });
+        box.appendChild(btn);
+      }
+    }
+    const ok = comb.a >= 0 && comb.b >= 0, free = combFree();
+    $('comb-go').disabled = $('comb-hear').disabled = !ok;
+    $('comb-go').textContent = ok ? 'Combinar ' + (comb.a + 1) + ' + ' + (comb.b + 1) + (free >= 0 ? ' → patrón ' + (free + 1) : '') : 'Combinar';
+    $('comb-info').textContent = !ok ? 'Hacen falta dos patrones de batería. Crea otro en la pestaña Batería: toca un número del 1 al 8, ponle su kit y pinta sus golpes.'
+      : 'Sale un patrón nuevo con los dos a la vez: ' + drumKits(combineDrums(comb.a, comb.b)) + '. Cada golpe sigue con su kit' + (free >= 0 ? ' y los dos de origen no cambian.' : '. No quedan números libres: se guarda encima del patrón ' + (comb.a + 1) + '.');
+  }
+  function hearComb() { // un compás del resultado, sin tocar nada
+    if (comb.a < 0 || comb.b < 0 || !ensureCtx()) return;
+    if (playing) stop();
+    const x = combineDrums(comb.a, comb.b), t0 = ctx.currentTime + 0.08, sd = stepDur();
+    loadKit(x.kit); x.layers.forEach(l => loadKit(l.kit));
+    for (let st = 0; st < STEPS; st++) for (const sl of SLOTS) {
+      if (x.pattern[sl][st]) playDrum(sl, t0 + st * sd, x.kit);
+      for (const ly of x.layers) if (ly.pattern[sl][st]) playDrum(sl, t0 + st * sd, ly.kit);
+    }
+  }
+  function doComb() {
+    if (comb.a < 0 || comb.b < 0) return;
+    const x = combineDrums(comb.a, comb.b), free = combFree(), to = free >= 0 ? free : comb.a, a = comb.a, b = comb.b;
+    closeSheet();
+    withUndo('Patrón ' + (to + 1) + ' = ' + (a + 1) + ' + ' + (b + 1) + ' (' + drumKits(x) + '). Ya es el del pincel: píntalo en BOM, CAJ, HH y PERC, o usa Rellenar → Batería entera.', () => {
+      state.bank.d[state.slot.d] = slotSnap('d'); // el del editor se queda en su número
+      state.bank.d[to] = x;
+      applySlot('d', x); state.slot.d = to;
+    });
+    clearTimeout(undoTimer); undoTimer = setTimeout(() => { undoState = null; setHint(); }, 12000);
+    loadCurrent(); setTool('paint', true);
+  }
   // --- Hojas de Guardar tema y Voz
   let sheetOpen = null;
   function openSheet(id) {
@@ -5495,6 +5629,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     });
     $('tema-pos').addEventListener('click', () => setCursor(0));
     for (const k of ['paint', 'erase', 'copy']) $('tool-' + k).addEventListener('click', () => setTool(k));
+    $('tema-back').addEventListener('click', goBack);
+    $('tema-comb').addEventListener('click', () => { comb.a = state.slot.d; comb.b = -1; renderComb(); openSheet('comb'); });
+    $('comb-done').addEventListener('click', closeSheet);
+    $('comb-hear').addEventListener('click', hearComb);
+    $('comb-go').addEventListener('click', doComb);
     $('tema-dup').addEventListener('click', () => {
       const end = songEndBar();
       if (!end) { setHint('Todavía no hay nada que duplicar. Pinta algún compás.'); return; }
@@ -5994,6 +6133,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     wire();
     renderAll();
     setHint();
+    histSettle(); // desde aquí cuenta «Atrás»
     if (ensureCtx()) loadCurrent();
     if (window.TumbaoManual) window.TumbaoManual.init(api, $('man'));
     if (window.TumbaoLearn) window.TumbaoLearn.init(api, $('learn'));
