@@ -330,3 +330,30 @@
 .pd-pack span { font-size: 12.5px; font-weight: 700; }
 .pd-pack small { font-size: 11px; opacity: 0.75; }
 @media (prefers-reduced-motion: reduce) { .pd.wait, .pd.beat::after, .pd.shot.hit { animation: none; } }
+
+/* ---------- Tutorial: una tarjeta que acompaña, arriba del modo en el que esté ---------- */
+.tut { position: sticky; top: 6px; z-index: 30; flex: none; background: #14172B; color: #fff; border-radius: 16px; padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 8px 22px rgba(10, 12, 30, 0.35); }
+.app > .tut { margin-bottom: 10px; }
+.tut header { display: flex; align-items: center; gap: 8px; }
+.tut header small { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #FFE45C; white-space: nowrap; }
+.tut header b { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 400; font-size: 16px; line-height: 1.05; text-transform: uppercase; }
+.tut header button { flex: none; border: 1px solid rgba(255, 255, 255, 0.3); background: transparent; color: #fff; border-radius: 999px; font-size: 12px; font-weight: 700; padding: 5px 11px; }
+.tut p { margin: 0; font-size: 13px; line-height: 1.38; }
+.tut #tut-status { color: #FFE45C; font-weight: 700; font-size: 12.5px; }
+.tut #tut-status:empty { display: none; }
+.tut-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.tut-acts button { flex: 1 1 auto; height: 38px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.09); color: #fff; font-weight: 700; font-size: 13px; padding: 0 9px; white-space: nowrap; }
+.tut-acts button.main { background: #FF5A2E; border-color: #FF5A2E; color: #14172B; }
+.tut-acts button.sq { flex: 0 0 38px; padding: 0; font-size: 17px; }
+/* En Manual, durante el tutorial queda a la vista solo lo que hace falta en cada paso, para que quepa sin mover la pantalla */
+#man.tut-on .top, #man.tut-on #m-hint, #man.tut-on .man-in > .opts:not(#m-snd) { display: none; }
+#man.tut-on:not(.tut-parts) .m-parts, #man.tut-on:not(.tut-foot) .m-foot { display: none; }
+#man.tut-on.tut-foot #m-pads, #man.tut-on.tut-foot #m-snd, #man.tut-on.tut-foot .m-trans { display: none; }
+#man.tut-on.tut-intro #m-pads, #man.tut-on.tut-intro #m-snd { opacity: 0.45; }
+.tut-target { outline: 3px solid #FFE45C !important; outline-offset: 2px; animation: tut-pulse 1.1s ease-in-out infinite; }
+@keyframes tut-pulse { 50% { outline-color: #FF5A2E; outline-offset: 5px; } }
+@media (prefers-reduced-motion: reduce) { .tut-target { animation: none; } }
+.pad.demo { outline: 3px solid #fff; outline-offset: -3px; }
+.home-tut { margin-top: 2px; }
+.home-tut b { font-size: 22px; }
+.home-card.broken { filter: grayscale(0.8); }

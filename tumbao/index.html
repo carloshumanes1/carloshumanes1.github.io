@@ -891,6 +891,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         <span>Palmas flamencas, palos y canciones.</span>
       </button>
     </div>
+    <button class="home-card home-tut" id="home-tut" style="--c:#FFE45C">
+      <small>Guía</small><b>Tutorial</b>
+      <span>Tu primer tema de techno: lo grabas en Manual, lo pasas a Normal y le pones voz. Paso a paso, o míralo hacerse solo.</span>
+    </button>
     <p class="home-foot" id="home-foot"></p>
   </div>
 </section>
@@ -1029,6 +1033,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 <script src="learn.js"></script>
 <script src="palmas.js"></script>
 <script src="pads.js"></script>
+<script src="tutorial.js"></script>
 <script>
 (() => {
   'use strict';
@@ -1526,6 +1531,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     s.can = sanitizeCan(raw.can); s.mixOthers = !!raw.mixOthers;
     s.man = window.TumbaoManual ? window.TumbaoManual.sanitize(raw.man) : (raw.man || null); // lo grabado en modo manual
     s.learn = window.TumbaoLearn ? window.TumbaoLearn.sanitize(raw.learn) : (raw.learn || null); // lecciones hechas
+    s.tut = raw.tut && typeof raw.tut === 'object' ? { step: Number.isInteger(raw.tut.step) && raw.tut.step >= 0 && raw.tut.step <= 30 ? raw.tut.step : 0, keep: raw.tut.keep && typeof raw.tut.keep === 'object' ? raw.tut.keep : null } : null; // por dónde va el tutorial y lo que había en Manual antes de empezarlo
     s.lastMode = ['normal', 'manual', 'learn', 'palmas', 'pads'].includes(raw.lastMode) ? raw.lastMode : null;
     if (!s.can) s.bpm = Math.round(s.bpm);
     s.monitor = raw.monitor !== false;
@@ -5984,7 +5990,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   let uiMode = 'home';
   const MODES = { manual: () => window.TumbaoManual, learn: () => window.TumbaoLearn, palmas: () => window.TumbaoPalmas, pads: () => window.TumbaoPads };
   function setMode(m) {
-    if (m !== 'home' && m !== 'normal' && !(MODES[m] && MODES[m]())) m = 'normal';
+    if (m !== 'home' && m !== 'normal' && !modOk(m)) m = 'normal';
     if (playing) stop();
     if (tabSolo) { tabSolo = false; applyMix(); renderTabs(); }
     stopBarLoop();
@@ -6002,10 +6008,31 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (MODES[m]) MODES[m]().enter();
     window.scrollTo(0, 0);
   }
+  // Cada archivo de la app lleva la misma marca de versión. Si el navegador mezcla archivos de dos versiones (caché), se piden todos de nuevo y se recarga una vez.
+  const BUILD = '20261215-tut2';
+  const modOk = k => { const M = MODES[k] && MODES[k](); return !!M && !M.broken; };
+  function hardReload() {
+    const files = [location.href.split('#')[0], 'manual.js', 'learn.js', 'palmas.js', 'pads.js', 'tutorial.js', 'songscan.js', 'autotune.js', 'ownsound.js', 'modes.css'];
+    const go = () => location.reload();
+    Promise.all(files.map(f => fetch(f, { cache: 'reload' }).catch(() => null))).then(go, go);
+  }
+  function checkBuild() {
+    const mods = [window.TumbaoManual, window.TumbaoLearn, window.TumbaoPalmas, window.TumbaoPads, window.TumbaoTutorial];
+    if (mods.every(M => M && M.build === BUILD)) return;
+    let seen = BUILD;
+    try { seen = sessionStorage.getItem('tumbao.build'); sessionStorage.setItem('tumbao.build', BUILD); } catch (e) { return; } // sin dónde apuntarlo no se recarga sola: podría no parar
+    if (seen !== BUILD) hardReload();
+  }
   function renderHome() {
     const names = { normal: 'Normal', manual: 'Manual', learn: 'Aprender', palmas: 'Palmas', pads: 'Pads' };
     for (const k of Object.keys(names)) $('home-' + k).classList.toggle('last', state.lastMode === k);
-    $('home-manual').hidden = !window.TumbaoManual; $('home-learn').hidden = !window.TumbaoLearn; $('home-palmas').hidden = !window.TumbaoPalmas; $('home-pads').hidden = !window.TumbaoPads;
+    for (const k of Object.keys(MODES)) { // un modo que no ha cargado no desaparece: se dice, y un toque recarga la app
+      const el = $('home-' + k), span = el.querySelector('span'), bad = !modOk(k);
+      if (!el.dataset.text) el.dataset.text = span.textContent;
+      el.hidden = false; el.classList.toggle('broken', bad);
+      span.textContent = bad ? 'No se ha cargado bien. Toca aquí para recargar la app.' : el.dataset.text;
+    }
+    $('home-tut').hidden = !(window.TumbaoTutorial && modOk('manual'));
     $('home-foot').textContent = (state.lastMode ? 'La última vez estuviste en ' + names[state.lastMode] + '. ' : '') + 'Para volver aquí, toca «‹» arriba a la izquierda. Lo que hagas en cada modo se guarda solo.';
   }
   // Tempo a toques, igual en todos los modos. Con los últimos 10 toques ajusta la recta que mejor pasa por todos
@@ -6037,7 +6064,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
 
   const api = { // lo que usan manual.js y learn.js: el mismo motor de sonido que la app
-    get state() { return state; }, get ctx() { return ctx; }, tapTempo,
+    get state() { return state; }, get ctx() { return ctx; }, get mode() { return uiMode; }, get playing() { return playing; }, tapTempo, goTab, unlock,
     STEPS, SLOTS, PAD_ORDER, SLOT_COLOR, KITS, KIT_ORDER, PRESETS, SWING, SCALES, SCALE_INFO, MODE_GROUPS, modeOk, modeName, otherMode, fitName, ROMAN, DEG_COLOR, INST, INST_ORDER, MEL_ORDER, BASS_SOUNDS, BASS_ORDER, CPATS, MEL_PATS, SONG_STYLES, SONG_FORMS,
     whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
     playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep,
@@ -6234,12 +6261,16 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     setHint();
     histSettle(); // desde aquí cuenta «Atrás»
     if (ensureCtx()) loadCurrent();
-    if (window.TumbaoManual) window.TumbaoManual.init(api, $('man'));
-    if (window.TumbaoLearn) window.TumbaoLearn.init(api, $('learn'));
-    if (window.TumbaoPalmas) window.TumbaoPalmas.init(api, $('palmas'));
-    if (window.TumbaoPads) window.TumbaoPads.init(api, $('padmode'));
+    checkBuild();
+    const start = (M, el) => { if (!M) return; try { M.init(api, el); } catch (e) { M.broken = true; console.error(e); } }; // un modo que falla no arrastra a los demás
+    start(window.TumbaoManual, $('man')); start(window.TumbaoLearn, $('learn')); start(window.TumbaoPalmas, $('palmas')); start(window.TumbaoPads, $('padmode'));
+    start(window.TumbaoTutorial);
     ownLoad();
-    for (const k of ['normal', 'manual', 'learn', 'palmas', 'pads']) $('home-' + k).addEventListener('click', () => { unlock().catch(() => {}); setMode(k); });
+    for (const k of ['normal', 'manual', 'learn', 'palmas', 'pads']) $('home-' + k).addEventListener('click', () => {
+      if (k !== 'normal' && !modOk(k)) { hardReload(); return; }
+      unlock().catch(() => {}); setMode(k);
+    });
+    $('home-tut').addEventListener('click', () => { unlock().catch(() => {}); window.TumbaoTutorial.open(); });
     const goHome = () => setMode('home');
     $('go-home').addEventListener('click', goHome);
     $('go-home').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); } });

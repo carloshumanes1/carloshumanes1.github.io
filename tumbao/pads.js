@@ -491,5 +491,5 @@
   function enter() { ctx = A.ensureCtx(); if (cfg.pack && PACKS.some(p => p.id === cfg.pack)) openPack(cfg.pack); else gallery(); }
   function leave() { stopAll(); recStop(true); if (root.querySelector('.pd-edit')) closeEdit(); picking = false; }
   const state = () => ({ pack: P && P.id, running: !!T, act: Object.assign({}, act), pend: Object.assign({}, pend), step: T ? T.n : 0 }); // para las pruebas
-  window.TumbaoPads = { init, enter, leave, state };
+  window.TumbaoPads = { build: '20261215-tut2', init, enter, leave, state };
 })();

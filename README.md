@@ -62,6 +62,9 @@ aquí puede abrir el micrófono para grabar la voz encima del tema. Se instala d
 pantalla de inicio. Todo es estático: `index.html`, `autotune.js`, `samples/` (MP3 CC0 y CC BY, créditos en la
 pestaña Mezcla), `manifest.json`, iconos y `sw.js` (solo cachea lo de `/tumbao/`). OJO: carga las fuentes de
 Google Fonts, y si `publicar.py` borra lo que no está en la carpeta de origen, hay que copiar `tumbao/` también allí.
+Versiones: `index.html` lleva `const BUILD = '…'` y cada módulo (`manual.js`, `pads.js`, `learn.js`, `palmas.js`,
+`tutorial.js`) exporta `build: '…'` con la misma marca. Si no coinciden (el navegador mezcló ficheros de dos
+versiones), la app se recarga sola una vez. Al cambiar cualquiera de ellos hay que poner la misma marca nueva en todos.
 
 ## Reglas de contenido
 Todas las cifras salen de `dj_accesible/docs/ESTUDIO_MERCADO_2026-11-24.md` y de los

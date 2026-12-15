@@ -1236,5 +1236,79 @@
     if (audio) { const a = audio; audio = null; clearInterval(audioTick); a.stop(); }
     save();
   }
-  window.TumbaoManual = { sanitize, init, enter, leave };
+  // ---------- Para el tutorial (tutorial.js): manejar Manual desde fuera y tocar ejemplos encendiendo los pads ----------
+  let demoT = [], demoV = [];
+  function demoStop() {
+    demoT.forEach(clearTimeout); demoT = [];
+    demoV.forEach(v => A.release(v, 0.05)); demoV = [];
+    if (run && run.demo) { run.demo = false; run.rec = false; }
+    root.querySelectorAll('#m-pads .pad.demo').forEach(p => p.classList.remove('demo', 'down'));
+  }
+  // Toca una lista de notas durante `cycles` vueltas, desde el principio de la siguiente. Con rec, la primera vuelta se queda grabada.
+  function demoPlay(list, o, done) {
+    o = o || {};
+    A.whenRunning(() => {
+      demoStop();
+      if (free) closeFree(true);
+      const mine = !run;
+      if (!run) { if (!lenOf(man.parts[man.part])) { if (done) done(false); return; } startRun(false); }
+      if (!run) { if (done) done(false); return; }
+      const now = A.ctx.currentTime, fresh = run.cyc === 0 && now < run.t0 + 0.03;
+      const begin = fresh ? run.t0 : run.t0 + run.len, len = run.len, cyc0 = run.cyc + (fresh ? 0 : 1), n = Math.max(1, o.cycles || 1);
+      let snapped = false;
+      if (o.rec) { run.rec = true; run.demo = true; renderTransport(); }
+      for (let k = 0; k < n; k++) {
+        if (o.rec && k > 0) break; // lo grabado ya lo repite el bucle
+        list.forEach(raw => {
+          const ev = pinEv(man, Object.assign({}, raw)), t = begin + (k + ev.p) * len, dur = ev.t === 'd' ? 0 : Math.max(0.09, ev.d * len);
+          sound(ev, t, dur).forEach(v => { if (v) demoV.push(v); });
+          demoT.push(setTimeout(() => {
+            const pad = ev.t === man.track ? root.querySelector('#m-pads .pad[data-n="' + ev.n + '"]') : null;
+            if (pad) { pad.classList.add('demo', 'down'); setTimeout(() => pad.classList.remove('demo', 'down'), 140); }
+            if (!o.rec || !run) return;
+            const P = man.parts[run.part];
+            if (P.ev.length >= MAX_EV) return;
+            if (!snapped) { pushUndo(run.part); snapped = true; }
+            if (!P.bars && !P.len) P.bars = run.bars;
+            const x = Object.assign({}, ev); x._skip = cyc0; // esta vuelta ya ha sonado
+            let i = P.ev.findIndex(y => y.p > x.p);
+            if (i < 0) i = P.ev.length;
+            P.ev.splice(i, 0, x);
+            if (run.cyc === cyc0 && i < run.idx) run.idx++;
+          }, Math.max(0, (t - A.ctx.currentTime) * 1000)));
+        });
+      }
+      demoT.push(setTimeout(() => {
+        demoV = []; demoT = [];
+        if (run) { run.rec = false; run.demo = false; }
+        if (o.rec) save();
+        if (mine && !o.keep) stopRun(); else renderAll();
+        if (done) done(true);
+      }, Math.max(0, (begin + n * len - A.ctx.currentTime) * 1000 + 30)));
+    });
+  }
+  const tut = {
+    man: () => man,
+    running: () => !!run, recording: () => !!(run && run.rec && !run.demo) || !!free,
+    loopLen: () => lenOf(man.parts[run ? run.part : man.part]) || 0,
+    count: (t, i) => man.parts[i === undefined ? (run ? run.part : man.part) : i].ev.filter(e => !t || e.t === t).length,
+    snapshot: () => JSON.parse(JSON.stringify(man, (k, v) => (k === '_skip' || k === '_gl' ? undefined : v))),
+    setup(o) { // Manual vacío y preparado para el tutorial
+      demoStop(); if (free) closeFree(true); stopRun(); if (ed) closeEd(true);
+      Object.assign(man, o, { part: 0, alt: false, mute: { d: false, c: false, b: false, m: false }, parts: PARTS.map(() => ({ bars: null, len: null, ev: [] })) });
+      undo = []; fixSounds(); loadSounds(); save(); renderPads(); renderAll();
+    },
+    restore(raw) { demoStop(); if (free) closeFree(true); stopRun(); A.state.man = raw; enter(); save(); },
+    track(t) { if (man.track === t) return; man.track = t; save(); renderTracks(); renderSound(); renderPads(); renderHint(); },
+    part(i) { setPart(i); },
+    play() { if (!run && !free) startRun(false); },
+    stop() { demoStop(); if (free) closeFree(true); stopRun(); },
+    demo: demoPlay, demoStop,
+    clearTrack(t) { const i = run ? run.part : man.part, P = man.parts[i]; if (!P.ev.some(e => e.t === t)) return; pushUndo(i); P.ev = P.ev.filter(e => e.t !== t); reindex(); save(); renderAll(); },
+    copyPart,
+    copyTo(a, b) { const src = man.parts[a]; pushUndo(b); man.parts[b] = { bars: src.bars || barsOf(src) || null, len: src.len, ev: src.ev.map(e => { const c = Object.assign({}, e); delete c._skip; delete c._gl; return c; }) }; save(); renderAll(); },
+    nxOpen: openNx, nxGo: goNx, nxClose: closeNx, nxShown: () => !$('m-nx').hidden,
+    nxSet(o) { if (o.how) man.nx = o.how; if ('all' in o) nx.all = o.all; if (o.reps) nx.reps = o.reps; if (o.at) nx.at = o.at; save(); if (!$('m-nx').hidden) renderNx(); },
+  };
+  window.TumbaoManual = { sanitize, init, enter, leave, tut, build: '20261215-tut2' };
 })();
