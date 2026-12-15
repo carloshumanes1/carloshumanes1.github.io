@@ -5884,7 +5884,92 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         lanes.forEach(k => { state.song.mute[k] = false; }); // que lo traído se oiga
         state.rec = false; state.song.cursor = bar0; songPlayBar = 0; selSlot = null;
       });
+      clearTimeout(undoTimer); undoTimer = setTimeout(() => { undoState = null; setHint(); }, 12000);
       loadCurrent(); goTab('live');
+      return '';
+    },
+    get songFresh() { return playEndBar() === 0 && !state.can; }, // Normal sin canción todavía: coge el tempo de lo que llegue
+    openManualGrid(p) { // partes de Manual, cada pista a su pestaña: un patrón numerado por compás distinto, y al Tema en orden
+      const T4 = ['d', 'c', 'b', 'm'], fresh = playEndBar() === 0 && !state.can;
+      const bars = p.parts.reduce((a, P) => a + P.n * p.reps, 0), bar0 = p.at === 'start' ? 0 : songEndBar();
+      if (!p.parts.some(P => T4.some(t => P[t].some(Boolean)))) return 'No hay nada que pasar: la parte está vacía o todas sus pistas están calladas.';
+      if (bar0 + bars > MAX_BARS) return 'No cabe: la canción de Normal llega hasta el compás ' + MAX_BARS + '. Prueba con menos vueltas.';
+      const U = { d: [], c: [], b: [], m: [] }, seen = { d: [], c: [], b: [], m: [] }; // los patrones distintos de cada pestaña
+      const idx = (t, x) => { const k = JSON.stringify(x); let i = seen[t].indexOf(k); if (i < 0) { i = seen[t].length; seen[t].push(k); U[t].push(x); } return i; };
+      const plan = p.parts.map(P => {
+        const wheel = b => { const j = Math.floor(b / BARS) * BARS; return [0, 1, 2, 3].map(i => { const c = P.c[j + i < P.n ? j + i : (j + i) % P.n]; return c ? c.deg : null; }); }; // la rueda de cuatro compases en la que cae cada uno
+        return { d: P.d.map(x => (x ? idx('d', x) : -1)), c: P.c.map((x, b) => (x ? idx('c', wheel(b)) : -1)), b: P.b.map(x => (x ? idx('b', x) : -1)), m: P.m.map(x => (x ? idx('m', x) : -1)) };
+      });
+      const tonic = !U.c.length && U.b.length > 0; // bajo sin acordes: va sobre la tónica
+      if (tonic) U.c.push([0, 0, 0, 0]);
+      const free = {};
+      for (const t of T4) {
+        free[t] = Array.from({ length: NSLOTS }, (_, n) => n).filter(n => !slotFilled(t, n));
+        if (U[t].length && !free[t].length) return 'No queda ningún patrón libre de ' + TYPE_NAME[t] + ' en Normal: los ocho están usados.';
+      }
+      const range = t => { const a = free[t].slice(0, U[t].length).map(n => n + 1); return TYPE_NAME[t] + ' ' + (a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0]); };
+      const where = T4.filter(t => U[t].length && !(t === 'c' && tonic)).map(range).join(' · ');
+      const bpm = fresh ? clampN(Math.round(p.bpm), BPM_MIN, BPM_MAX) : state.bpm;
+      let text = 'Traído de Manual, cada pista a su pestaña: ' + p.name + ', ' + (bar0 ? 'desde el compás ' + (bar0 + 1) : 'desde el principio') + '. Patrones nuevos: ' + where + '.' + (p.note ? ' ' + p.note : '');
+      if (bpm !== Math.round(p.bpm) && !p.free) text += ' Va al tempo de Normal (' + state.bpm + ' bpm).';
+      if (playing) stop();
+      setMode('normal');
+      const mk = {
+        d: x => ({ kit: KITS[x.kit] ? x.kit : state.kit, pattern: boolRows(x.pattern, SLOTS), mutes: {}, preset: null, layers: cleanLayers(x.layers) }),
+        c: x => ({ chords: x.slice(), color: [0, 1, 2].includes(p.chord.color) ? p.chord.color : 1, inst: INST[p.chord.inst] ? p.chord.inst : state.inst, cpat: CPATS[p.chord.cpat] ? p.chord.cpat : 0 }),
+        b: x => ({ bass: boolRows(x, ['r', 'f', 'o']), bassSound: BASS_SOUNDS[p.bassSound] ? p.bassSound : state.bassSound }),
+        m: x => ({ pat: melRows(x.pat), oct: [0, 1, 2].includes(x.oct) ? x.oct : 1, inst: MEL_ORDER.includes(p.melInst) ? p.melInst : state.mel.inst }),
+      };
+      withUndo(text, () => {
+        keyChange(() => { state.key = p.key; state.mode = p.mode; }); // lo que ya hubiera en el tema se queda en su tono
+        state.bpm = bpm;
+        const slotOf = {};
+        for (const t of T4) {
+          if (!U[t].length) continue;
+          state.bank[t][state.slot[t]] = slotSnap(t); // el patrón que había en el editor se queda en su número
+          slotOf[t] = U[t].map((x, i) => { if (i >= free[t].length) return -1; state.bank[t][free[t][i]] = mk[t](x); return free[t][i]; });
+          applySlot(t, state.bank[t][free[t][0]]); state.slot[t] = free[t][0];
+        }
+        const T = state.tema, DL = TLANES.filter(L => L.type === 'd'), LANE_B = TLANES.find(L => L.id === 'b'), flipM = m => (m === 'maj' ? 'min' : 'maj');
+        const ref = (t, u) => refIndex(t, slotOf[t][u] >= 0 ? slotOf[t][u] : slotOf[t][0], true); // sin número libre: el primero, cambiado solo en ese compás
+        const placed = [];
+        let bar = bar0;
+        p.parts.forEach((P, pi) => { for (let r = 0; r < p.reps; r++) for (let b = 0; b < P.n; b++, bar++) {
+          const q = plan[pi];
+          if (q.d[b] >= 0) {
+            const x = P.d[b], vi = ref('d', q.d[b]);
+            for (const L of DL) {
+              if (vi < 0 || !L.slots.some(sl => x.pattern[sl].some(Boolean) || x.layers.some(ly => ly.pattern[sl].some(Boolean)))) continue;
+              setLane(L.id, bar, vi);
+              if (slotOf.d[q.d[b]] < 0) T.ov[L.id][bar] = Object.fromEntries(L.slots.map(sl => [sl, x.pattern[sl].slice()]));
+            }
+          }
+          if (q.c[b] >= 0) { const vi = ref('c', q.c[b]); if (vi >= 0) setLane('c', bar, vi); }
+          if (q.b[b] >= 0) { const vi = ref('b', q.b[b]); if (vi >= 0) { setLane('b', bar, vi); if (slotOf.b[q.b[b]] < 0) T.ov.b[bar] = boolRows(P.b[b], ['r', 'f', 'o']); } }
+          if (q.m[b] >= 0) { const vi = ref('m', q.m[b]); if (vi >= 0) { setLane('m', bar, vi); if (slotOf.m[q.m[b]] < 0) T.ov.m[bar] = melRows(P.m[b].pat); } }
+          if (q.c[b] >= 0 || q.b[b] >= 0 || q.m[b] >= 0) delete T.kb[bar]; // va en el tono que trae
+          placed.push([bar, P, b]);
+        } });
+        const own = {}; // comprobación: que cada compás suene con su acorde, y el bajo sobre el suyo
+        for (const [at, P, b] of placed) {
+          const c = P.c[b], h = P.h[b];
+          if (c && T.lanes.c[at] != null) { delete T.ov.c[at]; const x = temaBar(LANE_C, at); if (c.alt || !x || x.base !== c.deg) T.ov.c[at] = { deg: c.deg, alt: !!c.alt }; }
+          if (P.b[b] && h && T.lanes.b[at] != null) {
+            const x = temaBar(LANE_B, at), mode = h.alt ? flipM(p.mode) : p.mode;
+            if (x && x.deg === h.deg && x.cfg.key === p.key && x.cfg.mode === mode) continue;
+            const clip = { key: p.key, mode, chords: [h.deg, h.deg, h.deg, h.deg], bass: boolRows(P.b[b], ['r', 'f', 'o']), bassSound: mk.b(P.b[b]).bassSound }, k = JSON.stringify(clip);
+            if (own[k] === undefined) { if (T.clips.b.length >= 64) continue; T.clips.b.push(clip); own[k] = T.clips.b.length - 1; }
+            setLane('b', at, own[k]);
+          }
+        }
+        if (U.c.length) state.on.chords = !tonic;
+        if (U.b.length) state.on.bass = true;
+        if (U.m.length) state.on.mel = true;
+        state.rec = false; state.song.cursor = bar0; songPlayBar = 0; selSlot = null;
+        compactTema();
+      });
+      clearTimeout(undoTimer); undoTimer = setTimeout(() => { undoState = null; setHint(); }, 16000); // el aviso es largo: que dé tiempo a leerlo
+      loadCurrent(); goTab('tema');
       return '';
     },
     openPreset(id) { // un ritmo de batería en la rejilla

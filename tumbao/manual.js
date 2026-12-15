@@ -20,7 +20,7 @@
   // ---------- Estado ----------
   function defaults() {
     return { key: 9, key0: 9, mode: 'min', bpm: 90, bars: 2, metro: true, part: 0, track: 'c', kit: 'boom', inst: 'wurli', bass: 'upright', mel: 'flauta',
-      color: 1, alt: false, octB: 0, octM: 1, slide: 'glide', mute: { d: false, c: false, b: false, m: false }, parts: PARTS.map(() => ({ bars: null, len: null, ev: [] })) };
+      color: 1, alt: false, octB: 0, octM: 1, slide: 'glide', nx: 'live', mute: { d: false, c: false, b: false, m: false }, parts: PARTS.map(() => ({ bars: null, len: null, ev: [] })) };
   }
   function cleanEv(e) {
     if (!e || typeof e !== 'object' || !(e.p >= 0 && e.p < 1)) return null;
@@ -49,6 +49,7 @@
     for (const k of ['kit', 'inst', 'bass', 'mel']) if (typeof raw[k] === 'string') d[k] = raw[k].slice(0, 20);
     d.color = Math.round(num(raw.color, 0, 2, 1)); d.alt = !!raw.alt; d.octB = Math.round(num(raw.octB, 0, 1, 0)); d.octM = Math.round(num(raw.octM, 0, 2, 1));
     d.slide = SLIDES.includes(raw.slide) ? raw.slide : 'glide';
+    d.nx = raw.nx === 'grid' ? 'grid' : 'live';
     for (const t of TRACKS) d.mute[t.id] = !!(raw.mute && raw.mute[t.id]);
     if (Array.isArray(raw.parts)) d.parts = PARTS.map((_, i) => {
       const p = raw.parts[i] || {}, ev = [];
@@ -498,12 +499,13 @@
       + '<div class="m-ed-back" id="m-nx-back" hidden></div>'
       + '<section class="sheet m-key m-nx" id="m-nx" role="dialog" aria-modal="true" aria-labelledby="m-nx-title" hidden>'
       + '<header><h2 id="m-nx-title"><small>Pasar a Normal</small><span></span></h2><button class="btn" id="m-nx-done">Cerrar</button></header>'
+      + '<div class="m-ed-row" id="m-nx-how"><span>Cómo</span><button data-h="live" aria-pressed="false">Todo a Directo<small>tal cual suena</small></button><button data-h="grid" aria-pressed="false">Cada pista a su pestaña<small>se edita en la rejilla</small></button></div>'
       + '<div class="m-ed-row" id="m-nx-what"><span>Qué</span><button data-w="one" aria-pressed="false"></button><button data-w="all" aria-pressed="false"></button></div>'
       + '<div class="m-ed-row" id="m-nx-reps"><span>Vueltas</span>' + [1, 2, 4, 8].map(n => '<button data-r="' + n + '" aria-pressed="false">' + n + '</button>').join('') + '</div>'
       + '<div class="m-ed-row" id="m-nx-at"><span>Dónde</span><button data-a="end" aria-pressed="false"></button><button data-a="start" aria-pressed="false">Desde el compás 1</button></div>'
       + '<p class="m-ed-info" id="m-nx-info" aria-live="polite"></p>'
       + '<button class="m-key-home" id="m-nx-go"></button>'
-      + '<p class="m-ed-info">Pasa tal cual suena aquí: cada nota en su sitio, con su tono, su sonido, su kit y su volumen. Las pistas calladas (M) no pasan. En Normal queda en la pestaña Directo, donde puedes callar o borrar cada pista, y suena también en Tema. Aquí no se borra nada.</p>'
+      + '<p class="m-ed-info" id="m-nx-about"></p>'
       + '</section>'
       + '<div class="m-ed-back" id="m-key-back" hidden></div>'
       + '<section class="sheet m-key" id="m-key-sheet" role="dialog" aria-modal="true" aria-labelledby="m-key-title" hidden>'
@@ -553,6 +555,7 @@
     on('m-alt', () => { man.alt = !man.alt; save(); renderSound(); renderPads(); });
     on('m-audio', onAudio);
     on('m-nx-open', openNx); on('m-nx-done', closeNx); on('m-nx-back', closeNx); on('m-nx-go', goNx);
+    root.querySelectorAll('#m-nx-how button').forEach(b => b.addEventListener('click', () => { man.nx = b.dataset.h; save(); renderNx(); }));
     root.querySelectorAll('#m-nx-what button').forEach(b => b.addEventListener('click', () => { nx.all = b.dataset.w === 'all'; renderNx(); }));
     root.querySelectorAll('#m-nx-reps button').forEach(b => b.addEventListener('click', () => { nx.reps = +b.dataset.r; renderNx(); }));
     root.querySelectorAll('#m-nx-at button').forEach(b => b.addEventListener('click', () => { nx.at = b.dataset.a; renderNx(); }));
@@ -655,6 +658,125 @@
     const bars = barsOf(P);
     return { bars, len: bars ? 0 : P.len, ev: out };
   }
+  // Cada pista a su pestaña: lo grabado, cuadrado a semicorcheas y adaptado a lo que admite cada rejilla de Normal.
+  // Un acorde por compás; el bajo, a tónica, quinta u octava de ese acorde; la melodía, de una en una y dentro de una octava.
+  const flipMode = md => (md === 'maj' ? 'min' : 'maj');
+  const topOf = (list, def) => { const c = new Map(); let best = def, n = 0; for (const x of list) { const k = (c.get(x) || 0) + 1; c.set(x, k); if (k > n) { n = k; best = x; } } return best; };
+  function freeBars(P, fresh) { // un bucle libre no tiene compás: se reparte en los que mejor le van
+    if (!fresh) return Math.min(8, Math.max(1, Math.round(P.len / (240 / A.state.bpm))));
+    let best = 1, err = Infinity;
+    for (const n of [1, 2, 4, 8]) { const bpm = 240 * n / P.len, e = Math.abs(Math.log(bpm / 100)); if (bpm >= 50 && bpm <= 200 && e < err) { err = e; best = n; } }
+    return best;
+  }
+  function exportGrid(which) {
+    const fresh = A.songFresh, live = e => !man.mute[e.t], all = [];
+    for (const i of which) for (const e of man.parts[i].ev) if (live(e)) all.push(e);
+    const by = t => all.filter(e => e.t === t);
+    const km = topOf(all.filter(e => e.t !== 'd').map(e => kOf(e) + ':' + mdOf(e)), man.key + ':' + man.mode).split(':'), K = +km[0], M = km[1]; // el tono en el que está casi todo
+    const mainKit = topOf(by('d').map(e => e.kit || man.kit), man.kit);
+    const chord = { color: topOf(by('c').map(e => cfgE(e).color), man.color), inst: topOf(by('c').map(sOf), man.inst), cpat: 0 };
+    const bassSound = topOf(by('b').map(sOf), man.bass), melInst = topOf(by('m').map(sOf), man.mel);
+    const stat = { n: all.length, adapted: 0, extra: 0 }; // adapted: notas que cambian de altura para caber; extra: acordes de más en un compás
+    const harm = h => ({ key: K, mode: h.alt ? flipMode(M) : M, color: chord.color, inst: chord.inst });
+    const chordMemo = new Map();
+    const mapChord = e => { // el mismo acorde, visto desde el tono de destino
+      if (kOf(e) === K && mdOf(e) === M) return { deg: e.n, alt: !!e.a };
+      const id = e.n + ':' + kOf(e) + ':' + mdOf(e) + ':' + (e.a ? 1 : 0);
+      if (chordMemo.has(id)) return chordMemo.get(id);
+      const src = A.chordInfo(e.n, cfgE(e));
+      let best = null, sc = -1;
+      for (const alt of [false, true]) for (let d = 0; d < 7; d++) {
+        const ci = A.chordInfo(d, harm({ alt })), dist = Math.min((ci.rootPc - src.rootPc + 12) % 12, (src.rootPc - ci.rootPc + 12) % 12);
+        const s = (dist === 0 ? 100 : 10 - dist) + (ci.ints[1] === src.ints[1] ? 5 : 0) - (alt ? 1 : 0);
+        if (s > sc) { sc = s; best = { deg: d, alt, near: s < 104 }; }
+      }
+      chordMemo.set(id, best);
+      return best;
+    };
+    const hits = []; // dónde caen los acordes en cada compás, para elegir el ritmo que más se parece
+    let freeBpm = 0;
+    const parts = which.map(i => {
+      const P = man.parts[i], n = barsOf(P) || freeBars(P, fresh), steps = n * 16;
+      if (!barsOf(P) && !freeBpm) freeBpm = 240 * n / P.len;
+      const at = e => { const s = Math.round(e.p * steps) % steps; return [Math.floor(s / 16), s % 16]; };
+      const of = t => P.ev.filter(e => e.t === t && live(e)), bars = () => Array.from({ length: n }, () => []);
+      const out = { n, d: [], c: [], h: [], b: [], m: [] };
+      // Batería: cada golpe a su paso, con su kit (el más usado es el del patrón; los demás van como capas)
+      const dk = Array.from({ length: n }, () => ({}));
+      for (const e of of('d')) { const [b, st] = at(e), kit = e.kit || man.kit, k = dk[b][kit] || (dk[b][kit] = {}); (k[e.n] || (k[e.n] = [])).push(st); }
+      const rows = k => Object.fromEntries(A.SLOTS.map(s => [s, A.row16(k && k[s])]));
+      out.d = dk.map(k => { const ids = Object.keys(k); return ids.length ? { kit: mainKit, pattern: rows(k[mainKit]), layers: ids.filter(x => x !== mainKit).map(x => ({ kit: x, pattern: rows(k[x]), mutes: {} })) } : null; });
+      // Acordes: uno por compás, el primero que suena en él
+      const ce = of('c'), be = of('b'), cb = bars(), bb = bars();
+      for (const e of ce) cb[at(e)[0]].push(e);
+      for (const e of be) bb[at(e)[0]].push(e);
+      const firstChord = ce.length ? mapChord(ce[0]) : null;
+      let prev = null, prevEnd = -1;
+      for (let b = 0; b < n; b++) {
+        const list = cb[b];
+        let h = null, c = null;
+        if (list.length) {
+          const first = list.reduce((a, e) => (at(e)[1] < at(a)[1] ? e : a));
+          c = h = prev = mapChord(first);
+          if (c.near) stat.adapted++;
+          stat.extra += new Set(list.map(e => e.n + ':' + kOf(e) + ':' + mdOf(e) + ':' + (e.a ? 1 : 0))).size - 1;
+          hits.push(new Set(list.map(e => at(e)[1])));
+          prevEnd = Math.max(...list.map(e => Math.round(e.p * steps) + e.d * steps));
+        } else if (ce.length && ((prev && prevEnd >= b * 16 + 8) || bb[b].length)) c = h = prev || firstChord; // sigue sonando el de antes, o hay bajo que lo necesita
+        else if (!ce.length) h = { deg: 0, alt: false }; // sin acordes: el bajo va sobre la tónica
+        out.c.push(c ? { deg: c.deg, alt: c.alt } : null); out.h.push(h ? { deg: h.deg, alt: h.alt } : null);
+      }
+      // Bajo: tónica, quinta u octava del acorde del compás
+      out.b = bb.map((list, b) => {
+        if (!list.length) return null;
+        const h = out.h[b], root = A.fold(A.chordInfo(h.deg, harm(h)).rootPc, 28), R = { r: A.row16(), f: A.row16(), o: A.row16() };
+        for (const e of list) {
+          const st = at(e)[1], diff = bassMidi(e) - root, pc = ((diff % 12) + 12) % 12;
+          const row = pc === 0 ? (diff >= 12 ? 'o' : 'r') : pc === 7 ? 'f' : pc <= 3 ? 'r' : pc <= 9 ? 'f' : 'o';
+          if (pc !== 0 && pc !== 7) stat.adapted++;
+          R.r[st] = R.f[st] = R.o[st] = false; R[row][st] = true;
+        }
+        return R;
+      });
+      // Melodía: una nota a la vez; cada una dura hasta la siguiente como mucho
+      const me = of('m').map(e => ({ s: Math.round(e.p * steps) % steps, len: Math.max(1, Math.round(e.d * steps)), midi: melMidi(e) })).sort((a, b) => a.s - b.s);
+      const cells = Array.from({ length: n }, () => new Array(16).fill(null));
+      me.forEach((x, i) => {
+        const nx = me[i + 1], len = Math.min(x.len, steps - x.s, nx ? nx.s - x.s : steps);
+        for (let k = 0; k < len; k++) { const s = x.s + k; cells[Math.floor(s / 16)][s % 16] = { midi: x.midi, on: k === 0 }; }
+      });
+      const rowMidi = o => [0, 1, 2, 3, 4, 5, 6, 7].map(d => A.melMidi({ key: K, mode: M, oct: o, inst: melInst }, d));
+      const pcDist = (a, b) => { const d = (((a - b) % 12) + 12) % 12; return Math.min(d, 12 - d); };
+      out.m = cells.map(c => {
+        if (!c.some(Boolean)) return null;
+        let oct = 1, bestN = -1;
+        for (const o of [1, 0, 2]) { const rm = rowMidi(o), hit = c.filter(x => x && rm.includes(x.midi)).length; if (hit > bestN) { bestN = hit; oct = o; } } // la octava en la que caben más notas
+        const rm = rowMidi(oct), pat = Object.fromEntries(rm.map((_, d) => ['m' + d, A.row16()]));
+        const rowOf = midi => { let d = rm.indexOf(midi); if (d >= 0) return [d, true]; d = 0; for (let k = 1; k < 8; k++) if (pcDist(rm[k], midi) < pcDist(rm[d], midi)) d = k; return [d, false]; };
+        c.forEach((x, st) => {
+          if (!x) return;
+          const [d, exact] = rowOf(x.midi), row = pat['m' + d];
+          if (x.on && !exact) stat.adapted++;
+          if (x.on && st > 1 && row[st - 1] && row[st - 2]) row[st - 1] = false; // la misma nota repetida: un hueco para que se oiga volver a entrar
+          row[st] = true;
+        });
+        return { pat, oct };
+      });
+      return out;
+    });
+    if (hits.length) { // el ritmo de acordes de Normal que más se parece a lo tocado
+      let sc = -1;
+      A.CPATS.forEach((cp, i) => {
+        if (cp.arp) return;
+        const H = new Set(cp.hits.map(h => h[0]));
+        let s = 0;
+        for (const S of hits) { let both = 0; S.forEach(x => { if (H.has(x)) both++; }); s += both / (S.size + H.size - both); }
+        if (s > sc + 1e-9) { sc = s; chord.cpat = i; }
+      });
+    }
+    const barred = which.some(i => barsOf(man.parts[i]));
+    return { key: K, mode: M, bpm: barred ? man.bpm : freeBpm || man.bpm, free: !barred, parts, chord, bassSound, melInst, stat };
+  }
   const nxFilled = () => man.parts.map((P, i) => i).filter(i => man.parts[i].ev.length && lenOf(man.parts[i]));
   const nxWhich = () => { const f = nxFilled(); return nx.all || !f.includes(man.part) ? f : [man.part]; };
   const nxSize = P => { const b = barsOf(P); return b ? b + (b === 1 ? ' compás' : ' compases') : (Math.round(P.len * 10) / 10 + ' s').replace('.', ','); };
@@ -673,9 +795,22 @@
     aEnd.textContent = 'Detrás de lo que hay · compás ' + (end + 1);
     aEnd.setAttribute('aria-pressed', nx.at === 'end' ? 'true' : 'false'); aStart.setAttribute('aria-pressed', nx.at === 'start' ? 'true' : 'false');
     const muted = TRACKS.filter(t => man.mute[t.id]).map(t => t.name.toLowerCase());
-    $('m-nx-info').textContent = which.map(i => 'Parte ' + PARTS[i] + ': ' + nxSize(man.parts[i]) + ' × ' + nx.reps).join(' · ')
-      + (muted.length ? '. No pasa lo callado: ' + muted.join(', ') + '.' : '.');
+    const grid = man.nx === 'grid', G = grid ? exportGrid(which) : null;
+    root.querySelectorAll('#m-nx-how button').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === man.nx ? 'true' : 'false'));
+    const size = (i, k) => (G && !barsOf(man.parts[i]) ? G.parts[k].n + (G.parts[k].n === 1 ? ' compás' : ' compases') + ' (bucle libre)' : nxSize(man.parts[i]));
+    let info = which.map((i, k) => 'Parte ' + PARTS[i] + ': ' + size(i, k) + ' × ' + nx.reps).join(' · ') + (muted.length ? '. No pasa lo callado: ' + muted.join(', ') + '.' : '.');
+    if (G) info += ' ' + nxNote(G);
+    $('m-nx-info').textContent = info;
+    $('m-nx-about').textContent = grid
+      ? 'Batería, acordes, bajo y melodía van cada uno a su pestaña como patrones numerados, y al Tema en orden: se editan como cualquier patrón de Normal. Para caber en las rejillas todo se cuadra a semicorcheas y se simplifica: un acorde por compás, el bajo a tónica, quinta u octava de ese acorde, y la melodía de una en una nota y dentro de una octava. No pasan el volumen de cada nota ni los deslizamientos. Aquí no se borra nada.'
+      : 'Pasa tal cual suena aquí: cada nota en su sitio, con su tono, su sonido, su kit y su volumen. Las pistas calladas (M) no pasan. En Normal queda en la pestaña Directo, donde puedes callar o borrar cada pista, y suena también en Tema. Ahí no se edita nota a nota. Aquí no se borra nada.';
     $('m-nx-go').textContent = 'Pasar a Normal ›';
+  }
+  function nxNote(G) { // qué cambia al pasar a las rejillas
+    const s = G.stat, bits = [];
+    if (s.adapted) bits.push(s.adapted + (s.adapted === 1 ? ' cambia' : ' cambian') + ' de altura para caber');
+    if (s.extra) bits.push(s.extra + (s.extra === 1 ? ' acorde de más se queda' : ' acordes de más se quedan') + ' fuera (uno por compás)');
+    return bits.length ? 'De ' + s.n + ' notas, ' + bits.join(' y ') + '.' : 'Las ' + s.n + ' notas caben tal cual, cuadradas a semicorcheas.';
   }
   function openNx() {
     if (free) { say('Cierra antes el bucle que estás grabando.'); return; }
@@ -694,7 +829,10 @@
     const which = nxWhich(), parts = which.map(i => exportPart(man.parts[i])).filter(Boolean);
     const name = which.length > 1 ? 'partes ' + which.map(i => PARTS[i]).join(', ') : 'parte ' + PARTS[which[0]];
     if (run) stopRun();
-    const err = A.openManual({ name: name + (nx.reps > 1 ? ' × ' + nx.reps : ''), bpm: man.bpm, reps: nx.reps, at: nx.at, parts });
+    const title = name + (nx.reps > 1 ? ' × ' + nx.reps : '');
+    let err;
+    if (man.nx === 'grid') { const G = exportGrid(which); err = A.openManualGrid(Object.assign(G, { name: title, reps: nx.reps, at: nx.at, note: nxNote(G) })); }
+    else err = A.openManual({ name: title, bpm: man.bpm, reps: nx.reps, at: nx.at, parts });
     if (err) { $('m-nx-info').textContent = err; return; }
     closeNx();
   }
