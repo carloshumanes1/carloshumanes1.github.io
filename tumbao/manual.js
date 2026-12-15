@@ -486,8 +486,8 @@
       + '<header class="top"><h1 class="mark" id="m-home" role="button" tabindex="0" aria-label="Volver al inicio"><span class="back" aria-hidden="true">‹</span>Manual</h1>'
       + '<div class="stepper" role="group" aria-label="Tempo"><button class="nudge" id="m-bpm-down" aria-label="Bajar el tempo">−</button><button class="mid" id="m-bpm-tap" aria-label="Marcar el tempo con toques"><span id="m-bpm"></span><small>bpm · tap</small></button><button class="nudge" id="m-bpm-up" aria-label="Subir el tempo">+</button></div></header>'
       + '<div class="m-trans"><button class="btn m-rec" id="m-rec" aria-pressed="false"><i class="dot" aria-hidden="true"></i><span></span></button><button class="btn m-play" id="m-play"></button><button class="btn" id="m-undo">Deshacer</button></div>'
-      + '<div class="opts"><button class="opt" id="m-bars"><small class="cap">Bucle</small><span></span></button><button class="opt" id="m-metro"><small class="cap">Claqueta</small><span></span></button>'
-      + '<button class="opt" id="m-mode"><small class="cap">Modo</small><span></span></button></div>'
+      + '<div class="opts four"><button class="opt" id="m-bars"><small class="cap">Bucle</small><span></span></button><button class="opt" id="m-metro"><small class="cap">Claqueta</small><span></span></button>'
+      + '<button class="opt" id="m-mode"><small class="cap">Modo</small><span></span></button><button class="opt" id="m-q"><small class="cap">Cuantizar</small><span>Poco o todo</span></button></div>'
       + '<div class="m-parts" role="group" aria-label="Partes">' + PARTS.map((p, i) => '<button class="m-part" data-i="' + i + '" aria-pressed="false">' + p + '</button>').join('')
       + '<button class="m-act" id="m-copy">Copiar</button><button class="m-act" id="m-wipe">Vaciar</button></div>'
       + '<div class="m-tracks"><div class="m-labs">' + TRACKS.map(t => '<button class="m-lab" data-t="' + t.id + '" aria-pressed="false" style="--c:' + t.color + '"><i></i>' + t.code + '</button>').join('') + '</div>'
@@ -508,6 +508,15 @@
       + '<p class="m-ed-info" id="m-nx-info" aria-live="polite"></p>'
       + '<button class="m-key-home" id="m-nx-go"></button>'
       + '<p class="m-ed-info" id="m-nx-about"></p>'
+      + '</section>'
+      + '<div class="m-ed-back" id="m-q-back" hidden></div>'
+      + '<section class="sheet m-key m-q" id="m-q-sheet" role="dialog" aria-modal="true" aria-labelledby="m-q-title" hidden>'
+      + '<header><h2 id="m-q-title"><small>Cuantizar</small><span></span></h2><button class="btn" id="m-q-done">Cerrar</button></header>'
+      + '<p class="m-md-tip">Acerca cada nota a la semicorchea más cercana. «Un poco» la deja a mitad de camino y conserva tu pulso; «Entero» la clava en la rejilla. Puedes pulsar «Un poco» varias veces.</p>'
+      + '<div class="m-q-row"><span>Qué</span><div class="m-q-two" id="m-q-what"><button data-w="part" aria-pressed="false"></button><button data-w="track" aria-pressed="false"></button></div></div>'
+      + '<p class="m-q-now" id="m-q-now" aria-live="polite"></p>'
+      + '<div class="m-q-two m-q-go"><button id="m-q-half"><b>Un poco</b><small>a mitad de camino</small></button><button id="m-q-full"><b>Entero</b><small>clavado en la rejilla</small></button></div>'
+      + '<button class="btn m-q-undo" id="m-q-undo">Deshacer</button>'
       + '</section>'
       + '<div class="m-ed-back" id="m-md-back" hidden></div>'
       + '<section class="sheet m-key m-md" id="m-md-sheet" role="dialog" aria-modal="true" aria-labelledby="m-md-title" hidden>'
@@ -550,6 +559,10 @@
     });
     on('m-mode', openMode);
     on('m-md-done', closeMode); on('m-md-back', closeMode);
+    on('m-q', openQ); on('m-q-done', closeQ); on('m-q-back', closeQ);
+    on('m-q-half', () => quantize(0.5)); on('m-q-full', () => quantize(1));
+    on('m-q-undo', () => { if (!qDone) return; qDone--; onUndo(); renderQ(); });
+    $('m-q-what').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; qWhat = b.dataset.w; renderQ(); });
     root.querySelectorAll('#m-md-list button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
     on('m-copy', copyPart); on('m-wipe', wipePart);
     { // Kit o Sonido: un toque pasa al siguiente; mantenido, lleva lo grabado al de ahora
@@ -672,6 +685,63 @@
     $('m-md-done').focus({ preventScroll: true });
   }
   function closeMode() { $('m-md-back').hidden = true; $('m-md-sheet').hidden = true; }
+  // ---------- Cuantizar: acercar lo grabado a la rejilla de semicorcheas, un poco o del todo ----------
+  let qWhat = 'part', qDone = 0;
+  const qPart = () => man.parts[run ? run.part : man.part];
+  const qSet = P => P.ev.filter(e => qWhat === 'part' || e.t === man.track);
+  const qOff = (e, steps) => { const x = e.p * steps; return (Math.round(x) - x) / steps; }; // lo que le falta para caer en su semicorchea, en fracción de vuelta
+  function qMean(P) { // desfase medio de las notas respecto a la rejilla, en milisegundos
+    const steps = barsOf(P) * 16, list = qSet(P);
+    if (!steps || !list.length) return null;
+    return list.reduce((a, e) => a + Math.abs(qOff(e, steps)), 0) / list.length * lenOf(P) * 1000;
+  }
+  function renderQ() {
+    if ($('m-q-sheet').hidden) return;
+    const P = qPart(), i = run ? run.part : man.part, tr = TRACKS.find(t => t.id === man.track), bars = barsOf(P), list = qSet(P), ms = qMean(P);
+    $('m-q-title').lastChild.textContent = 'Parte ' + PARTS[i];
+    root.querySelectorAll('#m-q-what button').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.w === qWhat));
+      b.textContent = b.dataset.w === 'part' ? 'Toda la parte' : 'Solo ' + tr.name;
+    });
+    const none = !bars || !list.length;
+    $('m-q-now').textContent = !bars ? 'Un bucle libre no tiene compases, así que no hay rejilla a la que acercarlo.'
+      : !list.length ? (qWhat === 'part' ? 'Esta parte está vacía.' : 'La pista de ' + tr.name + ' está vacía en esta parte.')
+      : ms < 0.5 ? list.length + (list.length === 1 ? ' nota, ya clavada' : ' notas, ya clavadas') + ' en la rejilla.'
+      : list.length + (list.length === 1 ? ' nota. Va' : ' notas. Van') + ' a ' + Math.round(ms) + ' ms de la rejilla de media.';
+    $('m-q-half').disabled = $('m-q-full').disabled = none || ms < 0.5;
+    $('m-q-undo').disabled = !qDone;
+  }
+  function openQ() {
+    if (free || (run && run.rec)) { say('Para de grabar antes de cuantizar.'); return; }
+    held.forEach((h, id) => padUp(id));
+    qDone = 0;
+    $('m-q-back').hidden = false; $('m-q-sheet').hidden = false;
+    renderQ();
+    $('m-q-done').focus({ preventScroll: true });
+  }
+  function closeQ() { $('m-q-back').hidden = true; $('m-q-sheet').hidden = true; }
+  function quantize(k) {
+    const i = run ? run.part : man.part, P = man.parts[i], steps = barsOf(P) * 16, len = lenOf(P);
+    const list = qSet(P);
+    if (!steps || !list.length) return;
+    pushUndo(i); qDone++;
+    const pick = new Set(list), links = [];
+    // las notas ligadas (deslizando el dedo) siguen pegadas a la anterior después de moverse
+    for (let a = 0; a < P.ev.length; a++) if (P.ev[a].t !== 'd') { let cur = P.ev[a]; for (const x of chainOf(P.ev, a, len)) { links.push([cur, x]); cur = x; } }
+    for (const e of P.ev) {
+      delete e._skip; delete e._gl;
+      if (!pick.has(e)) continue;
+      let p = e.p + qOff(e, steps) * k;
+      if (k === 1) p = Math.round(p * steps) / steps;
+      e.p = ((p % 1) + 1) % 1;
+      if (e.p > 1 - 1e-9) e.p = 0;
+    }
+    for (const [a, b] of links) { const d = b.p - a.p; if (d > 0.0005) a.d = d; else delete b.g; }
+    P.ev.sort((a, b) => a.p - b.p);
+    reindex(); save(); renderAll(); renderQ();
+    const tr = TRACKS.find(t => t.id === man.track);
+    say((k === 1 ? 'Cuantizado entero: ' : 'Cuantizado un poco: ') + (qWhat === 'part' ? 'la parte ' + PARTS[i] : tr.name + ' de la parte ' + PARTS[i]) + '. «Deshacer» lo quita.');
+  }
   // ---------- Pasar a Normal: las partes, nota a nota, a la canción del modo normal ----------
   let nx = { all: false, reps: 4, at: 'end' };
   function exportPart(P) { // lo que suena de una parte, ya con notas y sonidos concretos; sitios y duraciones, en fracción de la vuelta
@@ -1310,5 +1380,5 @@
     nxOpen: openNx, nxGo: goNx, nxClose: closeNx, nxShown: () => !$('m-nx').hidden,
     nxSet(o) { if (o.how) man.nx = o.how; if ('all' in o) nx.all = o.all; if (o.reps) nx.reps = o.reps; if (o.at) nx.at = o.at; save(); if (!$('m-nx').hidden) renderNx(); },
   };
-  window.TumbaoManual = { sanitize, init, enter, leave, tut, build: '20261215-tut3' };
+  window.TumbaoManual = { sanitize, init, enter, leave, tut, build: '20261215-q1' };
 })();

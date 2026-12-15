@@ -82,6 +82,17 @@
 .m-key-set { height: 44px; background: var(--surface); border-color: var(--line); color: var(--ink); font-size: 13.5px; }
 .m-key-set[hidden] { display: none; }
 .m-md { max-height: 92vh; overflow-y: auto; }
+.m-q .m-md-tip { margin-bottom: 10px; }
+.m-q-row { display: flex; align-items: center; gap: 10px; } .m-q-row > span { flex: none; width: 44px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.m-q-two { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; flex: 1; }
+.m-q-two button { min-height: 44px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 14px; padding: 4px 8px; }
+.m-q-two button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.m-q-now { margin: 10px 0 8px; font-size: 13.5px; line-height: 1.4; color: var(--muted); min-height: 19px; }
+.m-q-go button { min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #FF5A2E; border-color: #FF5A2E; color: #14162B; }
+.m-q-go button b { font-size: 16px; } .m-q-go button small { font-size: 11px; font-weight: 500; opacity: 0.8; }
+.m-q-go button:disabled, .m-q-undo:disabled { opacity: 0.4; }
+.m-q-undo { width: 100%; margin-top: 8px; height: 44px; }
+#man .opts.four .opt span { font-size: 13px; }
 .m-md h3 { margin: 6px 0 5px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .m-md-tip { margin: 0; padding: 9px 11px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; line-height: 1.4; color: var(--muted); }
 .m-md-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }

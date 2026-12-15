@@ -332,5 +332,5 @@
     A.save();
   }
   function init(api) { A = api; }
-  window.TumbaoTutorial = { build: '20261215-tut3', init, open, get on() { return !!T; }, get step() { return T ? STEPS[T.i].id : ''; } };
+  window.TumbaoTutorial = { build: '20261215-q1', init, open, get on() { return !!T; }, get step() { return T ? STEPS[T.i].id : ''; } };
 })();
