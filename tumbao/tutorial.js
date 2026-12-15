@@ -6,37 +6,44 @@
   let A = null, card = null, T = null, poll = 0;
   const M = () => window.TumbaoManual.tut;
 
-  // ---------- El tema de ejemplo: 132 bpm, La menor, bucles de 2 compases (32 semicorcheas) ----------
-  const SETUP = { bpm: 132, bars: 2, metro: true, key: 9, key0: 9, mode: 'min', kit: 'techno', inst: 'supersaw', bass: 'synthbass', mel: 'pluck', color: 0, octB: 0, octM: 1, track: 'd', slide: 'glide' };
+  // ---------- El tema de ejemplo: 136 bpm, La frigio, kit Rumble, bucles de 2 compases (32 semicorcheas) ----------
+  // Oscuro a propósito: el Si bemol (el medio tono sobre la tónica) es lo que le da la mala leche.
+  const SETUP = { bpm: 136, bars: 2, metro: true, key: 9, key0: 9, mode: 'phr', kit: 'rumble', inst: 'supersaw', bass: 'synthbass', mel: 'pluck', color: 0, octB: 0, octM: 1, track: 'd', slide: 'glide' };
   const at = s => s / 32;
-  const D = (n, list) => list.map(s => ({ t: 'd', p: at(s), d: 0, n }));
+  const D = (n, list, v) => list.map((s, i) => { const e = { t: 'd', p: at(s), d: 0, n }, x = typeof v === 'function' ? v(i) : v; if (x && x !== 1) e.v = x; return e; });
   const N = (t, list) => list.map(x => (t === 'c' ? { t, p: at(x[0]), d: at(x[2]), n: x[1], a: false } : { t, p: at(x[0]), d: at(x[2]), n: x[1], o: t === 'b' ? 0 : 1 }));
+  const BEATS = [0, 4, 8, 12, 16, 20, 24, 28];
   const DEMO = {
-    d: D('kick', [0, 4, 8, 12, 16, 20, 24, 28]).concat(D('clap', [4, 12, 20, 28]), D('hato', [2, 6, 10, 14, 18, 22, 26, 30])),
-    b: N('b', [[2, 0, 1.5], [6, 0, 1.5], [10, 0, 1.5], [14, 0, 1.5], [18, 0, 1.5], [22, 0, 1.5], [26, 5, 1.5], [30, 6, 1.5]]),
-    c: N('c', [[3, 0, 2], [11, 0, 2], [19, 5, 2], [27, 6, 2]]),
-    m: N('m', [[0, 7, 1.5], [3, 4, 1.5], [6, 2, 1.5], [10, 4, 1.5], [16, 7, 1.5], [19, 4, 1.5], [22, 5, 1.5], [26, 4, 1.5], [28, 2, 2]]),
-    brk: D('clap', [4, 12, 20]).concat(D('snare', [24, 25, 26, 27, 28, 29, 30, 31]), D('hatc', [0, 2, 6, 8, 10, 14, 16, 18, 22])),
+    // Bombo con rumble a negras, clap en el 2 y el 4, charles abierto a contratiempo, uno cerrado flojito detrás y un bombo seco que empuja la vuelta
+    d: D('kick', BEATS).concat(D('clap', [4, 12, 20, 28]), D('hato', BEATS.map(s => s + 2)), D('hatc', BEATS.map(s => s + 3), 0.6), D('p1', [30], 0.8)),
+    // Bajo que rebota entre bombo y bombo: grave y agudo. Compás 1 en La (tónica y octava), compás 2 en Si bemol (y su quinta)
+    b: N('b', [].concat(...BEATS.map(s => (s < 16 ? [[s + 2, 0, 0.9], [s + 3, 7, 0.9]] : [[s + 2, 1, 0.9], [s + 3, 5, 0.9]])))),
+    // Golpes de acorde sincopados (3+3+…): Am y, medio tono arriba, B♭
+    c: N('c', [[3, 0, 1.5], [6, 0, 1.5], [11, 0, 1.5], [14, 0, 1.5], [19, 1, 1.5], [22, 1, 1.5], [27, 1, 1.5], [30, 1, 1.5]]),
+    // Melodía hipnótica en 3+3+2: Mi Mi Fa Mi Do Re · Fa Fa Mi Re Si♭ La
+    m: N('m', [[0, 4, 1.5], [3, 4, 1.5], [6, 5, 1.5], [8, 4, 1.5], [11, 2, 1.5], [14, 3, 1.5], [16, 5, 1.5], [19, 5, 1.5], [22, 4, 1.5], [24, 3, 1.5], [27, 1, 1.5], [30, 0, 2]]),
+    // Break: sin bombo a negras; rumble largo de fondo, palmas, charles y un redoble de bombo duro que se acelera y sube
+    brk: D('p3', [0, 16]).concat(D('clap', [4, 12]), D('hato', [2, 6, 10, 14]), D('hatc', [3, 7, 11, 15], 0.6), D('snare', [16, 20, 24, 26, 28, 29, 30, 31], i => 0.5 + i * 0.1)),
   };
   const NX = { how: 'grid', all: true, reps: 4, at: 'end' };
 
   const STEPS = [
     { id: 'intro', mode: 'manual', title: 'Tu primer tema de techno' },
     { id: 'bat', mode: 'manual', kind: 'rec', track: 'd', name: 'batería', title: 'Batería',
-      text: 'Bombo en cada tiempo, clap en el 2 y el 4, y charles abierto entre medias. Pulsa «Grabar», espera la claqueta y toca. Cada vuelta suma una capa.',
-      auto: 'Empiezo por la batería: bombo en cada tiempo, clap en el 2 y el 4, y charles abierto entre medias.' },
+      text: 'Bombo «rumble» en cada tiempo (trae su cola grave), clap en el 2 y el 4, y charles abierto entre medias. Pulsa «Grabar», espera la claqueta y toca. Cada vuelta suma una capa.',
+      auto: 'Empiezo por la batería: bombo con rumble en cada tiempo, clap en el 2 y el 4, charles a contratiempo y un bombo seco que empuja la vuelta.' },
     { id: 'baj', mode: 'manual', kind: 'rec', track: 'b', name: 'bajo', title: 'Bajo',
-      text: 'A contratiempo: entre bombo y bombo, en la tónica (el primer pad). Al final del bucle sube a otros pads para dar la vuelta.',
-      auto: 'Ahora el bajo, a contratiempo: suena entre bombo y bombo, en la tónica, y al final sube para dar la vuelta.' },
+      text: 'Que rebote entre bombo y bombo: dos notas seguidas, grave y aguda. En el primer compás, los dos pads de A (tónica y octava); en el segundo, Bb y F.',
+      auto: 'Ahora el bajo: rebota entre bombo y bombo, grave y agudo. Un compás en La y otro medio tono arriba, en Si bemol.' },
     { id: 'acr', mode: 'manual', kind: 'rec', track: 'c', name: 'acordes', title: 'Acordes',
-      text: 'Golpes cortos de acorde: Am en el primer compás; F y G en el segundo. Toca y suelta, sin dejarlo pulsado.',
-      auto: 'Los acordes, en golpes cortos: Am en el primer compás; F y G en el segundo.' },
+      text: 'Golpes cortos y a destiempo: Am en el primer compás y Bb en el segundo. Ese medio tono es lo que suena oscuro. Toca y suelta, sin dejarlo pulsado.',
+      auto: 'Los acordes, en golpes cortos y a destiempo: Am y, medio tono arriba, Bb. De ahí sale el aire oscuro.' },
     { id: 'mel', mode: 'manual', kind: 'rec', track: 'm', name: 'melodía', title: 'Melodía',
-      text: 'Pocas notas que se repitan: la octava, la quinta y una respuesta. Si deslizas el dedo de un pad a otro, la nota resbala.',
-      auto: 'Y una melodía de pocas notas que se repite. Con esto la parte A está hecha.' },
+      text: 'Pocas notas que hipnoticen: insiste en E, sube a F y vuelve. Al final baja hasta A. Si deslizas el dedo de un pad a otro, la nota resbala.',
+      auto: 'Y una melodía hipnótica: insiste en una nota, sube medio tono y vuelve, y al final baja a la tónica. Con esto la parte A está hecha.' },
     { id: 'partb', mode: 'manual', kind: 'partb', title: 'Parte B: el break',
-      text: 'Pulsa «Copiar»: la A se copia en la B. En la B, borra la batería con la × de BAT y graba palmas y un redoble al final. Es el break.',
-      auto: 'Para que cambie, copio la A en la B, le quito la batería y dejo palmas con un redoble al final: el break.' },
+      text: 'Pulsa «Copiar»: la A se copia en la B. En la B, borra la batería con la × de BAT y graba palmas y, al final, un redoble de bombo «duro» cada vez más rápido. Es el break.',
+      auto: 'Para que cambie, copio la A en la B y le quito el bombo: quedan un rumble largo, palmas y un redoble de bombo que se acelera. Es el break.' },
     { id: 'pasar', mode: 'manual', kind: 'pasar', title: 'Pasar a Normal',
       text: 'Pulsa «Pasar a Normal ›». Te dejo marcado: todas las partes, cada pista a su pestaña y 4 vueltas. Después pulsa el botón naranja.',
       auto: 'Las dos partes pasan a Normal, 4 vueltas cada una y cada pista a su pestaña, para poder editarlas.' },
@@ -325,5 +332,5 @@
     A.save();
   }
   function init(api) { A = api; }
-  window.TumbaoTutorial = { build: '20261215-tut2', init, open, get on() { return !!T; }, get step() { return T ? STEPS[T.i].id : ''; } };
+  window.TumbaoTutorial = { build: '20261215-tut3', init, open, get on() { return !!T; }, get step() { return T ? STEPS[T.i].id : ''; } };
 })();
