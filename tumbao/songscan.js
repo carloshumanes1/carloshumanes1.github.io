@@ -259,6 +259,6 @@
     return { key, mode, bars, off, bpm: 60 / g.beat, deg, root, hasBass, bassPat, mel, notes };
   }
 
-  const api = { prepare, grid, arrange, degOf };
+  const api = { prepare, grid, arrange, degOf, SCALE }; // SCALE: la app añade aquí sus otros modos
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SongScan = api;
 })(typeof window !== 'undefined' ? window : globalThis);

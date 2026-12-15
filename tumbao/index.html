@@ -136,6 +136,7 @@ a { color: inherit; }
 @keyframes tapflash { from { transform: scale(0.9); opacity: 0.55; } to { transform: none; opacity: 1; } }
 .tapped { animation: tapflash 0.16s ease-out; }
 .stepper .mid span { font-family: var(--font-display); font-size: 19px; line-height: 1; font-variant-numeric: tabular-nums; }
+#mode-val.long { font-size: 8px; letter-spacing: 0.01em; white-space: nowrap; }
 small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); line-height: 1.1; }
 
 /* Transporte */
@@ -207,6 +208,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 }
 .chips::-webkit-scrollbar { display: none; }
 #pick-list .chips { flex-wrap: wrap; overflow: visible; margin: 0 0 6px; padding: 0; }
+.pick-tip { margin: 0 0 8px; padding: 9px 11px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pick-tip b { color: var(--ink); }
 .chips button {
   flex: none;
   height: 34px;
@@ -703,7 +706,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     <div class="opts">
       <div class="stepper" role="group" aria-label="Tono">
         <button class="nudge" id="key-down" aria-label="Bajar el tono medio tono">−</button>
-        <button class="mid" id="key-mode" aria-label="Cambiar entre mayor y menor"><span id="key-val">Am</span><small id="mode-val">menor</small></button>
+        <button class="mid" id="key-mode" aria-label="Elegir el modo: mayor, menor y otras escalas"><span id="key-val">Am</span><small id="mode-val">menor</small></button>
         <button class="nudge" id="key-up" aria-label="Subir el tono medio tono">+</button>
       </div>
       <button class="opt" id="color"><small class="cap">Color</small><span id="color-val">Séptimas</span></button>
@@ -1104,7 +1107,36 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   ];
 
   // ---------- Datos: armonía ----------
-  const SCALES = { maj: [0, 2, 4, 5, 7, 9, 11], min: [0, 2, 3, 5, 7, 8, 10] };
+  const SCALES = {
+    maj: [0, 2, 4, 5, 7, 9, 11], min: [0, 2, 3, 5, 7, 8, 10],
+    dor: [0, 2, 3, 5, 7, 9, 10], mix: [0, 2, 4, 5, 7, 9, 10], lid: [0, 2, 4, 6, 7, 9, 11], har: [0, 2, 3, 5, 7, 8, 11],
+    phr: [0, 1, 3, 5, 7, 8, 10], fla: [0, 1, 4, 5, 7, 8, 10], ara: [0, 1, 4, 5, 7, 8, 11], gyp: [0, 2, 3, 6, 7, 8, 11],
+    loc: [0, 1, 3, 5, 6, 8, 10], alt: [0, 1, 3, 4, 6, 8, 10], aug: [0, 2, 4, 6, 8, 9, 11], eni: [0, 1, 4, 6, 8, 10, 11], per: [0, 1, 4, 5, 6, 8, 11],
+  };
+  // Cada modo: nombre, cómo se abrevia junto al tono, su relativo mayor (para escribir sostenidos o bemoles) y a qué suena
+  const SCALE_INFO = {
+    maj: { name: 'mayor', short: '', rel: 0, tip: 'Alegre y abierto' },
+    min: { name: 'menor', short: 'm', rel: 3, tip: 'Triste y serio' },
+    dor: { name: 'dórico', short: ' dór', rel: 10, tip: 'Menor con luz: funk y soul' },
+    mix: { name: 'mixolidio', short: ' mix', rel: 5, tip: 'Mayor con calle: rock y blues' },
+    lid: { name: 'lidio', short: ' lid', rel: 7, tip: 'Mayor que flota, de película' },
+    har: { name: 'menor armónica', btn: 'Menor arm.', tag: 'armónica', short: 'm arm', rel: 3, tip: 'Menor con tensión clásica' },
+    phr: { name: 'frigio', short: ' frig', rel: 8, tip: 'Flamenco oscuro' },
+    fla: { name: 'flamenco', short: ' flam', rel: 8, tip: 'Frigio mayor: flamenco y oriente' },
+    ara: { name: 'árabe', short: ' árab', rel: 8, tip: 'Doble armónica, muy oriental' },
+    gyp: { name: 'gitana', short: ' git', rel: 3, tip: 'Húngara menor, dramática' },
+    loc: { name: 'locrio', short: ' locr', rel: 1, tip: 'Inestable, nunca descansa' },
+    alt: { name: 'alterada', short: ' alt', rel: 1, tip: 'La más tensa del jazz' },
+    aug: { name: 'lidia aumentada', btn: 'Lidia aum.', tag: 'lid. aum.', short: ' aum', rel: 7, tip: 'Casi tonos enteros, de sueño raro' },
+    eni: { name: 'enigmática', short: ' enig', rel: 0, tip: 'Extraña, casi sin centro' },
+    per: { name: 'persa', short: ' pers', rel: 8, tip: 'Oriental y muy áspera' },
+  };
+  const MODE_GROUPS = [['Clásicos', ['maj', 'min']], ['Con color', ['dor', 'mix', 'lid', 'har']], ['Exóticos', ['phr', 'fla', 'ara', 'gyp']], ['Disonantes', ['loc', 'alt', 'aug', 'eni', 'per']]];
+  const modeOk = m => (SCALES[m] ? m : 'min');
+  const modeName = m => SCALE_INFO[modeOk(m)].name;
+  const otherMode = m => (SCALES[modeOk(m)][2] === 4 ? 'min' : 'maj'); // de dónde salen los acordes prestados: del menor si el modo es de tercera mayor, y al revés
+  const capital = t => t.charAt(0).toUpperCase() + t.slice(1);
+  if (window.SongScan && SongScan.SCALE) Object.assign(SongScan.SCALE, SCALES);
   const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
@@ -1197,6 +1229,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     { name: 'Soul', mode: 'maj', deg: [1, 4, 0, 5] },
     { name: 'Jazzy', mode: 'maj', deg: [3, 2, 1, 0] },
     { name: 'Himno', mode: 'maj', deg: [0, 4, 5, 3] },
+    { name: 'Funk', mode: 'dor', deg: [0, 3, 0, 3] },
+    { name: 'Flamenca', mode: 'phr', deg: [3, 2, 1, 0] },
+    { name: 'Oriental', mode: 'fla', deg: [0, 1, 0, 6] },
+    { name: 'Tensa', mode: 'loc', deg: [0, 1, 4, 0] },
   ];
   const BASS_SOUNDS = {
     upright: { name: 'Contrabajo', set: 'upright', gain: 0.95, notes: [[30, -6], [33, 5], [36, 12], [39, -12], [42, -3], [45, 22], [48, -6], [51, 9]] },
@@ -1415,12 +1451,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const int = (n, lo, hi, d) => (Number.isInteger(n) && n >= lo && n <= hi ? n : d);
     const list = a => (Array.isArray(a) ? a.slice(0, 64).map(c => c || {}) : []);
     const rows = (src, keys) => Object.fromEntries(keys.map(k => [k, row16().map((_, i) => !!(src && Array.isArray(src[k]) && src[k][i]))]));
-    const harm = c => ({ key: int(c.key, 0, 11, 9), mode: c.mode === 'maj' ? 'maj' : 'min', chords: [0, 1, 2, 3].map(i => (Array.isArray(c.chords) ? int(c.chords[i], 0, 6, null) : null)) });
+    const harm = c => ({ key: int(c.key, 0, 11, 9), mode: modeOk(c.mode), chords: [0, 1, 2, 3].map(i => (Array.isArray(c.chords) ? int(c.chords[i], 0, 6, null) : null)) });
     const ref = c => (Number.isInteger(c.ref) && c.ref >= 0 && c.ref < NSLOTS ? { ref: c.ref } : null); // patrón numerado
     out.clips.d = list(t.clips.d).map(c => ref(c) || Object.assign({ kit: KITS[c.kit] ? c.kit : 'boom', pattern: rows(c.pattern, SLOTS) }, Array.isArray(c.layers) && c.layers.length ? { layers: cleanLayers(c.layers) } : {}));
     out.clips.c = list(t.clips.c).map(c => ref(c) || Object.assign(harm(c), { color: int(c.color, 0, 2, 1), inst: INST[c.inst] ? c.inst : 'wurli', cpat: int(c.cpat, 0, CPATS.length - 1, 0) }));
-    out.clips.a = list(t.clips.a).map(c => ref(c) || { key: int(c.key, 0, 11, 9), mode: c.mode === 'maj' ? 'maj' : 'min', oct: int(c.oct, 0, 2, 1), pat: acidRows(c.pat) });
-    out.clips.m = list(t.clips.m).map(c => ref(c) || Object.assign({ key: int(c.key, 0, 11, 9), mode: c.mode === 'maj' ? 'maj' : 'min' }, sanitizeMel(c)));
+    out.clips.a = list(t.clips.a).map(c => ref(c) || { key: int(c.key, 0, 11, 9), mode: modeOk(c.mode), oct: int(c.oct, 0, 2, 1), pat: acidRows(c.pat) });
+    out.clips.m = list(t.clips.m).map(c => ref(c) || Object.assign({ key: int(c.key, 0, 11, 9), mode: modeOk(c.mode) }, sanitizeMel(c)));
     out.clips.b = list(t.clips.b).map(c => ref(c) || Object.assign(harm(c), { bass: rows(c.bass, ['r', 'f', 'o']), bassSound: BASS_SOUNDS[c.bassSound] ? c.bassSound : 'upright' }));
     for (const L of TLANES) {
       const n = out.clips[L.type].length;
@@ -1437,7 +1473,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     if (t.kb && typeof t.kb === 'object') for (const k of Object.keys(t.kb)) {
       const b = +k, v = t.kb[k];
-      if (Number.isInteger(b) && b >= 0 && b < MAX_BARS && Array.isArray(v)) out.kb[b] = [int(v[0], 0, 11, 9), v[1] === 'maj' ? 'maj' : 'min'];
+      if (Number.isInteger(b) && b >= 0 && b < MAX_BARS && Array.isArray(v)) out.kb[b] = [int(v[0], 0, 11, 9), modeOk(v[1])];
     }
     if (Array.isArray(t.sec)) out.sec = t.sec.slice(0, 48) // las secciones de la canción: intro, verso, estribillo…
       .filter(x => x && Number.isInteger(x.b) && x.b >= 0 && x.b < MAX_BARS && Number.isInteger(x.len) && x.len > 0 && typeof x.n === 'string')
@@ -1519,7 +1555,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     s.ownBase = raw.ownBase !== 'mio' && KITS[raw.ownBase] ? raw.ownBase : s.kit !== 'mio' ? s.kit : 'boom'; // de qué kit salen los pads de «Grabaciones» que aún no tienen grabación
     s.preset = PRESETS.some(p => p.id === raw.preset) ? raw.preset : null;
     s.key = Number.isInteger(raw.key) && raw.key >= 0 && raw.key < 12 ? raw.key : d.key;
-    s.mode = raw.mode === 'maj' ? 'maj' : 'min';
+    s.mode = modeOk(raw.mode);
     if (Array.isArray(raw.chords)) s.chords = [0, 1, 2, 3].map(i => (Number.isInteger(raw.chords[i]) && raw.chords[i] >= 0 && raw.chords[i] < 7 ? raw.chords[i] : null));
     s.color = [0, 1, 2].includes(raw.color) ? raw.color : d.color;
     s.inst = INST[raw.inst] ? raw.inst : d.inst;
@@ -1553,30 +1589,52 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
   // ---------- Armonía ----------
   function useSharps(cfg) {
-    const rel = cfg.mode === 'maj' ? cfg.key : (cfg.key + 3) % 12;
+    const rel = (cfg.key + SCALE_INFO[modeOk(cfg.mode)].rel) % 12;
     return [7, 2, 9, 4, 11, 6].includes(rel);
   }
   // cfg = de dónde salen tono, modo, color y sonido: el editor (state) o un clip del tema
-  const noteName = (pc, cfg) => (useSharps(cfg || state) ? SHARP : FLAT)[((pc % 12) + 12) % 12];
+  const SPELL = {}, LETTERS = 'CDEFGAB', NATURAL = [0, 2, 4, 5, 7, 9, 11];
+  function spelling(cfg) { // en los modos nuevos, cada grado con su letra (A flamenco: A Bb C# D E F G); lo que no sale limpio, como siempre
+    const id = cfg.key + cfg.mode;
+    if (SPELL[id]) return SPELL[id];
+    const names = (useSharps(cfg) ? SHARP : FLAT).slice(), sc = SCALES[cfg.mode], l0 = LETTERS.indexOf(names[cfg.key][0]);
+    sc.forEach((iv, d) => {
+      const pc = (cfg.key + iv) % 12, l = (l0 + d) % 7, diff = ((pc - NATURAL[l] + 18) % 12) - 6, nm = LETTERS[l] + (diff === 1 ? '#' : diff === -1 ? 'b' : '');
+      if (Math.abs(diff) <= 1 && !['E#', 'B#', 'Cb', 'Fb'].includes(nm)) names[pc] = nm;
+    });
+    return (SPELL[id] = names);
+  }
+  const noteName = (pc, cfg) => {
+    cfg = cfg || state;
+    const i = ((pc % 12) + 12) % 12, md = modeOk(cfg.mode);
+    return md === 'maj' || md === 'min' || !Number.isInteger(cfg.key) ? (useSharps(cfg) ? SHARP : FLAT)[i] : spelling({ key: ((cfg.key % 12) + 12) % 12, mode: md })[i];
+  };
   function chordInfo(deg, cfg) {
     cfg = cfg || state;
     const sc = SCALES[cfg.mode];
     const at = i => sc[i % 7] + 12 * Math.floor(i / 7);
     const r = at(deg), third = at(deg + 2) - r, fifth = at(deg + 4) - r, sev = at(deg + 6) - r, ninth = at(deg + 8) - r;
-    const dim = fifth === 6, minor = third === 3;
+    const minor = third === 3, dim = minor && fifth === 6, aug = third === 4 && fifth === 8;
+    const plain = (third === 3 || third === 4) && fifth >= 6 && !aug && (dim || fifth === 7) && (sev === 10 || sev === 11); // los de siempre: mayor, menor y disminuido
+    const base = third === 2 ? 'sus2' : third === 5 ? 'sus4' : minor ? 'm' : '', bent = fifth === 6 ? '♭5' : fifth === 8 ? '♯5' : ''; // en las escalas raras salen acordes sin tercera o con la quinta movida
     const ints = [0, third, fifth];
-    let q = dim ? 'dim' : minor ? 'm' : '';
+    let q = dim ? 'dim' : aug ? 'aug' : base + bent;
     if (cfg.color > 0) {
       ints.push(sev);
-      q = dim ? 'm7♭5' : minor ? 'm7' : sev === 11 ? 'maj7' : '7';
-      if (cfg.color === 2 && ninth === 14 && !dim) { ints.push(14); q = minor ? 'm9' : sev === 11 ? 'maj9' : '9'; }
+      const s7 = sev === 11 ? 'maj7' : sev === 10 ? '7' : '6';
+      if (dim) q = sev === 10 ? 'm7♭5' : sev === 9 ? 'dim7' : 'dim(maj7)';
+      else if (plain) q = minor ? 'm7' : s7;
+      else q = (base === 'm' && sev === 11 ? 'm(maj7)' : third === 2 || third === 5 ? s7 + base : base + s7) + bent;
+      if (cfg.color === 2 && ninth === 14 && !dim) { ints.push(14); q = plain ? (minor ? 'm9' : sev === 11 ? 'maj9' : '9') : q + '(9)'; }
     }
     const rootPc = (cfg.key + r) % 12;
     let roman = ROMAN[deg];
-    if (minor || dim) roman = roman.toLowerCase();
+    if (minor) roman = roman.toLowerCase();
     if (dim) roman += '°';
+    if (aug) roman += '+';
     return { rootPc, ints, name: noteName(rootPc, cfg) + q, roman };
   }
+  const fitName = (el, name) => { el.textContent = name; el.style.fontSize = name.length > 6 ? Math.max(52, Math.round(620 / name.length)) + '%' : ''; }; // los nombres largos de las escalas raras (Ab6sus2♭5) encogen para caber
   const fold = (pc, lo) => lo + ((((pc - lo) % 12) + 12) % 12);
   function voicing(deg, cfg) {
     cfg = cfg || state;
@@ -1587,7 +1645,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     return { low, upper, all: [low].concat(upper.filter(n => n !== low)) };
   }
   const bassRoot = (deg, cfg) => fold(chordInfo(deg, cfg).rootPc, 28);
-  const keyLabel = () => noteName(state.key) + (state.mode === 'min' ? 'm' : '');
+  const keyLabel = () => noteName(state.key) + SCALE_INFO[state.mode].short;
 
   // ---------- Audio ----------
   let ctx = null, master = null, synthBus = null, drumBus = null, chordBus = null, bassBus = null, vinylBus = null, acidBus = null, vozBus = null, melBus = null, canBus = null;
@@ -2021,7 +2079,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   let vozRec = null;  // el archivo original, para guardarlo en este dispositivo
   let vozSrc = null, vozPrev = null, songT0 = 0, songN0 = 0;
   const TUNES = ['Sin afinar', 'Suave', 'Duro'];
-  const modeLabel = () => noteName(state.key) + (state.mode === 'min' ? ' menor' : ' mayor');
+  const modeLabel = () => noteName(state.key) + ' ' + modeName(state.mode);
   const tuneKey = () => (state.voz ? [state.voz.tune, state.key, state.mode, vozRawId].join(':') : '');
   const vozStale = () => vozFor !== tuneKey() || (fxOf().low > 0 && vozLowFor !== tuneKey()); // hay que volver a preparar la voz
   function setVozRaw(buf) {
@@ -2384,7 +2442,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   const acidCfg = () => ({ key: state.key, mode: state.mode, oct: state.acid.oct, pat: state.acid.pat });
   function acidNoteAt(cfg, st, only) {
-    for (const r of ACID_ROWS) if (only ? r.id === only : cfg.pat[r.id][st]) return fold(cfg.key, 31) + 12 * cfg.oct + (r.id === 't' && cfg.mode === 'maj' ? 4 : r.off);
+    for (const r of ACID_ROWS) if (only ? r.id === only : cfg.pat[r.id][st]) return fold(cfg.key, 31) + 12 * cfg.oct + (r.id === 't' ? SCALES[cfg.mode][2] : r.off);
     return null;
   }
   function acidStep(cfg, st, t, sd) {
@@ -2628,7 +2686,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const cx = isRef && L.type === 'b' ? temaBar(LANE_C, bar) : null; // el bajo numerado sigue a la pista de acordes
     const oc = cx ? null : T.ov.c[bar]; // el acorde cambiado en este compás manda también en el bajo
     if (cx) { deg = cx.deg; cfg = Object.assign({}, cfg, { key: cx.cfg.key, mode: cx.cfg.mode }); }
-    if (oc) { deg = oc.deg; if (oc.alt) cfg = Object.assign({}, cfg, { mode: cfg.mode === 'maj' ? 'min' : 'maj' }); }
+    if (oc) { deg = oc.deg; if (oc.alt) cfg = Object.assign({}, cfg, { mode: otherMode(cfg.mode) }); }
     if (L.type === 'b' && ov) cfg = Object.assign({}, cfg, { bass: ov });
     return { clip, deg, cfg, base };
   }
@@ -2648,7 +2706,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     fn();
     return state.key === k0 && state.mode === m0 ? 0 : holdKeys(k0, m0);
   }
-  const keyText = (k, m) => noteName(k, { key: k, mode: m }) + (m === 'min' ? ' menor' : ' mayor');
+  const keyText = (k, m) => noteName(k, { key: k, mode: m }) + ' ' + modeName(m);
   let keyFrom = null; // de qué tono viene el tema, mientras dura el aviso
   function keyNote(n, k0, m0) {
     if (n > 0) keyFrom = keyText(k0, m0);
@@ -3169,8 +3227,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
   }
   function renderChords() {
-    $('key-val').textContent = keyLabel();
-    $('mode-val').textContent = state.mode === 'min' ? 'menor' : 'mayor';
+    $('key-val').textContent = noteName(state.key) + (state.mode === 'min' ? 'm' : ''); // el modo va escrito debajo
+    $('mode-val').textContent = SCALE_INFO[state.mode].tag || modeName(state.mode);
+    $('mode-val').classList.toggle('long', $('mode-val').textContent.length > 6);
     $('color-val').textContent = COLORS[state.color];
     $('inst-val').textContent = INST[state.inst].name;
     $('cpat-val').textContent = CPATS[state.cpat].name;
@@ -3178,7 +3237,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     slotEls.forEach((el, i) => {
       const deg = state.chords[i];
       const info = deg === null ? null : chordInfo(deg);
-      el.querySelector('b').textContent = info ? info.name : '—';
+      fitName(el.querySelector('b'), info ? info.name : '—');
       el.querySelector('small').textContent = info ? info.roman : 'silencio';
       if (info) el.style.setProperty('--c', DEG_COLOR[deg]); else el.style.removeProperty('--c');
       el.setAttribute('aria-pressed', selSlot === i ? 'true' : 'false');
@@ -3186,7 +3245,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     });
     for (let d = 0; d < 7; d++) {
       const info = chordInfo(d), el = chordPadEls[d];
-      el.querySelector('b').textContent = info.name;
+      fitName(el.querySelector('b'), info.name);
       el.querySelector('small').textContent = info.roman;
       el.setAttribute('aria-label', 'Acorde ' + info.name);
     }
@@ -3194,7 +3253,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       const b = $('prog-' + i);
       const on = p.mode === state.mode && p.deg.every((d, k) => d === state.chords[k]);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.innerHTML = p.name + '<em>' + (p.mode === 'min' ? 'menor' : 'mayor') + '</em>';
+      b.innerHTML = p.name + '<em>' + modeName(p.mode) + '</em>';
     });
     renderBassPads();
     renderLive();
@@ -3325,7 +3384,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (alive || glideTrail.length || glideTouch.size) glideWake();
   }
   function renderLive() {
-    const all = state.live.all, other = { key: state.key, mode: state.mode === 'maj' ? 'min' : 'maj', color: state.color };
+    const all = state.live.all, other = { key: state.key, mode: otherMode(state.mode), color: state.color };
     const gl = state.live.glide, G = GLIDE[state.glide.snd];
     $('live-all').lastElementChild.textContent = gl ? 'Continuo' : all ? 'Todos' : 'Rueda';
     $('live-all').setAttribute('aria-label', gl ? 'Tocas en continuo, deslizando. Tocar para volver a los pads de la rueda.' : all ? 'Tocas con todos los acordes. Tocar para pasar a continuo.' : 'Tocas con los pads de la rueda. Tocar para ver todos los acordes.');
@@ -3338,11 +3397,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     glideFit(); glideWake();
     if (liveAllTitles.length) {
       liveAllTitles[0].textContent = 'Acordes de ' + modeLabel();
-      liveAllTitles[1].textContent = 'Prestados de ' + noteName(state.key) + (other.mode === 'min' ? ' menor' : ' mayor');
+      liveAllTitles[1].textContent = 'Prestados de ' + noteName(state.key) + ' ' + modeName(other.mode);
     }
     liveAllEls.forEach((el, k) => {
       const info = chordInfo(k % 7, k < 7 ? state : other);
-      el.firstChild.textContent = info.name; el.lastChild.textContent = info.roman;
+      fitName(el.firstChild, info.name); el.lastChild.textContent = info.roman;
       el.setAttribute('aria-label', 'Tocar ' + info.name);
       el.classList.toggle('cur', k === liveAllLast);
     });
@@ -3354,7 +3413,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       el.classList.toggle('empty', !info);
       el.classList.toggle('cur', i === liveLast && !!info);
       if (info) el.style.setProperty('--c', DEG_COLOR[deg]); else el.style.removeProperty('--c');
-      el.querySelector('b').textContent = info ? info.name : '—';
+      fitName(el.querySelector('b'), info ? info.name : '—');
       el.querySelector('small').textContent = !info ? 'vacío' : i === nx ? 'sigue' : info.roman;
       el.setAttribute('aria-label', info ? 'Tocar ' + info.name : 'Compás ' + (i + 1) + ' vacío');
     });
@@ -3511,7 +3570,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       r.font = '700 8.5px sans-serif';
       for (let b = 0; b < bars; b++) {
         if (!barPitched(b)) continue;
-        const k = kbs[b] || [state.key, state.mode], nm = noteName(k[0], { key: k[0], mode: k[1] }) + (k[1] === 'min' ? 'm' : '');
+        const k = kbs[b] || [state.key, state.mode], nm = noteName(k[0], { key: k[0], mode: k[1] }) + SCALE_INFO[modeOk(k[1])].short;
         if (nm === last) continue;
         last = nm;
         r.fillStyle = '#FF6AA8'; r.fillRect(b * TCW, rh - 11, 1.5, 11);
@@ -4639,8 +4698,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const x = temaBar(L, bar), clip = x.clip;
     if (L.type === 'c') {
       const oc = T.ov.c[bar], curDeg = x.deg, curAlt = !!(oc && oc.alt);
-      const other = Object.assign({}, clip, { mode: clip.mode === 'maj' ? 'min' : 'maj' });
-      const modeName = c => noteName(c.key, c) + (c.mode === 'min' ? ' menor' : ' mayor');
+      const other = Object.assign({}, clip, { mode: otherMode(clip.mode) });
+      const modeName = c => keyText(c.key, c.mode);
       const group = (title, cfg, alt) => {
         const h = document.createElement('h3'); h.textContent = title; body.appendChild(h);
         const box = document.createElement('div'); box.className = 'pads sheetpads';
@@ -4649,7 +4708,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
           b.className = 'pad chord'; b.style.setProperty('--c', DEG_COLOR[d]);
           b.dataset.d = d; b.dataset.alt = alt ? '1' : '';
           b.innerHTML = '<b></b><small></small>';
-          b.firstChild.textContent = info.name; b.lastChild.textContent = info.roman;
+          fitName(b.firstChild, info.name); b.lastChild.textContent = info.roman;
           b.setAttribute('aria-label', 'Acorde ' + info.name);
           box.appendChild(b);
         }
@@ -4900,7 +4959,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('tpl-styles').querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', el.dataset.id === S.id ? 'true' : 'false'));
     $('tpl-forms').querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', el.dataset.id === F.id ? 'true' : 'false'));
     $('tpl-prev').innerHTML = F.secs.map(([n, len, r]) => '<b style="--c:' + SEC_COLOR[r] + '">' + n + '<small>' + len + '</small></b>').join('');
-    $('tpl-info').textContent = S.name + ' a ' + S.bpm + ' en ' + noteName(state.key, { key: state.key, mode: S.mode }) + (S.mode === 'min' ? ' menor' : ' mayor') + ': ' + bars + ' compases, ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')
+    $('tpl-info').textContent = S.name + ' a ' + S.bpm + ' en ' + keyText(state.key, S.mode) + ': ' + bars + ' compases, ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')
       + '. Sustituye el arreglo, los patrones numerados y el tempo; tu voz y lo grabado en Directo se quedan. Luego cambias lo que quieras, y se puede deshacer.';
   }
   function openTpl() { renderTpl(); openSheet('tpl'); }
@@ -5252,7 +5311,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   function randomProg() {
     withUndo('Rueda al azar.', () => {
-      const pool = state.mode === 'min' ? [0, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5]; // sin el acorde disminuido
+      const sc = SCALES[state.mode], clean = [0, 1, 2, 3, 4, 5, 6].filter(d => ((sc[(d + 4) % 7] - sc[d] + 12) % 12) === 7);
+      const pool = clean.length >= 3 ? clean : [0, 1, 2, 3, 4, 5, 6]; // sin los acordes de quinta rara, si quedan bastantes
       const out = [0];
       while (out.length < BARS) {
         const d = pool[Math.floor(Math.random() * pool.length)];
@@ -5281,7 +5341,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     livePlay(state.chords[i], false, pointerId);
   }
   function livePlay(deg, alt, pointerId) { // un acorde a mano: suena, se puede estirar y se graba en su pista
-    const cfg = alt ? { key: state.key, mode: state.mode === 'maj' ? 'min' : 'maj', color: state.color, inst: state.inst } : state;
+    const cfg = alt ? { key: state.key, mode: otherMode(state.mode), color: state.color, inst: state.inst } : state;
     const go = (dur, canHold) => {
       liveVoices.forEach(v => release(v, 0.06));
       const now = ctx.currentTime, v = voicing(deg, cfg);
@@ -5541,7 +5601,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (playing && engine === 'song') { stopCan(); startCan(); }
     });
     $('can-rel').addEventListener('click', () => { // el relativo: mismas notas, otro centro (La menor ↔ Do mayor)
-      keyChange(() => { if (state.mode === 'min') { state.key = (state.key + 3) % 12; state.mode = 'maj'; } else { state.key = (state.key + 9) % 12; state.mode = 'min'; } });
+      keyChange(() => { if (SCALES[state.mode][2] === 3) { state.key = (state.key + 3) % 12; state.mode = 'maj'; } else { state.key = (state.key + 9) % 12; state.mode = 'min'; } });
       if (canGrid) canArr = SongScan.arrange(canGrid, state.can.shift, state.key, state.mode);
       canNote = 'Tono cambiado a ' + modeLabel() + '. Para cualquier otro, cámbialo en Acordes.';
       save(); renderAll();
@@ -5825,10 +5885,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       setHint(n < 10 ? 'Toque ' + n + ' de 10 · ' + state.bpm + ' bpm. Sigue al pulso para afinarlo.' : 'Tempo fijado con tus últimos 10 toques: ' + state.bpm + ' bpm.');
     });
 
-    $('key-mode').addEventListener('click', () => {
-      const k0 = state.key, m0 = state.mode, n = keyChange(() => { state.mode = state.mode === 'min' ? 'maj' : 'min'; });
-      renderChords(); save(); keyNote(n, k0, m0);
-      if (n) drawTema();
+    $('key-mode').addEventListener('click', () => { // todos los modos, por familias; al tocar uno se pone y se oye su escala
+      const tip = document.createElement('p'); tip.className = 'pick-tip';
+      const say = () => { tip.innerHTML = '<b>' + escH(capital(modeName(state.mode))) + '</b> · ' + escH(SCALE_INFO[state.mode].tip) + '<br>' + SCALES[state.mode].map(iv => escH(noteName(state.key + iv))).join(' '); };
+      say();
+      openPick('Modo de ' + noteName(state.key), MODE_GROUPS, id => capital(SCALE_INFO[id].name), state.mode, id => {
+        const k0 = state.key, m0 = state.mode, n = keyChange(() => { state.mode = id; });
+        renderChords(); save(); keyNote(n, k0, m0); say();
+        if (n) drawTema();
+        if (!playing) whenRunning(() => { // parado: la escala hacia arriba y el acorde de la tónica
+          const cfg = melCfg(), t = ctx.currentTime;
+          for (let d = 0; d <= 7; d++) melNote(melMidi(cfg, d), t + d * 0.17, d === 7 ? 0.5 : 0.2, cfg.inst);
+          playChord(0, t + 8 * 0.17 + 0.1, 1.1);
+        });
+      }, () => tip);
     });
     $('color').addEventListener('click', () => cycle('color', COLORS.length));
     $('cpat').addEventListener('click', () => cycle('cpat', CPATS.length));
@@ -5968,7 +6038,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
   const api = { // lo que usan manual.js y learn.js: el mismo motor de sonido que la app
     get state() { return state; }, get ctx() { return ctx; }, tapTempo,
-    STEPS, SLOTS, PAD_ORDER, SLOT_COLOR, KITS, KIT_ORDER, PRESETS, SWING, SCALES, ROMAN, DEG_COLOR, INST, INST_ORDER, MEL_ORDER, BASS_SOUNDS, BASS_ORDER, CPATS, MEL_PATS, SONG_STYLES, SONG_FORMS,
+    STEPS, SLOTS, PAD_ORDER, SLOT_COLOR, KITS, KIT_ORDER, PRESETS, SWING, SCALES, SCALE_INFO, MODE_GROUPS, modeOk, modeName, otherMode, fitName, ROMAN, DEG_COLOR, INST, INST_ORDER, MEL_ORDER, BASS_SOUNDS, BASS_ORDER, CPATS, MEL_PATS, SONG_STYLES, SONG_FORMS,
     whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
     playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep,
     note: (inst, midi, t, dur, gain) => instNote(inst, midi, Math.max(t, ctx.currentTime), dur, gain === undefined ? 1 : gain, chordBus, 0.09),
@@ -6093,7 +6163,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
           const first = slotOf[t].find(n => n >= 0);
           if (first !== undefined) { applySlot(t, state.bank[t][first]); state.slot[t] = first; } // el primero queda en el editor
         }
-        const T = state.tema, DL = TLANES.filter(L => L.type === 'd'), LANE_B = TLANES.find(L => L.id === 'b'), flipM = m => (m === 'maj' ? 'min' : 'maj');
+        const T = state.tema, DL = TLANES.filter(L => L.type === 'd'), LANE_B = TLANES.find(L => L.id === 'b'), flipM = otherMode;
         const own = {}; // clips sin número, uno por patrón distinto
         const loose1 = (t, clip) => { const k = t + JSON.stringify(clip); if (own[k] === undefined) { if (T.clips[t].length >= 64) return -1; T.clips[t].push(clip); own[k] = T.clips[t].length - 1; } return own[k]; };
         const inline = { // el mismo patrón, guardado en el propio Tema

@@ -81,6 +81,15 @@
 .m-key-home:disabled { background: transparent; border-color: var(--line); color: var(--muted); }
 .m-key-set { height: 44px; background: var(--surface); border-color: var(--line); color: var(--ink); font-size: 13.5px; }
 .m-key-set[hidden] { display: none; }
+.m-md { max-height: 92vh; overflow-y: auto; }
+.m-md h3 { margin: 6px 0 5px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.m-md-tip { margin: 0; padding: 9px 11px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; line-height: 1.4; color: var(--muted); }
+.m-md-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.m-md-grid button { min-height: 52px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 6px 10px; text-align: left; }
+.m-md-grid button b { font-weight: 700; font-size: 14.5px; line-height: 1.1; }
+.m-md-grid button small { font-size: 10.5px; line-height: 1.2; color: var(--muted); }
+.m-md-grid button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.m-md-grid button[aria-pressed="true"] small { color: inherit; opacity: 0.75; }
 #m-sound { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .m-hint { margin: 0; min-height: 34px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .man-in .pads { min-height: 176px; }

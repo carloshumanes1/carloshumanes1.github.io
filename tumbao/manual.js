@@ -16,6 +16,7 @@
   const $ = id => document.getElementById(id);
 
   let A = null, root = null, man = null;
+  const MODE_IDS = ['maj', 'min', 'dor', 'mix', 'lid', 'har', 'phr', 'fla', 'ara', 'gyp', 'loc', 'alt', 'aug', 'eni', 'per']; // los modos de SCALES (index.html); aquí aparte porque lo guardado se revisa antes de arrancar
 
   // ---------- Estado ----------
   function defaults() {
@@ -32,7 +33,7 @@
     if (x && x.t === 'd') { if (typeof e.kit === 'string') x.kit = e.kit.slice(0, 20); }
     else if (x) { // cómo se grabó: tono, modo, sonido y, en los acordes, color
       if (Number.isInteger(e.k) && e.k >= 0 && e.k < 12) x.k = e.k;
-      if (e.md === 'maj' || e.md === 'min') x.md = e.md;
+      if (MODE_IDS.includes(e.md)) x.md = e.md;
       if (typeof e.s === 'string') x.s = e.s.slice(0, 20);
       if (x.t === 'c' && Number.isInteger(e.c) && e.c >= 0 && e.c < 3) x.c = e.c;
     }
@@ -43,7 +44,7 @@
   function sanitize(raw) {
     const d = defaults();
     if (!raw || typeof raw !== 'object') return d;
-    d.key = Math.round(num(raw.key, 0, 11, d.key)); d.key0 = Math.round(num(raw.key0, 0, 11, d.key)); d.mode = raw.mode === 'maj' ? 'maj' : 'min';
+    d.key = Math.round(num(raw.key, 0, 11, d.key)); d.key0 = Math.round(num(raw.key0, 0, 11, d.key)); d.mode = MODE_IDS.includes(raw.mode) ? raw.mode : 'min';
     d.bpm = Math.round(num(raw.bpm, 50, 200, d.bpm)); d.bars = BAR_OPTS.includes(raw.bars) ? raw.bars : d.bars; d.metro = raw.metro !== false;
     d.part = Math.round(num(raw.part, 0, 3, 0)); d.track = ['d', 'c', 'b', 'm'].includes(raw.track) ? raw.track : 'c';
     for (const k of ['kit', 'inst', 'bass', 'mel']) if (typeof raw[k] === 'string') d[k] = raw[k].slice(0, 20);
@@ -97,10 +98,11 @@
   }
 
   // ---------- Sonido ----------
-  const cfg = alt => ({ key: man.key, mode: alt ? (man.mode === 'maj' ? 'min' : 'maj') : man.mode, color: man.color, inst: man.inst });
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const cfg = alt => ({ key: man.key, mode: alt ? A.otherMode(man.mode) : man.mode, color: man.color, inst: man.inst });
   // Cada nota suena con lo que lleva apuntado
   const kOf = e => (Number.isInteger(e.k) ? e.k : man.key), mdOf = e => e.md || man.mode, sOf = e => e.s || trackSound(man, e.t);
-  const cfgE = e => { const md = mdOf(e); return { key: kOf(e), mode: e.a ? (md === 'maj' ? 'min' : 'maj') : md, color: Number.isInteger(e.c) ? e.c : man.color, inst: sOf(e) }; };
+  const cfgE = e => { const md = mdOf(e); return { key: kOf(e), mode: e.a ? A.otherMode(md) : md, color: Number.isInteger(e.c) ? e.c : man.color, inst: sOf(e) }; };
   const bassMidi = e => A.fold(kOf(e), 28) + A.SCALES[mdOf(e)][e.n % 7] + 12 * Math.floor(e.n / 7) + 12 * e.o;
   const melMidi = e => A.melMidi({ key: kOf(e), mode: mdOf(e), oct: e.o, inst: sOf(e) }, e.n);
   const evVol = e => (typeof e.v === 'number' ? e.v : 1);
@@ -444,13 +446,13 @@
     pushUndo(man.part);
     for (const e of old) { e.k = man.key; e.md = man.mode; }
     save(); draw(); renderKey();
-    say('La parte ' + PARTS[man.part] + ' entera pasa a ' + keyName() + (man.mode === 'maj' ? ' mayor' : ' menor') + '. «Deshacer» lo devuelve.', 6000);
+    say('La parte ' + PARTS[man.part] + ' entera pasa a ' + keyName() + ' ' + A.modeName(man.mode) + '. «Deshacer» lo devuelve.', 6000);
   }
   function keyNote() { // tras cambiar de tono o de modo: lo grabado no se mueve
     const old = man.parts[man.part].ev.filter(e => e.t !== 'd' && (e.k !== man.key || e.md !== man.mode));
     if (!old.length) return;
-    const names = [...new Set(old.map(e => A.noteName(e.k, { key: e.k, mode: e.md }) + (e.md === 'maj' ? ' mayor' : ' menor')))];
-    say('Lo grabado sigue en ' + names.join(' y ') + '. Lo que toques ahora va en ' + keyName() + (man.mode === 'maj' ? ' mayor' : ' menor') + '. Para pasarlo todo: Tono → «Pasar la parte ' + PARTS[man.part] + '…».', 8000);
+    const names = [...new Set(old.map(e => A.noteName(e.k, { key: e.k, mode: e.md }) + ' ' + A.modeName(e.md)))];
+    say('Lo grabado sigue en ' + names.join(' y ') + '. Lo que toques ahora va en ' + keyName() + ' ' + A.modeName(man.mode) + '. Para pasarlo todo: Tono → «Pasar la parte ' + PARTS[man.part] + '…».', 8000);
   }
   function onOpt2() {
     if (man.track === 'c') man.color = (man.color + 1) % 3;
@@ -507,6 +509,12 @@
       + '<button class="m-key-home" id="m-nx-go"></button>'
       + '<p class="m-ed-info" id="m-nx-about"></p>'
       + '</section>'
+      + '<div class="m-ed-back" id="m-md-back" hidden></div>'
+      + '<section class="sheet m-key m-md" id="m-md-sheet" role="dialog" aria-modal="true" aria-labelledby="m-md-title" hidden>'
+      + '<header><h2 id="m-md-title"><small>Modo</small><span></span></h2><button class="btn" id="m-md-done">Cerrar</button></header>'
+      + '<p class="m-md-tip" id="m-md-tip"></p>'
+      + '<div id="m-md-list">' + A.MODE_GROUPS.map(g => '<h3>' + g[0] + '</h3><div class="m-md-grid" role="group" aria-label="' + g[0] + '">' + g[1].map(id => '<button data-m="' + id + '" aria-pressed="false"><b>' + cap(A.SCALE_INFO[id].name) + '</b><small>' + A.SCALE_INFO[id].tip + '</small></button>').join('') + '</div>').join('') + '</div>'
+      + '</section>'
       + '<div class="m-ed-back" id="m-key-back" hidden></div>'
       + '<section class="sheet m-key" id="m-key-sheet" role="dialog" aria-modal="true" aria-labelledby="m-key-title" hidden>'
       + '<header><h2 id="m-key-title"><small>Tónica</small><span></span></h2><button class="btn" id="m-key-done">Cerrar</button></header>'
@@ -540,7 +548,9 @@
       save(); renderSound();
       say(man.slide === 'glide' ? 'Transición continua: con un pad pulsado, desliza el dedo hasta otro y el sonido pasa de uno a otro sin cortarse.' : man.slide === 'step' ? 'Transición a saltos: al deslizar el dedo, cada pad por el que pasas suena de nuevo.' : 'Sin transición: deslizar el dedo no cambia de pad.', 6000);
     });
-    on('m-mode', () => { man.mode = man.mode === 'maj' ? 'min' : 'maj'; save(); renderOpts(); renderPads(); renderSound(); renderKey(); keyNote(); });
+    on('m-mode', openMode);
+    on('m-md-done', closeMode); on('m-md-back', closeMode);
+    root.querySelectorAll('#m-md-list button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
     on('m-copy', copyPart); on('m-wipe', wipePart);
     { // Kit o Sonido: un toque pasa al siguiente; mantenido, lleva lo grabado al de ahora
       const b = $('m-sound');
@@ -601,7 +611,7 @@
     $('m-key').firstChild.textContent = man.key === man.key0 ? 'Tono' : 'Inicial ' + tonic(man.key0);
     $('m-key').classList.toggle('away', man.key !== man.key0);
     $('m-key').lastChild.textContent = keyName();
-    $('m-mode').lastChild.textContent = man.mode === 'maj' ? 'Mayor' : 'Menor';
+    $('m-mode').lastChild.textContent = A.SCALE_INFO[man.mode].btn || cap(A.modeName(man.mode));
   }
   // ---------- Tónica: elegir otra de un toque y volver a la inicial ----------
   const tonic = k => A.noteName(k, { key: k, mode: man.mode });
@@ -615,12 +625,12 @@
   function renderKey() {
     if ($('m-key-sheet').hidden) return;
     const home = man.key === man.key0;
-    $('m-key-title').lastChild.textContent = keyName() + (man.mode === 'maj' ? ' mayor' : ' menor');
+    $('m-key-title').lastChild.textContent = keyName() + ' ' + A.modeName(man.mode);
     $('m-key-home').textContent = home ? 'Estás en la tónica inicial: ' + tonic(man.key0) : '‹ Volver a la tónica inicial: ' + tonic(man.key0);
     $('m-key-home').disabled = home;
     $('m-key-set').textContent = 'Hacer de ' + keyName() + ' la tónica inicial'; $('m-key-set').hidden = home;
     const moved = man.parts[man.part].ev.some(e => e.t !== 'd' && (e.k !== man.key || e.md !== man.mode)); // hay algo grabado en otro tono
-    $('m-key-all').textContent = 'Pasar la parte ' + PARTS[man.part] + ' entera a ' + keyName() + (man.mode === 'maj' ? ' mayor' : ' menor'); $('m-key-all').hidden = !moved;
+    $('m-key-all').textContent = 'Pasar la parte ' + PARTS[man.part] + ' entera a ' + keyName() + ' ' + A.modeName(man.mode); $('m-key-all').hidden = !moved;
     root.querySelectorAll('#m-key-grid button').forEach(b => {
       const k = +b.dataset.k;
       b.setAttribute('aria-pressed', k === man.key ? 'true' : 'false');
@@ -635,6 +645,33 @@
     $('m-key-done').focus({ preventScroll: true });
   }
   function closeKey() { $('m-key-back').hidden = true; $('m-key-sheet').hidden = true; }
+  // ---------- Modo: mayor, menor y las demás escalas, por familias ----------
+  function renderMode() {
+    if ($('m-md-sheet').hidden) return;
+    const I = A.SCALE_INFO[man.mode], K = { key: man.key, mode: man.mode };
+    $('m-md-title').lastChild.textContent = keyName() + ' ' + I.name;
+    $('m-md-tip').textContent = A.SCALES[man.mode].map(iv => A.noteName(man.key + iv, K)).join(' ') + ' · ' + I.tip;
+    root.querySelectorAll('#m-md-list button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === man.mode ? 'true' : 'false'));
+  }
+  function setMode(id) {
+    if (!A.SCALES[id]) return;
+    const was = man.mode;
+    man.mode = id;
+    save(); renderOpts(); renderPads(); renderSound(); renderKey(); renderMode();
+    if (was !== id) keyNote();
+    if (!run && !free) A.whenRunning(() => { // parado: se oye la escala hacia arriba y el acorde de la tónica
+      const t = A.ctx.currentTime, K = { key: man.key, mode: man.mode, oct: man.octM, inst: man.mel };
+      for (let d = 0; d <= 7; d++) A.melNote(A.melMidi(K, d), t + d * 0.17, d === 7 ? 0.5 : 0.2, man.mel);
+      A.playVoicing(A.voicing(0, cfg(false)), t + 8 * 0.17 + 0.1, 0.9, man.inst);
+    });
+  }
+  function openMode() {
+    held.forEach((h, id) => padUp(id));
+    $('m-md-back').hidden = false; $('m-md-sheet').hidden = false;
+    renderMode();
+    $('m-md-done').focus({ preventScroll: true });
+  }
+  function closeMode() { $('m-md-back').hidden = true; $('m-md-sheet').hidden = true; }
   // ---------- Pasar a Normal: las partes, nota a nota, a la canción del modo normal ----------
   let nx = { all: false, reps: 4, at: 'end' };
   function exportPart(P) { // lo que suena de una parte, ya con notas y sonidos concretos; sitios y duraciones, en fracción de la vuelta
@@ -660,7 +697,7 @@
   }
   // Cada pista a su pestaña: lo grabado, cuadrado a semicorcheas y adaptado a lo que admite cada rejilla de Normal.
   // Un acorde por compás; el bajo, a tónica, quinta u octava de ese acorde; la melodía, de una en una y dentro de una octava.
-  const flipMode = md => (md === 'maj' ? 'min' : 'maj');
+  const flipMode = md => A.otherMode(md);
   const topOf = (list, def) => { const c = new Map(); let best = def, n = 0; for (const x of list) { const k = (c.get(x) || 0) + 1; c.set(x, k); if (k > n) { n = k; best = x; } } return best; };
   function freeBars(P, fresh) { // un bucle libre no tiene compás: se reparte en los que mejor le van
     if (!fresh) return Math.min(8, Math.max(1, Math.round(P.len / (240 / A.state.bpm))));
@@ -1094,6 +1131,7 @@
       const b = document.createElement('button');
       b.className = 'pad' + (cls ? ' ' + cls : ''); b.dataset.n = n; b.style.setProperty('--c', color);
       b.innerHTML = '<b></b><small></small>'; b.firstChild.textContent = big; b.lastChild.textContent = small || '';
+      if (cls === 'chord') A.fitName(b.firstChild, big);
       b.setAttribute('aria-label', big + (small ? ' ' + small : ''));
       box.appendChild(b);
     };
