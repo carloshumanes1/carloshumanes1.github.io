@@ -5608,7 +5608,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('voz-off-up').addEventListener('click', vozMove('off', 10, -2000, 2000));
     $('tema-wipe').addEventListener('click', () => {
       if (playing) stop();
-      withUndo('Todo borrado: arreglo, tomas, voz y patrones.', () => { state = defaultState(); state.tab = 'tema'; selSlot = null; loadCurrent(); });
+      withUndo('Todo borrado: arreglo, tomas, voz y patrones. Los ocho números de cada pestaña quedan libres. Lo de Manual sigue ahí.', () => {
+        const old = state, def = defaultState();
+        for (const k of Object.keys(old)) if (!(k in def)) def[k] = old[k]; // lo que guardan los otros modos (Manual, Aprender, Pads…) no es de este tema
+        state = def; state.tab = 'tema'; selSlot = null; loadCurrent();
+      });
     });
     $('bar-play').addEventListener('click', () => { if (barEdit) auditionBar(barEdit.bar); });
     $('bar-reset').addEventListener('click', () => {
@@ -5791,7 +5795,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       else if (state.tab === 'tema') {
         if (playing) stop();
         if (!temaEndBar()) setHint('El arreglo ya está vacío.');
-        else withUndo('Arreglo borrado. Lo grabado en Directo sigue ahí.', () => { state.tema = emptyTema(); });
+        else withUndo('Arreglo borrado. Los patrones numerados y lo grabado en Directo siguen ahí; «Vaciar» lo borra todo y deja los ocho números libres.', () => { state.tema = emptyTema(); });
       }
       else setHint('Aquí no hay nada que borrar. Elige Batería, Acordes o Bajo.');
     });
@@ -6041,36 +6045,64 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       });
       const tonic = !U.c.length && U.b.length > 0; // bajo sin acordes: va sobre la tónica
       if (tonic) U.c.push([0, 0, 0, 0]);
-      const free = {};
-      for (const t of T4) {
-        free[t] = Array.from({ length: NSLOTS }, (_, n) => n).filter(n => !slotFilled(t, n));
-        if (U[t].length && !free[t].length) return 'No queda ningún patrón libre de ' + TYPE_NAME[t] + ' en Normal: los ocho están usados.';
-      }
-      const range = t => { const a = free[t].slice(0, U[t].length).map(n => n + 1); return TYPE_NAME[t] + ' ' + (a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0]); };
-      const where = T4.filter(t => U[t].length && !(t === 'c' && tonic)).map(range).join(' · ');
-      const bpm = fresh ? clampN(Math.round(p.bpm), BPM_MIN, BPM_MAX) : state.bpm;
-      let text = 'Traído de Manual, cada pista a su pestaña: ' + p.name + ', ' + (bar0 ? 'desde el compás ' + (bar0 + 1) : 'desde el principio') + '. Patrones nuevos: ' + where + '.' + (p.note ? ' ' + p.note : '');
-      if (bpm !== Math.round(p.bpm) && !p.free) text += ' Va al tempo de Normal (' + state.bpm + ' bpm).';
-      if (playing) stop();
-      setMode('normal');
       const mk = {
         d: x => ({ kit: KITS[x.kit] ? x.kit : state.kit, pattern: boolRows(x.pattern, SLOTS), mutes: {}, preset: null, layers: cleanLayers(x.layers) }),
         c: x => ({ chords: x.slice(), color: [0, 1, 2].includes(p.chord.color) ? p.chord.color : 1, inst: INST[p.chord.inst] ? p.chord.inst : state.inst, cpat: CPATS[p.chord.cpat] ? p.chord.cpat : 0 }),
         b: x => ({ bass: boolRows(x, ['r', 'f', 'o']), bassSound: BASS_SOUNDS[p.bassSound] ? p.bassSound : state.bassSound }),
         m: x => ({ pat: melRows(x.pat), oct: [0, 1, 2].includes(x.oct) ? x.oct : 1, inst: MEL_ORDER.includes(p.melInst) ? p.melInst : state.mel.inst }),
       };
+      // Dónde va cada patrón: a un número que ya tenga uno igual; si no, a uno libre; y si no quedan, al Tema sin número (con letra)
+      const same = { // lo que hay ahora en un número, puesto como lo escribe mk para poder compararlo
+        d: x => (Object.keys(x.mutes || {}).length ? null : { kit: x.kit, pattern: boolRows(x.pattern, SLOTS), mutes: {}, preset: null, layers: cleanLayers(x.layers) }),
+        c: x => ({ chords: x.chords.slice(), color: x.color, inst: x.inst, cpat: x.cpat }),
+        b: x => ({ bass: boolRows(x.bass, ['r', 'f', 'o']), bassSound: x.bassSound }),
+        m: x => ({ pat: melRows(x.pat), oct: x.oct, inst: x.inst }),
+      };
+      const def = defaultState(), factory = { d: { kit: def.kit, pattern: def.pattern, mutes: {}, preset: null, layers: [] }, c: { chords: def.chords, color: def.color, inst: def.inst, cpat: def.cpat }, b: { bass: def.bass, bassSound: def.bassSound }, m: { pat: def.mel.pat, oct: def.mel.oct, inst: def.mel.inst } };
+      const nowIn = (t, n) => { const x = n === state.slot[t] ? slotSnap(t) : state.bank[t][n]; return x ? JSON.stringify(same[t](x)) : null; };
+      const blank = t => { const k = nowIn(t, state.slot[t]); return k === JSON.stringify(same[t](factory[t])) || laneBlank(t); }; // el del editor, sin tocar o vacío, también es sitio libre
+      const laneBlank = t => (t === 'd' ? !state.layers.length && SLOTS.every(sl => !state.pattern[sl].some(Boolean)) : t === 'c' ? state.chords.every(d => d === null) : t === 'b' ? !['r', 'f', 'o'].some(k => state.bass[k].some(Boolean)) : !MEL_KEYS.some(k => state.mel.pat[k].some(Boolean)));
+      const slotOf = {}, isNew = {};
+      let loose = 0;
+      for (const t of T4) {
+        const all = Array.from({ length: NSLOTS }, (_, n) => n), have = all.map(n => nowIn(t, n));
+        const free = all.filter(n => !slotFilled(t, n) || (n === state.slot[t] && refIndex(t, n) < 0 && blank(t)));
+        isNew[t] = new Set();
+        slotOf[t] = U[t].map(x => {
+          const k = JSON.stringify(mk[t](x)), old = all.find(n => have[n] === k && !free.includes(n));
+          if (old !== undefined) return old;
+          if (!free.length) { if (!(t === 'c' && tonic)) loose++; return -1; }
+          const n = free.shift(); isNew[t].add(n); return n;
+        });
+      }
+      const range = t => { const a = [...new Set(slotOf[t].filter(n => n >= 0))].sort((x, y) => x - y).map(n => n + 1); return a.length ? TYPE_NAME[t] + ' ' + (a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0]) : ''; };
+      const where = T4.filter(t => U[t].length && !(t === 'c' && tonic)).map(range).filter(Boolean).join(' · ');
+      const bpm = fresh ? clampN(Math.round(p.bpm), BPM_MIN, BPM_MAX) : state.bpm;
+      let text = 'Traído de Manual, cada pista a su pestaña: ' + p.name + ', ' + (bar0 ? 'desde el compás ' + (bar0 + 1) : 'desde el principio') + '.' + (where ? ' Patrones: ' + where + '.' : '') + (p.note ? ' ' + p.note : '');
+      if (loose) text += ' ' + loose + (loose === 1 ? ' patrón no tenía número libre y va' : ' patrones no tenían número libre y van') + ' en el Tema con letra: se editan manteniendo pulsado su compás. «Vaciar» deja libres los ocho números.';
+      if (bpm !== Math.round(p.bpm) && !p.free) text += ' Va al tempo de Normal (' + state.bpm + ' bpm).';
+      if (playing) stop();
+      setMode('normal');
       withUndo(text, () => {
         keyChange(() => { state.key = p.key; state.mode = p.mode; }); // lo que ya hubiera en el tema se queda en su tono
         state.bpm = bpm;
-        const slotOf = {};
         for (const t of T4) {
           if (!U[t].length) continue;
           state.bank[t][state.slot[t]] = slotSnap(t); // el patrón que había en el editor se queda en su número
-          slotOf[t] = U[t].map((x, i) => { if (i >= free[t].length) return -1; state.bank[t][free[t][i]] = mk[t](x); return free[t][i]; });
-          applySlot(t, state.bank[t][free[t][0]]); state.slot[t] = free[t][0];
+          U[t].forEach((x, i) => { if (isNew[t].has(slotOf[t][i])) state.bank[t][slotOf[t][i]] = mk[t](x); });
+          const first = slotOf[t].find(n => n >= 0);
+          if (first !== undefined) { applySlot(t, state.bank[t][first]); state.slot[t] = first; } // el primero queda en el editor
         }
         const T = state.tema, DL = TLANES.filter(L => L.type === 'd'), LANE_B = TLANES.find(L => L.id === 'b'), flipM = m => (m === 'maj' ? 'min' : 'maj');
-        const ref = (t, u) => refIndex(t, slotOf[t][u] >= 0 ? slotOf[t][u] : slotOf[t][0], true); // sin número libre: el primero, cambiado solo en ese compás
+        const own = {}; // clips sin número, uno por patrón distinto
+        const loose1 = (t, clip) => { const k = t + JSON.stringify(clip); if (own[k] === undefined) { if (T.clips[t].length >= 64) return -1; T.clips[t].push(clip); own[k] = T.clips[t].length - 1; } return own[k]; };
+        const inline = { // el mismo patrón, guardado en el propio Tema
+          d: x => { const e = mk.d(x); return Object.assign({ kit: e.kit, pattern: e.pattern }, e.layers.length ? { layers: e.layers } : {}); },
+          c: x => Object.assign({ key: p.key, mode: p.mode }, mk.c(x)),
+          m: x => Object.assign({ key: p.key, mode: p.mode }, mk.m(x)),
+        };
+        const ref = (t, u) => (slotOf[t][u] >= 0 ? refIndex(t, slotOf[t][u], true) : loose1(t, inline[t](U[t][u])));
+        const bassOwn = (P, b) => { const h = P.h[b] || { deg: 0, alt: false }, e = mk.b(P.b[b]); return loose1('b', { key: p.key, mode: h.alt ? flipM(p.mode) : p.mode, chords: [h.deg, h.deg, h.deg, h.deg], bass: e.bass, bassSound: e.bassSound }); };
         const placed = [];
         let bar = bar0;
         p.parts.forEach((P, pi) => { for (let r = 0; r < p.reps; r++) for (let b = 0; b < P.n; b++, bar++) {
@@ -6080,25 +6112,22 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
             for (const L of DL) {
               if (vi < 0 || !L.slots.some(sl => x.pattern[sl].some(Boolean) || x.layers.some(ly => ly.pattern[sl].some(Boolean)))) continue;
               setLane(L.id, bar, vi);
-              if (slotOf.d[q.d[b]] < 0) T.ov[L.id][bar] = Object.fromEntries(L.slots.map(sl => [sl, x.pattern[sl].slice()]));
             }
           }
           if (q.c[b] >= 0) { const vi = ref('c', q.c[b]); if (vi >= 0) setLane('c', bar, vi); }
-          if (q.b[b] >= 0) { const vi = ref('b', q.b[b]); if (vi >= 0) { setLane('b', bar, vi); if (slotOf.b[q.b[b]] < 0) T.ov.b[bar] = boolRows(P.b[b], ['r', 'f', 'o']); } }
-          if (q.m[b] >= 0) { const vi = ref('m', q.m[b]); if (vi >= 0) { setLane('m', bar, vi); if (slotOf.m[q.m[b]] < 0) T.ov.m[bar] = melRows(P.m[b].pat); } }
+          if (q.b[b] >= 0) { const vi = slotOf.b[q.b[b]] >= 0 ? refIndex('b', slotOf.b[q.b[b]], true) : bassOwn(P, b); if (vi >= 0) setLane('b', bar, vi); }
+          if (q.m[b] >= 0) { const vi = ref('m', q.m[b]); if (vi >= 0) setLane('m', bar, vi); }
           if (q.c[b] >= 0 || q.b[b] >= 0 || q.m[b] >= 0) delete T.kb[bar]; // va en el tono que trae
           placed.push([bar, P, b]);
         } });
-        const own = {}; // comprobación: que cada compás suene con su acorde, y el bajo sobre el suyo
-        for (const [at, P, b] of placed) {
+        for (const [at, P, b] of placed) { // comprobación: que cada compás suene con su acorde, y el bajo sobre el suyo
           const c = P.c[b], h = P.h[b];
           if (c && T.lanes.c[at] != null) { delete T.ov.c[at]; const x = temaBar(LANE_C, at); if (c.alt || !x || x.base !== c.deg) T.ov.c[at] = { deg: c.deg, alt: !!c.alt }; }
           if (P.b[b] && h && T.lanes.b[at] != null) {
             const x = temaBar(LANE_B, at), mode = h.alt ? flipM(p.mode) : p.mode;
             if (x && x.deg === h.deg && x.cfg.key === p.key && x.cfg.mode === mode) continue;
-            const clip = { key: p.key, mode, chords: [h.deg, h.deg, h.deg, h.deg], bass: boolRows(P.b[b], ['r', 'f', 'o']), bassSound: mk.b(P.b[b]).bassSound }, k = JSON.stringify(clip);
-            if (own[k] === undefined) { if (T.clips.b.length >= 64) continue; T.clips.b.push(clip); own[k] = T.clips.b.length - 1; }
-            setLane('b', at, own[k]);
+            const vi = bassOwn(P, b);
+            if (vi >= 0) setLane('b', at, vi);
           }
         }
         if (U.c.length) state.on.chords = !tonic;
