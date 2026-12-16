@@ -162,7 +162,7 @@
       t = !b ? 'La parte B está vacía todavía.' : 'Parte B: ' + notes(b) + (bd ? ', ' + bd + ' de batería.' : ', sin batería todavía.');
     } else if (S.kind === 'pasar') t = m.count(undefined, 0) ? (m.nxShown() ? 'Ya está marcado. Pulsa el botón naranja de la hoja.' : '') : 'No hay nada grabado. Vuelve atrás y graba, o pulsa «Hazlo por mí» en algún paso.';
     else if (S.kind === 'tema' || S.kind === 'forma') { const n = A.songEnd, s = Math.round(n * 240 / A.state.bpm); t = n ? 'El tema dura ' + n + ' compases: ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '.' : 'El tema está vacío.'; }
-    else if (S.kind === 'voz') t = A.state.voz ? 'Voz puesta. Puedes repetirla o seguir.' : T.wasAuto ? 'Hasta aquí lo he hecho yo. La voz es cosa tuya.' : 'Todavía no hay voz.';
+    else if (S.kind === 'voz') t = (A.state.vozs || []).length ? 'Voz puesta. Puedes repetirla o seguir.' : T.wasAuto ? 'Hasta aquí lo he hecho yo. La voz es cosa tuya.' : 'Todavía no hay voz.';
     if ($('tut-status').textContent !== t) $('tut-status').textContent = t;
   }
   function targets() { // qué botón toca pulsar ahora
@@ -185,7 +185,7 @@
     if (S.kind === 'pasar') return [m.nxShown() ? '#m-nx-go' : '#m-nx-open'];
     if (S.kind === 'tema') return A.playing ? [] : ['#play'];
     if (S.kind === 'forma') return ['#tema-dup'];
-    if (S.kind === 'voz') return A.state.voz ? [] : [$('voz-sheet').hidden ? '#tema-voz' : '#voz-mic'];
+    if (S.kind === 'voz') return (A.state.vozs || []).length ? [] : [$('voz-sheet').hidden ? '#tema-voz' : '#voz-mic'];
     if (S.kind === 'fin') return ['#tema-save'];
     return [];
   }
@@ -332,5 +332,5 @@
     A.save();
   }
   function init(api) { A = api; }
-  window.TumbaoTutorial = { build: '20261216-acr1', init, open, get on() { return !!T; }, get step() { return T ? STEPS[T.i].id : ''; } };
+  window.TumbaoTutorial = { build: '20261216-vozs1', init, open, get on() { return !!T; }, get step() { return T ? STEPS[T.i].id : ''; } };
 })();

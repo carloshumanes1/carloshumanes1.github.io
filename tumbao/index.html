@@ -498,8 +498,25 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   font: inherit; font-size: 16px; padding: 0 12px; min-width: 0; -webkit-user-select: text; user-select: text;
 }
 .save-row .btn, .sheet .filebtn { height: 46px; padding: 0 18px; background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 700; }
-#voz-mon { height: 46px; flex: none; }
-#voz-mon[hidden] { display: none; }
+#voz-mon, #voz-all { height: 46px; flex: none; }
+#voz-mon[hidden], #voz-all[hidden] { display: none; }
+#voz-sheet, #vozs-sheet { overflow-y: auto; }
+#voz-sheet > *, #vozs-sheet > *, #voz-ctl > * { flex: none; }
+#vozs-list { display: flex; flex-direction: column; gap: 8px; }
+#vozs-list:empty { display: none; }
+.vz { display: grid; grid-template-columns: 1fr 46px 46px; gap: 6px 6px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.vz button { height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 700; font-size: 14px; padding: 0; min-width: 0; touch-action: manipulation; }
+.vz .vz-go { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 0 10px 0 8px; text-align: left; }
+.vz .vz-go b { width: 26px; height: 26px; border-radius: 8px; background: var(--c); color: #14101c; display: grid; place-items: center; font-size: 14px; }
+.vz .vz-go span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.vz .vz-go span i, .vz .vz-go span small { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vz .vz-go span small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.vz .vz-go em { font-style: normal; font-size: 12px; color: var(--muted); }
+.vz .vz-m[aria-pressed="true"], .vz .vz-s[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.vz input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--c); height: 28px; margin: 0; }
+.vz .vz-bar { grid-column: 1 / -1; position: relative; height: 8px; border-radius: 4px; background: var(--cell); overflow: hidden; }
+.vz .vz-bar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--c); min-width: 4px; }
+.vz.off .vz-bar i, .vz.off .vz-go b { opacity: 0.35; }
 .sheet .micbtn { width: 100%; background: var(--rec); border-color: var(--rec); color: #fff; }
 .sheet .micbtn + .filebtn { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .sheet .micbtn[hidden] + .filebtn { background: var(--ink); border-color: var(--ink); color: var(--bg); }
@@ -1001,18 +1018,31 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   <p id="tpl-info"></p>
   <button class="filebtn" id="tpl-load">Cargar plantilla</button>
 </section>
+<section class="sheet" id="vozs-sheet" role="dialog" aria-modal="true" aria-labelledby="vozs-title" hidden>
+  <header>
+    <h2 id="vozs-title"><small>Una debajo de otra</small>Voces</h2>
+    <button class="btn" id="vozs-done">Listo</button>
+  </header>
+  <p id="vozs-info"></p>
+  <div id="vozs-list"></div>
+  <button class="filebtn micbtn" id="vozs-mic" hidden></button>
+  <label class="filebtn" for="voz-file" id="vozs-pick"></label>
+  <p id="vozs-status" aria-live="polite"></p>
+</section>
 <section class="sheet" id="voz-sheet" role="dialog" aria-modal="true" aria-labelledby="voz-title" hidden>
   <header>
     <h2 id="voz-title"><small>Pista de voz</small>Voz con autotune</h2>
     <button class="btn" id="voz-done">Listo</button>
   </header>
   <p id="voz-info"></p>
+  <button class="opt tool" id="voz-all" aria-pressed="false" hidden><small class="cap">Dobles, adlibs, coros</small><span>Todas las voces</span></button>
   <input class="vh" id="voz-file" type="file" accept="audio/*,video/*">
   <button class="filebtn micbtn" id="voz-mic" hidden>Grabar con el micro</button>
   <button class="opt tool" id="voz-mon" aria-pressed="true" hidden><small class="cap">Mientras grabas</small><span>Oírme por los cascos</span></button>
   <label class="filebtn" for="voz-file" id="voz-pick">Elegir grabación</label>
   <p id="voz-status" aria-live="polite"></p>
   <div id="voz-ctl" hidden>
+    <div class="fader"><label for="voz-vol">Volumen</label><input type="range" id="voz-vol" min="0" max="100" step="1"><output id="voz-vol-out" for="voz-vol"></output></div>
     <h3>Efecto de la voz</h3>
     <nav class="chips" id="voz-fx" aria-label="Efecto de la voz"></nav>
     <div class="opts">
@@ -1412,7 +1442,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     { id: 'estadio', name: 'Estadio', hp: 110, lp: 11000, drive: 0, rev: 0.55, revT: 4.6, dly: 0.32, steps: 4, fb: 0.5, low: 0, main: 1 },
     { id: 'eco', name: 'Eco largo', hp: 100, lp: 13000, drive: 0, rev: 0.12, revT: 1.6, dly: 0.5, steps: 6, fb: 0.62, low: 0, main: 1 },
   ];
-  const fxOf = () => VOZ_FX.find(f => state.voz && f.id === state.voz.fx) || VOZ_FX[0];
+  const VOZ_IDS = ['a', 'b', 'c', 'd', 'e', 'f']; // hasta seis voces, una debajo de otra (principal, dobles, adlibs, coros…)
+  const VOZ_COLORS = ['#F45BFF', '#FF9BD8', '#B58CFF', '#FF6FA8', '#D9A0FF', '#FFC4EC'];
+  const fxOfV = v => VOZ_FX.find(f => v && f.id === v.fx) || VOZ_FX[0];
   function sanitizeCan(c) { // la canción de fondo: aquí solo dónde cae su compás; el audio va aparte
     const num = n => typeof n === 'number' && isFinite(n);
     if (!c || typeof c !== 'object' || !(c.dur > 0) || !num(c.beat) || c.beat < 0.25 || c.beat > 1.3 || !num(c.t0)) return null;
@@ -1421,10 +1453,19 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (c.clip) out.clip = true; // el fragmento público de una canción buscada por nombre
     return out;
   }
-  function sanitizeVoz(v) { // la pista de voz: aquí solo sus ajustes, el audio va aparte
+  function sanitizeVoz(v, id) { // una pista de voz: aquí solo sus ajustes, el audio va aparte
     if (!v || typeof v !== 'object' || !(v.dur > 0)) return null;
     const int = (n, lo, hi, d) => (Number.isInteger(n) && n >= lo && n <= hi ? n : d);
-    return { name: String(v.name || 'Voz').slice(0, 60), dur: Math.min(600, +v.dur), bar: int(v.bar, 0, MAX_BARS - 1, 0), off: int(v.off, -2000, 2000, 0), tune: int(v.tune, 0, 2, 2), fx: VOZ_FX.some(f => f.id === v.fx) ? v.fx : 'limpia' };
+    return { id, name: String(v.name || 'Voz').slice(0, 60), dur: Math.min(600, +v.dur), bar: int(v.bar, 0, MAX_BARS - 1, 0), off: int(v.off, -2000, 2000, 0), tune: int(v.tune, 0, 2, 2), fx: VOZ_FX.some(f => f.id === v.fx) ? v.fx : 'limpia',
+      vol: typeof v.vol === 'number' && v.vol >= 0 && v.vol <= 1 ? v.vol : 1, mute: v.mute === true };
+  }
+  function sanitizeVozs(raw) { // la voz única de versiones anteriores pasa a ser la primera
+    const out = [], list = Array.isArray(raw.vozs) ? raw.vozs : raw.voz && typeof raw.voz === 'object' ? [Object.assign({}, raw.voz, { id: 'a' })] : [];
+    for (const v of list) {
+      const id = v && VOZ_IDS.includes(v.id) && !out.some(o => o.id === v.id) ? v.id : null, x = id && sanitizeVoz(v, id);
+      if (x) out.push(x);
+    }
+    return out;
   }
   function sanitizeAcid(a) {
     const d = defaultAcid();
@@ -1515,7 +1556,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       on: { chords: true, bass: true, acid: true, mel: true },
       acid: defaultAcid(), mel: defaultMel(),
       live: { latch: true, withBass: true, all: false, glide: false }, glide: defaultGlide(),
-      voz: null, expLead: 0, monitor: true, can: null, mixOthers: false,
+      vozs: [], expLead: 0, monitor: true, can: null, mixOthers: false,
       // Canción: eventos grabados en Directo. p y d van en semicorcheas desde el compás 1
       song: { ev: [], mute: {}, quant: 1, metro: true, cursor: 0 },
       tema: emptyTema(),
@@ -1547,7 +1588,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     Object.assign(s, sanitizeBank(raw));
     if (raw.live && typeof raw.live === 'object') s.live = { latch: raw.live.latch !== false, withBass: raw.live.withBass !== false, all: !!raw.live.all, glide: !!raw.live.glide };
     s.glide = sanitizeGlide(raw.glide);
-    s.voz = sanitizeVoz(raw.voz);
+    s.vozs = sanitizeVozs(raw);
     s.can = sanitizeCan(raw.can); s.mixOthers = !!raw.mixOthers;
     s.man = window.TumbaoManual ? window.TumbaoManual.sanitize(raw.man) : (raw.man || null); // lo grabado en modo manual
     s.learn = window.TumbaoLearn ? window.TumbaoLearn.sanitize(raw.learn) : (raw.learn || null); // lecciones hechas
@@ -1675,7 +1716,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
   // ---------- Audio ----------
   let ctx = null, master = null, synthBus = null, drumBus = null, chordBus = null, bassBus = null, vinylBus = null, acidBus = null, vozBus = null, melBus = null, canBus = null;
-  let vfx = null; // cadena de efectos de la voz
+  let vfx = {}, vrevs = {}; // una cadena de efectos por voz; las reverbs, compartidas
   let acid = null; // la voz del ácido: un solo oscilador que no se apaga, como en una 303
   let noiseBuf = null, openHatGain = null, shaper = null, vinylSrc = null;
   let pending = [];      // toques hechos antes de que iOS desbloquee el audio
@@ -1702,17 +1743,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     drumBus = ctx.createGain(); chordBus = ctx.createGain(); bassBus = ctx.createGain(); vinylBus = ctx.createGain(); acidBus = ctx.createGain(); vozBus = ctx.createGain(); melBus = ctx.createGain(); canBus = ctx.createGain();
     [drumBus, chordBus, bassBus, vinylBus, acidBus, vozBus, melBus, canBus].forEach(b => b.connect(master));
     synthBus.connect(drumBus);
-    { // voz: entrada → filtros → saturación → seca + eco + reverb → pista de voz
-      const g = () => ctx.createGain(), bq = type => { const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = 0.6; return f; };
-      const x = vfx = { main: g(), low: g(), hp: bq('highpass'), lp: bq('lowpass'), sh: ctx.createWaveShaper(), dlyS: g(), dly: ctx.createDelay(2.5), fb: g(), fbLp: bq('lowpass'), revS: g(), rev: ctx.createConvolver(), revs: {}, revT: 0 };
-      x.sh.oversample = '2x'; x.fbLp.frequency.value = 2600;
-      x.main.connect(x.hp); x.low.connect(x.hp);
-      x.hp.connect(x.lp).connect(x.sh).connect(vozBus);
-      x.sh.connect(x.dlyS).connect(x.dly).connect(vozBus);
-      x.dly.connect(x.fbLp).connect(x.fb).connect(x.dly);
-      x.sh.connect(x.revS).connect(x.rev).connect(vozBus);
-      x.dly.connect(x.revS);
-    }
+    vfx = {}; vrevs = {};
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -1753,20 +1784,44 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     return b;
   }
+  function vchain(id) { // voz: entrada → filtros → saturación → su volumen → seca + eco + reverb → pista de voz
+    if (vfx[id]) return vfx[id];
+    const g = () => ctx.createGain(), bq = type => { const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = 0.6; return f; };
+    const x = vfx[id] = { main: g(), low: g(), hp: bq('highpass'), lp: bq('lowpass'), sh: ctx.createWaveShaper(), vol: g(), dlyS: g(), dly: ctx.createDelay(2.5), fb: g(), fbLp: bq('lowpass'), revS: g(), revT: 0, fresh: true };
+    x.sh.oversample = '2x'; x.fbLp.frequency.value = 2600; x.revS.gain.value = 0;
+    x.main.connect(x.hp); x.low.connect(x.hp);
+    x.hp.connect(x.lp).connect(x.sh).connect(x.vol);
+    x.vol.connect(vozBus);
+    x.vol.connect(x.dlyS).connect(x.dly).connect(vozBus);
+    x.dly.connect(x.fbLp).connect(x.fb).connect(x.dly);
+    x.vol.connect(x.revS); x.dly.connect(x.revS);
+    return x;
+  }
   function applyVozFx() {
-    if (!ctx || !vfx) return;
-    const f = fxOf(), x = vfx, t = ctx.currentTime;
-    x.main.gain.setTargetAtTime(f.main, t, 0.02); x.low.gain.setTargetAtTime(f.low, t, 0.02);
-    x.hp.frequency.setTargetAtTime(f.hp, t, 0.02); x.lp.frequency.setTargetAtTime(f.lp, t, 0.02);
-    if (x.drive !== f.drive) {
-      x.drive = f.drive;
-      if (!f.drive) x.sh.curve = null;
-      else { const c = new Float32Array(1024), k = 1 + f.drive * 2; for (let i = 0; i < 1024; i++) c[i] = Math.tanh(k * (i / 511.5 - 1)) / Math.tanh(k) * (1 - 0.06 * f.drive); x.sh.curve = c; }
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (const v of state.vozs) {
+      const f = fxOfV(v), x = vchain(v.id);
+      const set = (p, val, tc) => { if (x.fresh) p.value = val; else p.setTargetAtTime(val, t, tc); }; // una cadena recién creada arranca ya en su sitio
+      set(x.main.gain, f.main, 0.02); set(x.low.gain, f.low, 0.02);
+      set(x.hp.frequency, f.hp, 0.02); set(x.lp.frequency, f.lp, 0.02);
+      if (x.drive !== f.drive) {
+        x.drive = f.drive;
+        if (!f.drive) x.sh.curve = null;
+        else { const c = new Float32Array(1024), k = 1 + f.drive * 2; for (let i = 0; i < 1024; i++) c[i] = Math.tanh(k * (i / 511.5 - 1)) / Math.tanh(k) * (1 - 0.06 * f.drive); x.sh.curve = c; }
+      }
+      set(x.vol.gain, v.mute && !(vozPrev && vozPrev.vid === v.id) ? 0 : v.vol, 0.02); // «oír sola» la deja sonar aunque esté callada
+      set(x.dlyS.gain, f.dly, 0.02); set(x.fb.gain, f.fb, 0.02);
+      set(x.dly.delayTime, Math.min(2.4, f.steps * stepDur()), 0.03);
+      set(x.revS.gain, f.rev, 0.02);
+      if (f.rev && x.revT !== f.revT) {
+        if (x.revT) try { x.revS.disconnect(); } catch (e) { /* no estaba conectada */ }
+        x.revT = f.revT;
+        if (!vrevs[f.revT]) { const c = vrevs[f.revT] = ctx.createConvolver(); c.buffer = revImpulse(f.revT); c.connect(vozBus); }
+        x.revS.connect(vrevs[f.revT]);
+      }
+      x.fresh = false;
     }
-    x.dlyS.gain.setTargetAtTime(f.dly, t, 0.02); x.fb.gain.setTargetAtTime(f.fb, t, 0.02);
-    x.dly.delayTime.setTargetAtTime(Math.min(2.4, f.steps * stepDur()), t, 0.03);
-    x.revS.gain.setTargetAtTime(f.rev, t, 0.02);
-    if (f.rev && x.revT !== f.revT) { x.revT = f.revT; x.rev.buffer = x.revs[f.revT] || (x.revs[f.revT] = revImpulse(f.revT)); }
   }
 
   function startSilentLoop() {
@@ -2100,84 +2155,109 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     o.start(t); o.stop(t + dur + 0.4);
     return Object.assign(track(g, t + dur + 0.4), { osc: o });
   }
-  // --- Voz: una grabación traída de fuera, afinada a la escala del tema y colocada en un compás
-  let vozRaw = null, vozSR = 0, vozRawId = 0, vozDet = null, vozBuf = null, vozLow = null, vozLowFor = '', vozJob = 0, vozFor = '', vozBusy = '', vozNote = '';
-  let vozRec = null;  // el archivo original, para guardarlo en este dispositivo
-  let vozSrc = null, vozPrev = null, songT0 = 0, songN0 = 0;
+  // --- Voces: grabaciones traídas de fuera o hechas con el micro, afinadas a la escala del tema y colocadas en su compás. Hasta seis, una debajo de otra
+  const VR = {}; // lo que no se guarda con el tema: el audio de cada voz y cómo queda ya afinado
+  const vr = id => VR[id] || (VR[id] = { raw: null, sr: 0, rawId: 0, det: null, buf: null, low: null, lowFor: '', tuned: '', failed: '', job: 0, busy: '', rec: null }); // rec: el archivo original, para guardarlo en este dispositivo
+  let vozIO = '', vozNote = '', vozSel = 'a'; // vozSel: la voz que se está viendo o grabando
+  let vozSrcs = {}, vozPrev = null, songT0 = 0, songN0 = 0;
   const TUNES = ['Sin afinar', 'Suave', 'Duro'];
   const modeLabel = () => noteName(state.key) + ' ' + modeName(state.mode);
-  const tuneKey = () => (state.voz ? [state.voz.tune, state.key, state.mode, vozRawId].join(':') : '');
-  const vozStale = () => vozFor !== tuneKey() || (fxOf().low > 0 && vozLowFor !== tuneKey()); // hay que volver a preparar la voz
-  function setVozRaw(buf) {
-    const n = Math.min(buf.length, Math.floor(buf.sampleRate * 240)), x = new Float32Array(n);
+  const vozOf = id => state.vozs.find(v => v.id === id) || null;
+  const curVoz = () => vozOf(vozSel);
+  const vozNum = id => state.vozs.findIndex(v => v.id === id) + 1;
+  const vozFree = () => VOZ_IDS.find(id => !vozOf(id)) || null;
+  const vozKey = (base, id) => (id === 'a' ? base : base + ':v' + id); // la primera voz usa la clave de siempre
+  function vozBusyNow() { // qué se está haciendo con las voces, para decirlo
+    if (vozIO) return vozIO;
+    for (const v of state.vozs) if (VR[v.id] && VR[v.id].busy) return (state.vozs.length > 1 ? 'Voz ' + vozNum(v.id) + ' · ' : '') + VR[v.id].busy;
+    return '';
+  }
+  const tuneKey = v => [v.tune, state.key, state.mode, vr(v.id).rawId].join(':');
+  const vozStale = v => { const R = vr(v.id), k = tuneKey(v); return R.tuned !== k || (fxOfV(v).low > 0 && R.lowFor !== k); }; // hay que volver a preparar la voz
+  function vozWipe(id) { const R = vr(id); R.job++; R.raw = R.det = R.buf = R.low = R.rec = null; R.tuned = R.lowFor = R.failed = R.busy = ''; }
+  function setVozRaw(id, buf) {
+    const n = Math.min(buf.length, Math.floor(buf.sampleRate * 240)), x = new Float32Array(n), R = vr(id);
     for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / buf.numberOfChannels; }
     let pk = 0;
     for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(x[i]));
     if (pk > 1e-4) { const g = 0.9 / pk; for (let i = 0; i < n; i++) x[i] *= g; }
-    vozRaw = x; vozSR = buf.sampleRate; vozRawId++; vozDet = null; vozBuf = null; vozFor = ''; vozLow = null; vozLowFor = '';
+    R.raw = x; R.sr = buf.sampleRate; R.rawId++; R.det = null; R.buf = null; R.tuned = ''; R.low = null; R.lowFor = ''; R.failed = '';
     return n / buf.sampleRate;
   }
-  async function retune() { // deja en vozBuf la voz tal como debe sonar ahora
-    if (!vozRaw || !state.voz || !ctx) return;
-    const job = ++vozJob, id = vozRawId, key = tuneKey(), v = state.voz;
-    let out = vozRaw, low = null;
-    const needLow = fxOf().low > 0;
+  async function retune(id) { // deja en su buf la voz tal como debe sonar ahora
+    const v = vozOf(id), R = vr(id);
+    if (!R.raw || !v || !ctx) return;
+    const job = ++R.job, rid = R.rawId, key = tuneKey(v);
+    let out = R.raw, low = null;
+    const needLow = fxOfV(v).low > 0;
     try {
       if (v.tune > 0 || needLow) {
-        vozBusy = 'Afinando la voz…'; renderVoz();
-        if (!vozDet) {
-          const det = await Autotune.detect(vozRaw, vozSR, p => { if (job === vozJob) { vozBusy = 'Afinando la voz… ' + Math.round(p * 100) + ' %'; renderVoz(); } });
-          if (id === vozRawId) vozDet = det;
+        R.busy = 'Afinando la voz…'; renderVoz();
+        if (!R.det) {
+          const det = await Autotune.detect(R.raw, R.sr, p => { if (job === R.job) { R.busy = 'Afinando la voz… ' + Math.round(p * 100) + ' %'; renderVoz(); } });
+          if (rid === R.rawId) R.det = det;
         }
-        if (job !== vozJob || id !== vozRawId) return;
+        if (job !== R.job || rid !== R.rawId) return;
         await new Promise(res => setTimeout(res, 0));
         const pcs = new Array(12).fill(false);
         SCALES[state.mode].forEach(iv => { pcs[(state.key + iv) % 12] = true; });
-        if (v.tune > 0) out = Autotune.tune(vozRaw, vozSR, vozDet, pcs, v.tune === 2);
+        if (v.tune > 0) out = Autotune.tune(R.raw, R.sr, R.det, pcs, v.tune === 2);
         if (needLow) {
-          vozBusy = 'Preparando la voz grave…'; renderVoz();
+          R.busy = 'Preparando la voz grave…'; renderVoz();
           await new Promise(res => setTimeout(res, 0));
-          if (job !== vozJob || id !== vozRawId) return;
-          low = Autotune.tune(vozRaw, vozSR, vozDet, pcs, v.tune === 2, -12);
+          if (job !== R.job || rid !== R.rawId) return;
+          low = Autotune.tune(R.raw, R.sr, R.det, pcs, v.tune === 2, -12);
         }
       }
-      if (job !== vozJob) return;
-      const mk = a => { const b = ctx.createBuffer(1, a.length, vozSR); b.getChannelData(0).set(a); return b; };
-      vozBuf = mk(out); vozFor = key;
-      if (low) { vozLow = mk(low); vozLowFor = key; } else if (vozLowFor !== key) vozLow = null;
-    } catch (e) { vozNote = 'No se pudo afinar esta grabación.'; }
-    vozBusy = ''; renderVoz();
-    if (playing && engine === 'song') { stopVoz(); startVoz(); }
+      if (job !== R.job) return;
+      const mk = a => { const b = ctx.createBuffer(1, a.length, R.sr); b.getChannelData(0).set(a); return b; };
+      R.buf = mk(out); R.tuned = key;
+      if (low) { R.low = mk(low); R.lowFor = key; } else if (R.lowFor !== key) R.low = null;
+    } catch (e) { R.failed = key; vozNote = 'No se pudo afinar esta grabación.'; }
+    R.busy = ''; renderVoz(); drawTema();
+    if (playing && engine === 'song') { stopVoz(id); startVoz(id); }
   }
-  function startVoz() { // la voz entra en su compás, o ya empezada si se toca desde más adelante
-    if (!state.voz || !ctx || micPass || (exp && !exp.voz)) return;
-    if (vozRaw && vozStale() && !vozBusy) retune(); // cambió el tono del tema: se vuelve a afinar
-    if (!vozBuf) return;
+  function startVoz(only) { // cada voz entra en su compás, o ya empezada si se toca desde más adelante
+    if (!ctx || (exp && !exp.voz)) return;
     applyVozFx();
-    const v = state.voz, tv = songT0 + (v.bar * STEPS - songN0) * stepDur() + v.off / 1000;
-    const now = ctx.currentTime, late = now - tv;
-    if (late >= vozBuf.duration) return;
-    const src = vozPlay(late > 0 ? now : tv, Math.max(0, late));
-    src.onended = () => { if (vozSrc === src) vozSrc = null; };
-    vozSrc = src;
+    for (const v of state.vozs) {
+      if ((only && v.id !== only) || (mic && mic.vid === v.id)) continue; // la que se está grabando encima no suena; las demás sí
+      const R = vr(v.id);
+      if (R.raw && vozStale(v) && !R.busy && R.failed !== tuneKey(v)) retune(v.id); // cambió el tono del tema: se vuelve a afinar
+      if (!R.buf) continue;
+      const tv = songT0 + (v.bar * STEPS - songN0) * stepDur() + v.off / 1000, now = ctx.currentTime, late = now - tv;
+      if (late >= R.buf.duration) continue;
+      if (vozSrcs[v.id]) vozHalt(vozSrcs[v.id]);
+      const src = vozPlay(v.id, late > 0 ? now : tv, Math.max(0, late));
+      src.onended = () => { if (vozSrcs[v.id] === src) delete vozSrcs[v.id]; };
+      vozSrcs[v.id] = src;
+    }
   }
-  function vozPlay(when, from) { // la voz y, si la hay, su doble grave, por la cadena de efectos
+  function vozPlay(id, when, from) { // la voz y, si la hay, su doble grave, por su cadena de efectos
+    const R = vr(id), x = vchain(id);
     const mk = (buf, to) => { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(to); s.start(when, from); return s; };
-    const src = mk(vozBuf, vfx.main);
-    src.twin = vozLow && vozLowFor === vozFor && from < vozLow.duration ? mk(vozLow, vfx.low) : null;
+    const src = mk(R.buf, x.main);
+    src.twin = R.low && R.lowFor === R.tuned && from < R.low.duration ? mk(R.low, x.low) : null;
     return src;
   }
   const vozHalt = src => { for (const s of [src, src.twin]) if (s) try { s.stop(); } catch (e) { /* ya paró */ } };
-  function stopVoz() {
-    if (vozSrc) { vozHalt(vozSrc); vozSrc = null; }
+  function stopVoz(only) {
+    for (const id of Object.keys(vozSrcs)) if (!only || id === only) { vozHalt(vozSrcs[id]); delete vozSrcs[id]; }
   }
-  function previewVoz() {
-    if (vozPrev) { vozHalt(vozPrev); vozPrev = null; renderVoz(); return; }
-    if (!vozBuf) return;
+  function previewVoz(id) { // oír una voz sola; sin id, o con la que ya suena, la para
+    if (vozPrev) {
+      const was = vozPrev.vid;
+      vozHalt(vozPrev); vozPrev = null; applyVozFx(); renderVoz();
+      if (!id || was === id) return;
+    }
+    if (!id || !vozOf(id) || !vr(id).buf) return;
     whenRunning(() => {
-      applyVozFx();
-      const src = vozPlay(ctx.currentTime, 0);
-      src.onended = () => { if (vozPrev === src) { vozPrev = null; renderVoz(); } };
+      if (vozPrev || !vozOf(id) || !vr(id).buf) return;
+      vchain(id);
+      vozPrev = { vid: id }; applyVozFx(); // por si estaba callada
+      const src = vozPlay(id, ctx.currentTime, 0);
+      src.vid = id;
+      src.onended = () => { if (vozPrev === src) { vozPrev = null; applyVozFx(); renderVoz(); } };
       vozPrev = src; renderVoz();
     });
   }
@@ -2197,57 +2277,75 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     })).catch(() => null);
     return { get: k => tx('readonly', st => st.get(k)), put: (k, v) => tx('readwrite', st => st.put(v, k)), del: k => tx('readwrite', st => st.delete(k)) };
   })();
-  async function importVoz(file, at) {
+  async function importVoz(file, at, id) { // id: en qué voz cae (la que se está viendo, si no se dice)
+    id = id || vozSel;
     if (!ensureCtx()) { vozNote = 'Este navegador no tiene audio.'; renderVoz(); return; }
     if (vozPrev) previewVoz();
-    vozNote = ''; vozBusy = 'Leyendo la grabación…'; renderVoz();
-    let dur = 0, data = null;
+    if (!vozOf(id) && state.vozs.length >= VOZ_IDS.length) { vozNote = 'Ya hay ' + VOZ_IDS.length + ' voces, que es el máximo. Quita una para poner otra.'; renderVoz(); return; }
+    vozNote = ''; vozIO = 'Leyendo la grabación…'; renderVoz();
+    let buf = null, data = null;
     try {
       data = await (file.arrayBuffer ? file.arrayBuffer() : new Response(file).arrayBuffer());
-      dur = setVozRaw(await decode(data.slice(0)));
+      buf = await decode(data.slice(0));
     } catch (e) {
-      vozBusy = ''; vozNote = 'No se pudo leer ese archivo. Prueba con una nota de voz (m4a), un mp3 o un wav.'; renderVoz();
+      vozIO = ''; vozNote = 'No se pudo leer ese archivo. Prueba con una nota de voz (m4a), un mp3 o un wav.'; renderVoz();
       return;
     }
-    if (!(dur > 0.2)) { vozBusy = ''; vozNote = 'Esa grabación está vacía.'; vozRaw = null; renderVoz(); return; }
-    state.voz = { name: String(file.name || 'Voz').slice(0, 60), dur, bar: at ? at.bar : state.song.cursor, off: 0, tune: state.voz ? state.voz.tune : 2, fx: state.voz ? state.voz.fx : 'limpia' };
+    vozIO = '';
+    if (!(buf.duration > 0.2)) { vozNote = 'Esa grabación está vacía.'; renderVoz(); return; }
+    stopVoz(id);
+    const dur = setVozRaw(id, buf), old = vozOf(id), first = state.vozs[0], R = vr(id);
+    const v = { id, name: String(file.name || 'Voz').slice(0, 60), dur, bar: at ? at.bar : state.song.cursor, off: 0, tune: old ? old.tune : first ? first.tune : 2, fx: old ? old.fx : 'limpia',
+      vol: old ? old.vol : first ? 0.8 : 1, mute: false }; // las que se añaden entran algo más bajas que la principal
+    if (old) state.vozs[state.vozs.indexOf(old)] = v; else state.vozs.push(v);
     const lead = !at && state.song.cursor === 0 ? state.expLead : 0; // grabada encima de la base que se sacó: se le quita el silencio del principio
-    if (lead) { state.voz.off = -lead; vozNote = 'Ajuste fino a −' + lead + ' ms para que cuadre con la base que sacaste. Si no la grabaste encima de esa base, ponlo a 0.'; }
-    vozRec = data.byteLength <= 25e6 ? { name: state.voz.name, data } : null;
-    if (vozRec) idb.put('cur', vozRec); else idb.del('cur');
+    if (lead) { v.off = -lead; vozNote = 'Ajuste fino a −' + lead + ' ms para que cuadre con la base que sacaste. Si no la grabaste encima de esa base, ponlo a 0.'; }
+    R.rec = data.byteLength <= 25e6 ? { name: v.name, data } : null;
+    if (R.rec) idb.put(vozKey('cur', id), R.rec); else idb.del(vozKey('cur', id));
     if (dur >= 239 && !lead) vozNote = 'La grabación era larga: se usan los primeros 4 minutos.';
-    save(); renderSong();
-    await retune();
+    save(); renderSong(); applyVozFx();
+    await retune(id);
   }
-  async function restoreVoz(key) { // al abrir la página o un tema guardado
-    vozJob++; stopVoz(); vozRaw = null; vozBuf = null; vozLow = null; vozDet = null; vozRec = null; vozBusy = ''; vozNote = '';
-    if (!state.voz) { renderVoz(); return; }
-    const want = state.voz;
-    const rec = ctx ? await idb.get(key) : null;
-    if (state.voz !== want) return;
-    try {
-      if (!rec || !rec.data) throw new Error('sin audio');
-      setVozRaw(await decode(rec.data.slice(0)));
-      if (state.voz !== want) return;
-      vozRec = rec;
-      if (key !== 'cur') idb.put('cur', rec);
-      renderSong();
-      await retune();
-    } catch (e) {
-      if (state.voz !== want) return;
-      state.voz = null; vozRaw = null; // el audio de la voz solo vive en el dispositivo donde se eligió
-      vozNote = 'La voz de este tema no está en este dispositivo. Vuelve a elegir la grabación.';
-      save(); renderSong();
+  async function restoreVoz(base) { // al abrir la página o un tema guardado. Devuelve cuántas voces no tenían su audio aquí
+    stopVoz();
+    for (const id of VOZ_IDS) vozWipe(id);
+    vozIO = ''; vozNote = '';
+    const want = state.vozs;
+    if (!want.length) { renderVoz(); return 0; }
+    let lost = 0;
+    for (const v of want.slice()) {
+      const rec = ctx ? await idb.get(vozKey(base, v.id)) : null;
+      if (state.vozs !== want) return 0;
+      try {
+        if (!rec || !rec.data) throw new Error('sin audio');
+        const buf = await decode(rec.data.slice(0));
+        if (state.vozs !== want) return 0;
+        setVozRaw(v.id, buf);
+        vr(v.id).rec = rec;
+        if (base !== 'cur') idb.put(vozKey('cur', v.id), rec);
+      } catch (e) {
+        if (state.vozs !== want) return 0;
+        const i = want.indexOf(v);
+        if (i >= 0) want.splice(i, 1); // el audio de la voz solo vive en el dispositivo donde se eligió
+        lost++;
+      }
     }
+    if (base !== 'cur') for (const id of VOZ_IDS) if (!vozOf(id)) idb.del(vozKey('cur', id));
+    if (lost) { vozNote = (lost > 1 ? lost + ' voces de este tema no están' : 'La voz de este tema no está') + ' en este dispositivo. Vuelve a elegir la grabación.'; save(); }
+    renderSong(); applyVozFx();
+    for (const v of want.slice()) { if (state.vozs !== want) break; await retune(v.id); }
+    return lost;
   }
-  function removeVoz() {
+  function removeVoz(id) {
     if (vozPrev) previewVoz();
-    vozJob++; stopVoz();
-    state.voz = null; vozRaw = null; vozBuf = null; vozLow = null; vozDet = null; vozRec = null; vozBusy = ''; vozNote = '';
-    idb.del('cur');
+    const v = vozOf(id);
+    if (!v) return;
+    stopVoz(id); vozWipe(id);
+    state.vozs.splice(state.vozs.indexOf(v), 1);
+    vozNote = '';
+    idb.del(vozKey('cur', id));
     save(); renderSong();
   }
-
   // --- Canción: un audio tuyo de fondo. Se le saca tempo, compás, tono, bajo y melodía (songscan.js)
   let canBuf = null, canRec = null, canPrep = null, canGrid = null, canArr = null, canSrc = null, canBusy = '', canNote = '', canJob = 0, jamBar = -1;
   const canOff = () => state.can.t0 + (state.can.shift * state.can.beat) / 2; // segundo del audio donde empieza el compás 1
@@ -2367,7 +2465,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function hearCancel(note) { if (!hear && !hearArmed) return; hearDrop(); canBusy = ''; canNote = note || ''; renderCan(); }
   async function hearStart() {
     if (hear) { hearEnd(); return; }
-    if (mic || vozBusy || (canBusy && !hearArmed)) return;
+    if (mic || vozBusyNow() || (canBusy && !hearArmed)) return;
     if (playing) stop();
     stopCan();
     let stream = hearArmed;
@@ -2944,7 +3042,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       const q = quantPos(e.p);
       end = Math.max(end, Math.floor(q / STEPS) + 1, Math.ceil((q + (e.d || 0)) / STEPS));
     }
-    if (state.voz) end = Math.max(end, Math.ceil(state.voz.bar + (state.voz.off / 1000 + state.voz.dur) / (STEPS * stepDur())));
+    for (const v of state.vozs) end = Math.max(end, Math.ceil(v.bar + (v.off / 1000 + v.dur) / (STEPS * stepDur())));
     return Math.min(end, MAX_BARS);
   }
   function songPosNow() { // dónde cae lo que se oye ahora mismo, en semicorcheas
@@ -3087,10 +3185,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('song-head').hidden = true; $('tema-head').hidden = true;
     songPlayBar = 0;
     if (exp) endExport(!!natural);
+    micTook = false;
     if (mic) note = micFinish();
     renderSong();
     renderTransport();
     if (heardAct && state.tab === 'chords') setHintAct(note, 'Oírla', () => { goTab('live'); togglePlay(); });
+    else if (micTook) setHintAct(note, 'Voces', openVozs);
     else setHint(note);
   }
   function togglePlay() {
@@ -3309,7 +3409,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     for (const [id, code, color] of [['dir', 'DIR', 'var(--muted)'], ['voz', 'VOZ', '#F45BFF']]) {
       const b = document.createElement('button');
       b.className = 'lab'; b.id = 'tema-mute-' + id; b.textContent = code; b.style.setProperty('--c', color);
-      soloPress(b, id, () => setHint('Mantén pulsado el nombre de una pista para oírla sola.'));
+      soloPress(b, id, () => { if (id === 'voz') openVozs(); else setHint('Mantén pulsado el nombre de una pista para oírla sola.'); });
       tl.appendChild(b);
     }
     const allBox = $('live-allbox'); // los 14 acordes para tocarlos en directo
@@ -3685,7 +3785,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     });
     for (const id of SOLO_IDS) { const el = $('tema-mute-' + id); el.classList.toggle('solo', solo === id); el.classList.toggle('dim', !!solo && solo !== id); }
     $('tema-mute-dir').setAttribute('aria-label', 'Lo grabado en Directo. Mantén pulsado para oírlo solo.');
-    $('tema-mute-voz').setAttribute('aria-label', 'Pista de voz. Mantén pulsado para oírla sola.');
+    $('tema-mute-voz').setAttribute('aria-label', 'Voces. Toca para ver todas; mantén pulsado para oírlas solas.');
     drawSong(); drawTema(); renderBrush();
   }
   // --- Tema: dibujo del arreglo
@@ -3715,16 +3815,16 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const temaBars = () => Math.min(MAX_BARS, Math.max(32, playEndBar() + 16, state.song.cursor + 8, songPlayBar + 8));
   const letter = i => (i < 26 ? String.fromCharCode(65 + i) : '+');
   function drawTema() {
-    const bars = temaBars(), w = bars * TCW, liveY = TLANES.length * (TLH + TGAP), vozY = liveY + 16, h = vozY + 14;
+    const bars = temaBars(), w = bars * TCW, liveY = TLANES.length * (TLH + TGAP), vozY = liveY + 16, nvz = state.vozs.length, vzh = nvz > 1 ? nvz * 9 + 3 : 14, h = vozY + vzh; // con varias voces, una franja por voz
     const dpr = Math.min(3, window.devicePixelRatio || 1, 8192 / w);
     const cv = $('tema-canvas'), rl = $('tema-ruler');
     const sec = state.tema.sec, kbs = state.tema.kb || {}, kh = Object.keys(kbs).length ? 11 : 0; // con cambios de tono, una línea más para verlos
     const rh = (sec.length ? 30 : 16) + kh, ry = rh - kh - 16; // con secciones, la regla crece para nombrarlas
-    if (temaDrawn !== bars || cv.width !== Math.round(w * dpr) || rl.height !== Math.round(rh * dpr)) {
+    if (temaDrawn !== bars || cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr) || rl.height !== Math.round(rh * dpr)) {
       cv.width = rl.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr); rl.height = Math.round(rh * dpr);
       rl.style.height = rh + 'px';
-      $('tema-labs').style.gridTemplateRows = rh + 'px repeat(' + TLANES.length + ', 30px) 14px 14px';
+      $('tema-labs').style.gridTemplateRows = rh + 'px repeat(' + TLANES.length + ', 30px) 14px ' + vzh + 'px';
       $('tema-cursor').style.top = $('tema-head').style.top = (rh + 2) + 'px';
       cv.style.width = rl.style.width = $('tema-inner').style.width = w + 'px';
       cv.style.height = h + 'px';
@@ -3789,13 +3889,14 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     });
     g.globalAlpha = 1;
     for (let b = 0; b < bars; b++) { g.fillStyle = b % 4 === 0 ? cBeat : cCell; g.fillRect(b * TCW, liveY, TCW - 1, 14); }
-    for (let b = 0; b < bars; b++) { g.fillStyle = b % 4 === 0 ? cBeat : cCell; g.fillRect(b * TCW, vozY, TCW - 1, 14); }
-    if (state.voz) { // dónde cae la voz
-      const barSec = STEPS * stepDur(), x0 = (state.voz.bar + state.voz.off / 1000 / barSec) * TCW;
-      g.globalAlpha = solo && solo !== 'voz' ? 0.22 : vozBuf ? 1 : 0.45;
-      g.fillStyle = '#F45BFF'; g.fillRect(x0, vozY + 2, Math.max(4, (state.voz.dur / barSec) * TCW), 10);
-      g.globalAlpha = 1;
-    }
+    for (let b = 0; b < bars; b++) { g.fillStyle = b % 4 === 0 ? cBeat : cCell; g.fillRect(b * TCW, vozY, TCW - 1, vzh); }
+    state.vozs.forEach((v, i) => { // dónde cae cada voz
+      const barSec = STEPS * stepDur(), x0 = (v.bar + v.off / 1000 / barSec) * TCW;
+      g.globalAlpha = solo && solo !== 'voz' ? 0.22 : v.mute ? 0.25 : vr(v.id).buf ? 1 : 0.45;
+      g.fillStyle = VOZ_COLORS[VOZ_IDS.indexOf(v.id)];
+      g.fillRect(x0, vozY + 2 + (nvz > 1 ? i * 9 : 0), Math.max(4, (v.dur / barSec) * TCW), nvz > 1 ? 8 : 10);
+    });
+    g.globalAlpha = 1;
     g.globalAlpha = solo && solo !== 'dir' ? 0.22 : 1;
     const mute = state.song.mute; // lo grabado en Directo, solo para verlo
     for (const e of state.song.ev) {
@@ -4141,7 +4242,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function renderExp() {
     $('exp-base').lastElementChild.textContent = exp && !exp.voz ? 'Parar' : 'Sacar base';
     $('exp-full').lastElementChild.textContent = exp && exp.voz ? 'Parar' : 'Sacar tema';
-    $('exp-full').disabled = !state.voz && !exp;
+    $('exp-full').disabled = !state.vozs.length && !exp;
     $('exp-save').disabled = !expBlob || !!exp;
     $('exp-status').textContent = expNote;
     if (canMic) $('exp-info').textContent = '«Sacar tema» toca el tema entero con tu voz y lo graba en un archivo de audio para compartirlo; «Sacar base» hace lo mismo sin la voz. Tarda lo que dura el tema.';
@@ -4242,7 +4343,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // --- Grabar la voz con el micro encima del tema. Solo como app (página propia): dentro de Claude el micro está cerrado.
   const standalone = (() => { try { return window.self === window.top; } catch (e) { return false; } })();
   const canMic = standalone && window.isSecureContext && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  let mic = null, micPass = false;
+  let mic = null, micPass = false, micTook = false;
   // En iPhone la página suena en modo «solo reproducir» (para sonar con el interruptor de silencio); así el micro no abre: hay que pasar a «reproducir y grabar»
   const baseSession = () => (state.mixOthers ? 'ambient' : 'playback'); // «ambient» deja sonar a las otras apps
   const audioSession = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* no disponible */ } };
@@ -4260,27 +4361,29 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
   }
   async function micStart() {
-    if (mic || vozBusy) return;
+    if (mic || vozBusyNow()) return;
+    if (!curVoz() && !vozFree()) { vozNote = 'Ya hay ' + VOZ_IDS.length + ' voces, que es el máximo. Quita una para grabar otra.'; renderVoz(); return; }
+    if (!curVoz()) vozSel = vozFree(); // una voz nueva: el primer hueco libre
     if (playing) stop();
     if (vozPrev) previewVoz();
     let stream = micArmed;
     micArmed = null;
     if (!stream) {
-      vozNote = ''; vozBusy = 'Pidiendo el micro…'; renderVoz();
+      vozNote = ''; vozIO = 'Pidiendo el micro…'; renderVoz();
       try {
         if (!ensureCtx()) throw new Error('sin audio');
         audioSession('play-and-record');
         stream = await micOpen();
       } catch (e) {
         audioSession(baseSession());
-        vozBusy = '';
+        vozIO = '';
         const name = (e && e.name) || 'Error';
         vozNote = name === 'NotAllowedError' || name === 'SecurityError' ? 'No hay permiso para el micro. Dáselo a esta página (Ajustes → Safari → Micrófono, o el «aA» de la barra de direcciones) y vuelve a tocar.'
           : name === 'NotFoundError' ? 'No se encuentra ningún micro en este dispositivo.'
           : 'No se ha podido abrir el micro (' + name + (e && e.message ? ': ' + String(e.message).slice(0, 80) : '') + ').';
         renderVoz(); return;
       }
-      vozBusy = '';
+      vozIO = '';
     }
     // tras el aviso de permiso el audio puede quedarse en pausa y solo vuelve con un toque: se espera un poco y, si no, se pide ese toque
     try { await Promise.race([unlock(), new Promise(res => setTimeout(res, 1200))]); } catch (e) { /* se mira el estado abajo */ }
@@ -4294,7 +4397,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const mon = ctx.createGain(); // tu voz directa a los cascos mientras grabas (no entra en la mezcla ni en «Sacar tema»)
     mon.gain.value = state.monitor ? state.mix.voz : 0;
     const track = stream.getAudioTracks()[0], set = track && track.getSettings ? track.getSettings() : {};
-    const me = { stream, src, node, mute, mon, chunks: [], n: 0, t0: Infinity, bar: state.song.cursor, s0: 0, max: Math.round(sr * 240),
+    const me = { stream, src, node, mute, mon, vid: vozSel, chunks: [], n: 0, t0: Infinity, bar: state.song.cursor, s0: 0, max: Math.round(sr * 240),
       lat: (ctx.outputLatency || 0) + (ctx.baseLatency || 0) + (typeof set.latency === 'number' ? set.latency : 0) };
     node.onaudioprocess = e => {
       if (me.n >= me.max) return;
@@ -4304,12 +4407,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     };
     src.connect(node); node.connect(mute); mute.connect(ctx.destination);
     src.connect(mon); mon.connect(ctx.destination);
-    mic = me; micPass = true; vozBusy = ''; vozNote = '';
+    mic = me; micPass = true; vozIO = ''; vozNote = '';
     closeSheet();
     start();
     if (!playing) { micFinish(); return; }
     me.s0 = songT0 + (startN - songN0) * stepDur(); // cuándo cae el primer compás, tras la claqueta
-    setHint('Grabando la voz desde el compás ' + (me.bar + 1) + ': un compás de claqueta y entras. ' + (state.monitor ? 'Te oyes por los cascos. ' : '') + 'Toca Parar al acabar.');
+    const others = state.vozs.filter(v => v.id !== me.vid).length;
+    setHint('Grabando ' + (others ? 'otra voz' : 'la voz') + ' desde el compás ' + (me.bar + 1) + ': un compás de claqueta y entras. ' + (others ? (others > 1 ? 'Suenan las otras voces. ' : 'Suena la otra voz. ') : '') + (state.monitor ? 'Te oyes por los cascos. ' : '') + 'Toca Parar al acabar.');
     renderSong();
   }
   function micFinish() { // se paró el tema: la toma pasa a ser la pista de voz, cuadrada en su compás
@@ -4330,8 +4434,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       for (let i = pos < 0 ? Math.min(c.length, -pos) : 0; i < c.length; i++) { const v = c[i] < -1 ? -1 : c[i] > 1 ? 1 : c[i]; wav.setInt16(o, v * 32767, true); o += 2; }
       pos += c.length;
     }
-    importVoz(new File([wav.buffer], 'Toma de micro.wav', { type: 'audio/wav' }), { bar: me.bar });
-    return 'Toma grabada (' + Math.round(len / sr) + ' s). Se está afinando; Tocar la reproduce con el tema.';
+    importVoz(new File([wav.buffer], 'Toma de micro.wav', { type: 'audio/wav' }), { bar: me.bar }, me.vid);
+    micTook = true;
+    return 'Toma grabada (' + Math.round(len / sr) + ' s). Se está afinando; Tocar la reproduce con el tema. Para poner otra voz debajo (dobles, adlibs), toca «Voces».';
   }
   // --- Sonidos propios: mantén pulsado un pad, un nombre de fila o el sonido del bajo para grabar el tuyo.
   // Los de batería forman el kit «Grabaciones» (los demás kits no cambian) y se guardan en este dispositivo, no dentro de cada tema.
@@ -4719,12 +4824,19 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     g.fillRect(Math.round(o.a / N * w), 0, 2, h); g.fillRect(Math.min(w - 2, Math.round(o.b / N * w)), 0, 2, h);
   }
   function renderVoz() {
-    const v = state.voz;
-    $('tema-voz').lastElementChild.textContent = mic ? 'Grabando' : v ? 'Voz puesta' : 'Voz';
+    const v = curVoz(), n = state.vozs.length, busy = vozBusyNow();
+    $('tema-voz').firstElementChild.textContent = n > 1 ? 'Capas' : n ? '2 toques' : 'Audio';
+    $('tema-voz').setAttribute('aria-label', n > 1 ? n + ' voces. Abre el menú de voces.' : 'Voz. Un toque: la pista de voz. Dos toques seguidos: el menú de voces, para poner varias una debajo de otra.');
+    $('tema-voz').lastElementChild.textContent = mic ? 'Grabando' : n > 1 ? n + ' voces' : n ? 'Voz puesta' : 'Voz';
+    $('voz-title').firstElementChild.textContent = v && n > 1 ? 'Voz ' + vozNum(v.id) + ' de ' + n : !v && n ? 'Voz ' + (n + 1) + ' · nueva' : 'Pista de voz';
     $('voz-info').textContent = v
       ? '«' + v.name + '», ' + Math.round(v.dur) + ' s. Afinada a ' + modeLabel() + ', el tono del tema.'
+      : n ? (canMic ? 'Otra voz debajo: ponte los cascos, deja el cursor en el compás donde quieras entrar y toca «Grabar con el micro». Suena el tema con ' + (n > 1 ? 'las voces que ya hay' : 'la voz que ya hay') + ' y esta se graba aparte, con su efecto y su volumen.'
+        : 'Otra voz debajo: grábala en otra app encima del tema (abajo lo sacas en audio), guárdala en Archivos y elígela aquí. Entra en el compás donde esté el cursor y suena junto a ' + (n > 1 ? 'las demás' : 'la otra') + '.')
       : canMic ? 'Ponte los cascos, deja el cursor en el compás donde quieras entrar y toca «Grabar con el micro»: suena un compás de claqueta, luego el tema, y tu voz se graba encima. Te oyes sin afinar; al parar se afina al tono del tema (' + modeLabel() + ').'
       : 'Dentro de Claude esta página no puede abrir el micrófono, tampoco con cascos. Graba la voz en otra app encima de la base (abajo la sacas en audio), guárdala en Archivos y elígela aquí: se afina al tono del tema (' + modeLabel() + ') y entra en el compás donde esté el cursor.';
+    $('voz-all').hidden = !n;
+    $('voz-all').lastElementChild.textContent = n > 1 ? 'Todas las voces (' + n + ')' : 'Añadir otra voz';
     $('voz-mic').hidden = !canMic;
     $('voz-mon').hidden = !canMic;
     $('voz-mon').setAttribute('aria-pressed', state.monitor ? 'true' : 'false');
@@ -4733,14 +4845,77 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('voz-mic').textContent = micArmed ? 'Empezar a grabar' : v ? 'Grabar otra toma con el micro' : 'Grabar con el micro';
     renderExp();
     $('voz-pick').textContent = v ? 'Cambiar grabación' : 'Elegir grabación';
-    $('voz-status').textContent = vozBusy || vozNote;
+    $('voz-status').textContent = busy || vozNote;
+    renderVozs(busy);
     $('voz-ctl').hidden = !v;
     if (!v) return;
+    $('voz-vol').value = Math.round(v.vol * 100); $('voz-vol-out').textContent = Math.round(v.vol * 100);
     $('voz-tune').lastElementChild.textContent = TUNES[v.tune];
-    $('voz-fx').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.fx === fxOf().id ? 'true' : 'false'));
-    $('voz-play').lastElementChild.textContent = vozPrev ? 'Parar' : 'Oír sola';
+    $('voz-fx').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.fx === fxOfV(v).id ? 'true' : 'false'));
+    $('voz-play').lastElementChild.textContent = vozPrev && vozPrev.vid === v.id ? 'Parar' : 'Oír sola';
     $('voz-bar').textContent = String(v.bar + 1);
     $('voz-off').textContent = (v.off > 0 ? '+' : '') + v.off + ' ms';
+  }
+  // El menú de voces: todas, una debajo de otra, cada una con su volumen, su silencio y su sitio en el tema
+  let vozsSig = '';
+  function renderVozs(busy) {
+    const n = state.vozs.length, full = n >= VOZ_IDS.length, list = $('vozs-list');
+    $('vozs-info').textContent = !n ? 'Todavía no hay ninguna voz. Graba la primera y luego ve poniendo debajo las demás: dobles, adlibs, coros. Hasta ' + VOZ_IDS.length + '.'
+      : (full ? 'Hay ' + n + ' voces, que es el máximo. ' : 'Cada voz tiene su efecto, su volumen y su compás de entrada. La nueva entra en el compás ' + (state.song.cursor + 1) + ', donde está el cursor' + (canMic ? ', y mientras la grabas oyes las demás. ' : '. '))
+        + 'Toca una para cambiarla.';
+    $('vozs-mic').hidden = !canMic || full;
+    $('vozs-mic').textContent = micArmed ? 'Empezar a grabar' : n ? '＋ Grabar otra voz con el micro' : 'Grabar la primera voz con el micro';
+    $('vozs-pick').hidden = full;
+    $('vozs-pick').textContent = n ? '＋ Traer otra voz de un archivo' : 'Elegir una grabación';
+    $('vozs-status').textContent = busy || vozNote;
+    const sig = state.vozs.map(v => v.id).join('');
+    if (sig !== vozsSig) { // solo se rehace la lista cuando cambian las voces: así no se corta un deslizador a medias
+      vozsSig = sig;
+      list.textContent = '';
+      state.vozs.forEach((v, i) => {
+        const row = document.createElement('div'), el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+        row.className = 'vz'; row.dataset.id = v.id; row.style.setProperty('--c', VOZ_COLORS[VOZ_IDS.indexOf(v.id)]);
+        const go = el('button', 'vz-go'), num = el('b'), txt = el('span'), edit = el('em');
+        num.textContent = String(i + 1); txt.appendChild(el('i')); txt.appendChild(el('small')); edit.textContent = 'Cambiar ›';
+        go.appendChild(num); go.appendChild(txt); go.appendChild(edit);
+        const s = el('button', 'vz-s'), m = el('button', 'vz-m'), vol = el('input', 'vz-v'), bar = el('div', 'vz-bar');
+        m.textContent = 'M';
+        vol.type = 'range'; vol.min = '0'; vol.max = '100'; vol.step = '1'; vol.setAttribute('aria-label', 'Volumen de la voz ' + (i + 1));
+        bar.appendChild(el('i'));
+        row.appendChild(go); row.appendChild(s); row.appendChild(m); row.appendChild(vol); row.appendChild(bar);
+        list.appendChild(row);
+      });
+    }
+    const barSec = STEPS * stepDur(), total = Math.max(8, songEndBar());
+    state.vozs.forEach((v, i) => {
+      const row = list.children[i], R = VR[v.id];
+      if (!row) return;
+      row.classList.toggle('off', v.mute);
+      row.querySelector('.vz-go i').textContent = v.name.replace(/\.[a-z0-9]{2,4}$/i, '');
+      row.querySelector('.vz-go small').textContent = (R && R.busy ? R.busy : 'Compás ' + (v.bar + 1) + ' · ' + Math.round(v.dur) + ' s · ' + fxOfV(v).name.split(' · ')[0]);
+      row.querySelector('.vz-go').setAttribute('aria-label', 'Voz ' + (i + 1) + ', ' + v.name + '. Cambiar su efecto, su compás o grabarla otra vez.');
+      const s = row.querySelector('.vz-s'), on = !!(vozPrev && vozPrev.vid === v.id);
+      s.textContent = on ? '■' : '▶'; s.setAttribute('aria-pressed', on ? 'true' : 'false'); s.setAttribute('aria-label', on ? 'Parar' : 'Oír sola la voz ' + (i + 1));
+      const m = row.querySelector('.vz-m');
+      m.setAttribute('aria-pressed', v.mute ? 'true' : 'false'); m.setAttribute('aria-label', (v.mute ? 'Activar' : 'Silenciar') + ' la voz ' + (i + 1));
+      const vol = row.querySelector('.vz-v');
+      if (document.activeElement !== vol || +vol.value !== Math.round(v.vol * 100)) vol.value = Math.round(v.vol * 100);
+      const blk = row.querySelector('.vz-bar i'), a = Math.max(0, Math.min(0.98, (v.bar + v.off / 1000 / barSec) / total));
+      blk.style.left = (a * 100).toFixed(2) + '%'; blk.style.width = (Math.min(1 - a, v.dur / barSec / total) * 100).toFixed(2) + '%';
+    });
+  }
+  function openVoz(id) { // la hoja de una voz: la que hay en ese hueco o una nueva
+    if (sheetOpen) closeSheet();
+    vozSel = id || vozFree() || state.vozs[0].id;
+    renderVoz(); openSheet('voz');
+    const v = curVoz();
+    if (v && vr(v.id).raw && vozStale(v) && !vr(v.id).busy) retune(v.id);
+  }
+  function openVozs() {
+    if (sheetOpen) closeSheet();
+    if (!curVoz() && state.vozs.length) vozSel = state.vozs[0].id;
+    renderVoz(); openSheet('vozs');
+    for (const v of state.vozs) if (vr(v.id).raw && vozStale(v) && !vr(v.id).busy) retune(v.id);
   }
   // Temas guardados: en este dispositivo y, si se puede, en la cuenta (se ven desde otros dispositivos)
   const TEMAS_KEY = 'tumbao.temas';
@@ -4814,7 +4989,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const map = localTemas();
     map[id] = rec;
     const okLocal = putLocal(map);
-    if (state.voz && vozRec) idb.put('t:' + id, vozRec); else idb.del('t:' + id);
+    for (const vid of VOZ_IDS) { const R = VR[vid], k = vozKey('t:' + id, vid); if (vozOf(vid) && R && R.rec) idb.put(k, R.rec); else idb.del(k); }
     if (state.can && canRec) idb.put('t:' + id + ':can', canRec); else idb.del('t:' + id + ':can');
     let okCloud = false;
     if (cloud && rec.json.length < 230000) {
@@ -4824,7 +4999,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     saveNote = okCloud ? 'Guardado «' + name + '». Lo tienes también en tus otros dispositivos.'
       : okLocal ? 'Guardado «' + name + '» solo en este dispositivo.'
       : 'No se pudo guardar: este navegador no deja almacenar datos.';
-    if (okCloud && state.voz) saveNote += ' La voz se queda solo en este dispositivo.';
+    if (okCloud && state.vozs.length) saveNote += state.vozs.length > 1 ? ' Las voces se quedan solo en este dispositivo.' : ' La voz se queda solo en este dispositivo.';
     await refreshTemas();
   }
   function openTema(t) {
@@ -4833,18 +5008,18 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (!next) { saveNote = 'Ese tema no se puede abrir.'; renderTemas(); return; }
     if (playing) stop();
     closeSheet();
-    const had = !!next.voz;
     state = next; state.tab = 'tema'; selSlot = null; undoState = null;
     $('save-name').value = t.name;
     loadCurrent(); renderAll(); save();
     setHint('Abierto «' + t.name + '».');
     restoreCan('t:' + t.id + ':can');
-    restoreVoz('t:' + t.id).then(() => { if (had && !state.voz) setHint('Abierto «' + t.name + '». Su voz no está en este dispositivo.'); });
+    restoreVoz('t:' + t.id).then(lost => { if (lost) setHint('Abierto «' + t.name + '». ' + (lost > 1 ? lost + ' de sus voces no están' : 'Su voz no está') + ' en este dispositivo.'); });
   }
   async function deleteTema(t) {
     const map = localTemas();
     delete map[t.id]; putLocal(map);
-    idb.del('t:' + t.id); idb.del('t:' + t.id + ':can');
+    for (const vid of VOZ_IDS) idb.del(vozKey('t:' + t.id, vid));
+    idb.del('t:' + t.id + ':can');
     if (cloud) { try { await timeout(cloud.doc(t.id).delete(), 10000); } catch (e) { /* ya no está */ } }
     saveNote = 'Borrado «' + t.name + '».';
     await refreshTemas();
@@ -5322,6 +5497,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         b.addEventListener('click', () => {
           if (!undoState) return;
           const keep = { rec: state.rec, tab: state.tab, can: state.can, mixOthers: state.mixOthers }; // la canción de fondo no se deshace
+          if (state.vozs.length) keep.vozs = state.vozs; // ni las voces que haya ahora (tras «Vaciar» sí vuelven las de antes)
           state = Object.assign(undoState, keep); undoState = null;
           if (state.can) keepCanTempo(); else state.bpm = Math.round(state.bpm);
           loadCurrent(); renderAll(); save(); setHint();
@@ -5446,7 +5622,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (state.can) { setHint('El tempo lo marca tu canción (' + bpmText() + '). Quítala en «Canción» para cambiarlo.'); return; }
     state.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(n)));
     $('bpm-val').textContent = bpmText();
-    if (state.voz) drawTema(); // la voz no cambia de velocidad: ocupa otros compases
+    if (state.vozs.length) drawTema(); // la voz no cambia de velocidad: ocupa otros compases
     save();
   }
 
@@ -5829,7 +6005,35 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('tema-save').addEventListener('click', () => { saveNote = ''; openSheet('save'); refreshTemas(); });
     $('save-done').addEventListener('click', closeSheet);
     $('save-form').addEventListener('submit', e => { e.preventDefault(); $('save-name').blur(); saveTema($('save-name').value); });
-    $('tema-voz').addEventListener('click', () => { renderVoz(); openSheet('voz'); if (vozRaw && vozStale() && !vozBusy) retune(); });
+    let vozTap = 0;
+    $('tema-voz').addEventListener('click', () => {
+      if (vozTap) { clearTimeout(vozTap); vozTap = 0; openVozs(); return; } // dos toques seguidos: el menú de voces
+      vozTap = setTimeout(() => { vozTap = 0; if (state.vozs.length > 1) openVozs(); else openVoz(state.vozs.length ? state.vozs[0].id : vozFree()); }, 280);
+    });
+    $('vozs-done').addEventListener('click', closeSheet);
+    $('voz-all').addEventListener('click', openVozs);
+    $('vozs-mic').addEventListener('click', () => { if (!micArmed) vozSel = vozFree() || vozSel; micStart(); });
+    $('vozs-pick').addEventListener('click', () => { vozSel = vozFree() || vozSel; }); // el archivo que se elija cae en un hueco nuevo
+    $('vozs-list').addEventListener('click', e => {
+      const row = e.target.closest('.vz'), v = row && vozOf(row.dataset.id);
+      if (!v) return;
+      if (e.target.closest('.vz-go')) openVoz(v.id);
+      else if (e.target.closest('.vz-s')) { if (playing) stop(); previewVoz(v.id); }
+      else if (e.target.closest('.vz-m')) { v.mute = !v.mute; applyVozFx(); save(); renderVoz(); drawTema(); }
+    });
+    $('vozs-list').addEventListener('input', e => {
+      const row = e.target.closest('.vz'), v = row && vozOf(row.dataset.id);
+      if (!v || !e.target.classList.contains('vz-v')) return;
+      v.vol = clampN(+e.target.value, 0, 100) / 100;
+      applyVozFx(); save();
+    });
+    $('voz-vol').addEventListener('input', e => {
+      const v = curVoz();
+      if (!v) return;
+      v.vol = clampN(+e.target.value, 0, 100) / 100;
+      $('voz-vol-out').textContent = Math.round(v.vol * 100);
+      applyVozFx(); save();
+    });
     $('voz-done').addEventListener('click', closeSheet);
     $('voz-mic').addEventListener('click', micStart);
     $('voz-mon').addEventListener('click', () => { state.monitor = !state.monitor; if (mic) mic.mon.gain.value = state.monitor ? state.mix.voz : 0; save(); renderVoz(); });
@@ -5841,20 +6045,23 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     $('voz-fx').addEventListener('click', e => {
       const b = e.target.closest('button');
-      if (!b || !state.voz) return;
+      const v = curVoz();
+      if (!b || !v) return;
       const f = VOZ_FX.find(x => x.id === b.dataset.fx);
-      state.voz.fx = f.id;
-      if (f.tune !== undefined) state.voz.tune = f.tune; // cada efecto trae su afinado; luego se puede cambiar
+      v.fx = f.id;
+      if (f.tune !== undefined) v.tune = f.tune; // cada efecto trae su afinado; luego se puede cambiar
       save(); renderVoz(); applyVozFx();
-      if (vozStale()) { if (vozPrev) previewVoz(); retune(); }
+      if (vozStale(v)) { if (vozPrev) previewVoz(); retune(v.id); }
     });
-    $('voz-tune').addEventListener('click', () => { state.voz.tune = (state.voz.tune + 1) % 3; if (vozPrev) previewVoz(); save(); renderVoz(); retune(); });
-    $('voz-play').addEventListener('click', () => { if (playing) stop(); previewVoz(); });
-    $('voz-del').addEventListener('click', removeVoz);
+    $('voz-tune').addEventListener('click', () => { const v = curVoz(); if (!v) return; v.tune = (v.tune + 1) % 3; if (vozPrev) previewVoz(); save(); renderVoz(); retune(v.id); });
+    $('voz-play').addEventListener('click', () => { if (playing) stop(); previewVoz(vozSel); });
+    $('voz-del').addEventListener('click', () => { removeVoz(vozSel); if (state.vozs.length) openVozs(); }); // si quedan más, de vuelta a la lista
     const vozMove = (key, d, lo, hi) => () => {
-      state.voz[key] = clampN(state.voz[key] + d, lo, hi);
+      const v = curVoz();
+      if (!v) return;
+      v[key] = clampN(v[key] + d, lo, hi);
       save(); renderSong();
-      if (playing && engine === 'song') { stopVoz(); startVoz(); }
+      if (playing && engine === 'song') { stopVoz(v.id); startVoz(v.id); }
     };
     $('voz-bar-down').addEventListener('click', vozMove('bar', -1, 0, MAX_BARS - 1));
     $('voz-bar-up').addEventListener('click', vozMove('bar', 1, 0, MAX_BARS - 1));
@@ -6198,7 +6405,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   // Cada archivo de la app lleva la misma marca de versión. Si el navegador mezcla archivos de dos versiones (caché), se piden todos de nuevo y se recarga una vez.
-  const BUILD = '20261216-acr1';
+  const BUILD = '20261216-vozs1';
   const modOk = k => { const M = MODES[k] && MODES[k](); return !!M && !M.broken; };
   function hardReload() {
     const files = [location.href.split('#')[0], 'manual.js', 'learn.js', 'palmas.js', 'pads.js', 'tutorial.js', 'songscan.js', 'autotune.js', 'ownsound.js', 'modes.css'];
