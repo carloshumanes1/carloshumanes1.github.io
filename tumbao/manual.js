@@ -1380,5 +1380,5 @@
     nxOpen: openNx, nxGo: goNx, nxClose: closeNx, nxShown: () => !$('m-nx').hidden,
     nxSet(o) { if (o.how) man.nx = o.how; if ('all' in o) nx.all = o.all; if (o.reps) nx.reps = o.reps; if (o.at) nx.at = o.at; save(); if (!$('m-nx').hidden) renderNx(); },
   };
-  window.TumbaoManual = { sanitize, init, enter, leave, tut, build: '20261216-busca1' };
+  window.TumbaoManual = { sanitize, init, enter, leave, tut, build: '20261216-acr1' };
 })();

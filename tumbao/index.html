@@ -2911,6 +2911,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // --- Canción: línea de tiempo lineal con lo grabado en Directo
   let engine = 'loop';   // 'loop' = bucle programado, 'song' = canción (Directo y Tema)
   const songTab = t => t === 'live' || t === 'tema';
+  const recTab = t => t === 'live' || t === 'chords'; // dónde «Grabar» apunta lo tocado en la canción: en Directo y, para los acordes a mano, en Acordes
   // Solo al editar: tocar otra vez la pestaña en la que estás (Batería, Acordes, Bajo, Melodía o Ácido) la deja sonando sola.
   // Sigue a la pestaña: al pasar a otra, suena sola esa. En Directo, Mezcla y Tema se quita.
   const TAB_TYPE = { drums: 'd', chords: 'c', bass: 'b', mel: 'm', acid: 'a' };
@@ -3033,12 +3034,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (playing || !ctx) return;
     stopBarLoop();
     playing = true; ending = false;
-    engine = songTab(state.tab) ? 'song' : 'loop';
+    engine = songTab(state.tab) || (state.rec && state.tab === 'chords') ? 'song' : 'loop'; // grabar acordes a mano va sobre la canción, no sobre la rueda
     nextStep = 0;
     nextTime = ctx.currentTime + 0.08;
     visualQueue = []; timeline = [];
     if (engine === 'song') {
-      recPass = state.rec && state.tab === 'live';
+      recPass = state.rec && recTab(state.tab);
+      recFrom = state.tab; recHadEv = state.song.ev.length > 0;
       startN = state.song.cursor * STEPS;
       songN = recPass || micPass ? startN - STEPS : startN;
       endN = playEndBar() * STEPS;
@@ -3056,14 +3058,21 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     renderTransport();
     setHint();
   }
+  let recFrom = 'live', recHadEv = false; // desde qué pestaña se grabó la toma, y si ya había algo grabado antes
   function stop(natural) {
     if (!playing) return;
-    let note = undefined;
+    let note = undefined, heardAct = null;
     if (engine === 'song' && recPass) { // cierra la toma
       const pos = songPosNow();
       state.song.ev.forEach(e => { if (e.take === takeId) closeNote(e, pos); });
       const n = state.song.ev.filter(e => e.take === takeId).length;
       note = n ? 'Toma grabada: ' + n + (n === 1 ? ' nota' : ' notas') + '. Tocar la reproduce.' : 'No se grabó nada en esta toma.';
+      if (recFrom === 'chords') { // grabada a mano desde Acordes: queda en la canción, como las de Directo
+        if (n && !recHadEv) state.song.quant = 0; // tal cual se tocó
+        note = n ? 'Toma grabada: ' + n + (n === 1 ? ' acorde' : ' acordes') + ' desde el compás ' + (state.song.cursor + 1) + '. Queda en la pista ARM de Directo y suena en Hacer tema.' + (state.song.quant ? ' «Cuantizar» de Directo está puesto: en «No» suena tal cual lo tocaste.' : '')
+          : 'No se grabó ningún acorde: tras la claqueta, toca los pads de acordes.';
+        heardAct = n > 0;
+      }
       state.rec = false; // para escuchar sin grabar encima por accidente
       $('rec').setAttribute('aria-pressed', 'false');
       save();
@@ -3081,7 +3090,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (mic) note = micFinish();
     renderSong();
     renderTransport();
-    setHint(note);
+    if (heardAct && state.tab === 'chords') setHintAct(note, 'Oírla', () => { goTab('live'); togglePlay(); });
+    else setHint(note);
   }
   function togglePlay() {
     if (playing) { stop(); return; }
@@ -5266,6 +5276,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         return 'Pulsa Grabar y luego Tocar: lo que toques se queda en su pista.';
       }
       case 'chords':
+        if (playing && engine === 'song' && recPass) return songN <= startN ? 'Claqueta de entrada: empiezas en el compás ' + (state.song.cursor + 1) + '.' : 'Grabando acordes: toca los pads con tu ritmo y mantén pulsado para alargar. Parar cierra la toma.';
+        if (state.rec && !playing) return 'Tocar da un compás de claqueta y graba los acordes que toques en los pads, tal cual, desde el compás ' + (state.song.cursor + 1) + ' de la canción.';
         if (selSlot !== null) return 'Compás ' + (selSlot + 1) + ': toca un acorde para ponerlo en la rueda.';
         return 'Toca un compás de la rueda para cambiarlo. Mantén un pad y mueve el dedo a los lados para estirar el acorde.';
       case 'bass': return 'El bajo sigue la raíz de cada acorde. Pinta cuándo suena. Mantén pulsado «Sonido» para grabar tu propio bajo: se afina solo.';
@@ -5476,6 +5488,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     renderChords(); save(); setHint();
   }
   function chordPadDown(d, pointerId) {
+    if (playing && engine === 'song' && recPass && state.tab === 'chords') { // grabando a mano: el pad suena y se apunta, no cambia la rueda
+      if (d !== 7) livePlay(d, false, pointerId, true);
+      return;
+    }
     if (d === 7) { if (selSlot === null) setHint('Elige antes un compás de la rueda para vaciarlo.'); else assignChord(null); return; }
     if (pointerId !== null) holdStart(pointerId, dur => playChord(d, ctx.currentTime, dur));
     else whenRunning(() => { playChord(d, ctx.currentTime, 1.2); });
@@ -5515,7 +5531,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     renderLive();
     livePlay(state.chords[i], false, pointerId);
   }
-  function livePlay(deg, alt, pointerId) { // un acorde a mano: suena, se puede estirar y se graba en su pista
+  function livePlay(deg, alt, pointerId, plain) { // un acorde a mano: suena, se puede estirar y se graba en su pista. plain: solo el acorde y solo mientras se pulsa
     const cfg = alt ? { key: state.key, mode: otherMode(state.mode), color: state.color, inst: state.inst } : state;
     const go = (dur, canHold) => {
       liveVoices.forEach(v => release(v, 0.06));
@@ -5524,7 +5540,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       closeNote(openChord);
       const cev = openChord = recEvent({ k: 'c', d: null, low: v.low, up: v.upper, c: deg });
       let bev = null;
-      if (state.live.withBass) {
+      if (state.live.withBass && !plain) {
         release(liveBassV, 0.03);
         closeNote(openBass);
         liveBassV = bassNote(bassRoot(deg, cfg), now, Math.min(dur, 3));
@@ -5532,9 +5548,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         vs.push(liveBassV);
       }
       liveVoices = vs;
-      if (canHold) held.set(pointerId, state.live.latch ? { vs, keep: true } : { vs, onEnd: () => { closeNote(cev); closeNote(bev); } });
+      if (canHold) held.set(pointerId, state.live.latch && !plain ? { vs, keep: true } : { vs, onEnd: () => { closeNote(cev); closeNote(bev); } });
     };
-    const gate = !state.live.latch;
+    const gate = plain || !state.live.latch;
     whenRunning(() => go(gate && pointerId === null ? 1.2 : 8, pointerId !== null), () => go(gate ? 1.2 : 8, false));
   }
   function liveBass(off, pointerId) {
@@ -6004,7 +6020,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('rec').addEventListener('click', () => {
       state.rec = !state.rec;
       $('rec').setAttribute('aria-pressed', state.rec ? 'true' : 'false');
-      if (playing && engine === 'song' && state.tab === 'live') { // entrar o salir de la grabación sin parar
+      if (playing && engine === 'song' && recTab(state.tab)) { // entrar o salir de la grabación sin parar
         if (state.rec) { takeId = maxTake() + 1; recPass = true; }
         else {
           const pos = songPosNow();
@@ -6012,7 +6028,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
           recPass = false; endN = playEndBar() * STEPS;
         }
       }
-      save(); setHint(state.rec && state.tab !== 'drums' && state.tab !== 'live' ? 'Grabar apunta lo que toques en los pads de Directo o de Batería.' : undefined);
+      save(); setHint(state.rec && state.tab === 'chords' && playing && engine !== 'song' ? 'Para y dale a Tocar: tras un compás de claqueta se graban los acordes que toques.'
+        : state.rec && state.tab !== 'drums' && !recTab(state.tab) ? 'Grabar apunta lo que toques en los pads de Directo, de Acordes o de Batería.' : undefined);
     });
     $('swing').addEventListener('click', () => {
       state.swing = (state.swing + 1) % SWING.length;
@@ -6181,7 +6198,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   // Cada archivo de la app lleva la misma marca de versión. Si el navegador mezcla archivos de dos versiones (caché), se piden todos de nuevo y se recarga una vez.
-  const BUILD = '20261216-busca1';
+  const BUILD = '20261216-acr1';
   const modOk = k => { const M = MODES[k] && MODES[k](); return !!M && !M.broken; };
   function hardReload() {
     const files = [location.href.split('#')[0], 'manual.js', 'learn.js', 'palmas.js', 'pads.js', 'tutorial.js', 'songscan.js', 'autotune.js', 'ownsound.js', 'modes.css'];
