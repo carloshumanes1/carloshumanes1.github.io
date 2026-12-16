@@ -144,14 +144,15 @@
     }
     // melodía y color: de la señal a 11 kHz, una ventana por semicorchea
     const NM = 2048, wm = hann(NM), rm = new Float32Array(NM), im = new Float32Array(NM), mm = new Float32Array(NM / 2), binM = p.sr1 / NM;
-    const M0 = 55, M1 = 88, K = M1 - M0 + 1, sal = new Float32Array(S * K), chroma = new Float32Array(12);
+    const M0 = 55, M1 = 88, K = M1 - M0 + 1, sal = new Float32Array(S * K), chroma = new Float32Array(12), chr = new Float32Array(S * 12);
     const b0 = Math.ceil(110 / binM), b1 = Math.min(NM / 2 - 2, Math.floor(2000 / binM));
     for (let s = 0; s < S; s++) {
       magAt(p.y, Math.round((t0 + (s + 0.5) * sd) * p.sr1) - NM / 2, NM, NM, wm, rm, im, mm);
       for (let b = 0; b < NM / 2; b++) mm[b] = Math.pow(mm[b], 0.6);
       for (let b = b0; b <= b1; b++) if (mm[b] > mm[b - 1] && mm[b] >= mm[b + 1]) { // solo los picos
         const m = Math.round(69 + 12 * Math.log2((b * binM) / 440));
-        chroma[((m % 12) + 12) % 12] += mm[b];
+        const c = ((m % 12) + 12) % 12;
+        chroma[c] += mm[b]; chr[s * 12 + c] += mm[b]; // chr: qué notas suenan en cada paso, para decidir el acorde cuando el grave llega mal
       }
       for (let k = 0; k < K; k++) {
         const f = hz(M0 + k) / binM;
@@ -201,7 +202,7 @@
     for (let b = 1; b < beats; b++) sh[b % 4] += (bpc[b] !== bpc[b - 1] ? 1 : 0) + 0.25 * (kick[b] / km);
     let shift = 0;
     for (let k = 1; k < 4; k++) if (sh[k] > sh[shift]) shift = k;
-    return { S, sd, beat, t0, key, mode, shift: shift * 2, bassSal, bassPc, lowE, rise, mel, melS, dur: p.dur };
+    return { S, sd, beat, t0, key, mode, shift: shift * 2, bassSal, bassPc, lowE, rise, mel, melS, chr, dur: p.dur };
   }
 
   // 3) De ahí a algo tocable: un acorde por compás, el ritmo típico del bajo y la melodía por compases
@@ -227,6 +228,14 @@
       if (e / 16 < 0.12 * eHi) continue; // sin graves: ahí no hay bajo
       let m = 0;
       for (let c = 1; c < 12; c++) if (v[c] > v[m]) m = c;
+      if (g.chr) { // sin la fundamental (altavoz pequeño, grabado con el micro) el bajo se confunde con su quinta: lo deshacen las notas del acorde
+        const C = new Float32Array(12), at = c => C[((c % 12) + 12) % 12], lo5 = (m + 5) % 12; // lo5: la nota de la que m es la quinta
+        for (let i = 0; i < 16; i++) for (let c = 0; c < 12; c++) C[c] += g.chr[(s0 + i) * 12 + c];
+        const base = Array.from(C).sort((x, y) => x - y)[6]; // el fondo (ruido, eco): lo que tiene cualquier nota
+        for (let c = 0; c < 12; c++) C[c] = Math.max(0, C[c] - base);
+        const mine = Math.max(at(m + 3), at(m + 4)) + at(m + 7), theirs = at(lo5) + Math.max(at(lo5 + 3), at(lo5 + 4)); // lo que solo tiene cada acorde
+        if ((v[lo5] >= 0.35 * v[m] && theirs > 1.25 * mine && theirs > 0) || v[lo5] >= 0.8 * v[m]) m = lo5; // o el propio grave casi empata: con la fundamental presente eso no pasa
+      }
       root[b] = m; deg[b] = degOf(m, key, mode); hasBass[b] = 1; bassBars++;
       for (let i = 0; i < 16; i++) {
         const s = s0 + i;
