@@ -21,7 +21,7 @@
   // ---------- Estado ----------
   function defaults() {
     return { key: 9, key0: 9, mode: 'min', bpm: 90, bars: 2, metro: true, part: 0, track: 'c', kit: 'boom', inst: 'wurli', bass: 'upright', mel: 'flauta',
-      color: 1, alt: false, octB: 0, octM: 1, slide: 'glide', nx: 'live', mute: { d: false, c: false, b: false, m: false }, parts: PARTS.map(() => ({ bars: null, len: null, ev: [] })) };
+      color: 1, alt: false, octB: 0, octM: 1, slide: 'glide', nx: 'grid', nxv: 2, mute: { d: false, c: false, b: false, m: false }, parts: PARTS.map(() => ({ bars: null, len: null, ev: [] })) };
   }
   function cleanEv(e) {
     if (!e || typeof e !== 'object' || !(e.p >= 0 && e.p < 1)) return null;
@@ -50,7 +50,8 @@
     for (const k of ['kit', 'inst', 'bass', 'mel']) if (typeof raw[k] === 'string') d[k] = raw[k].slice(0, 20);
     d.color = Math.round(num(raw.color, 0, 2, 1)); d.alt = !!raw.alt; d.octB = Math.round(num(raw.octB, 0, 1, 0)); d.octM = Math.round(num(raw.octM, 0, 2, 1));
     d.slide = SLIDES.includes(raw.slide) ? raw.slide : 'glide';
-    d.nx = raw.nx === 'grid' ? 'grid' : 'live';
+    d.nx = raw.nxv === 2 && raw.nx === 'live' ? 'live' : 'grid'; // por defecto, a Hacer tema por patrones; «tal cual» solo si se ha elegido desde que es así
+    d.nxv = 2;
     for (const t of TRACKS) d.mute[t.id] = !!(raw.mute && raw.mute[t.id]);
     if (Array.isArray(raw.parts)) d.parts = PARTS.map((_, i) => {
       const p = raw.parts[i] || {}, ev = [];
@@ -501,7 +502,7 @@
       + '<div class="m-ed-back" id="m-nx-back" hidden></div>'
       + '<section class="sheet m-key m-nx" id="m-nx" role="dialog" aria-modal="true" aria-labelledby="m-nx-title" hidden>'
       + '<header><h2 id="m-nx-title"><small>Pasar a Normal</small><span></span></h2><button class="btn" id="m-nx-done">Cerrar</button></header>'
-      + '<div class="m-ed-row" id="m-nx-how"><span>Cómo</span><button data-h="live" aria-pressed="false">Todo a Directo<small>tal cual suena</small></button><button data-h="grid" aria-pressed="false">Cada pista a su pestaña<small>se edita en la rejilla</small></button></div>'
+      + '<div class="m-ed-row" id="m-nx-how"><span>Cómo</span><button data-h="grid" aria-pressed="false">A Hacer tema, por patrones<small>se edita en cada pestaña</small></button><button data-h="live" aria-pressed="false">Tal cual suena<small>encima del tema, sin editar</small></button></div>'
       + '<div class="m-ed-row" id="m-nx-what"><span>Qué</span><button data-w="one" aria-pressed="false"></button><button data-w="all" aria-pressed="false"></button></div>'
       + '<div class="m-ed-row" id="m-nx-reps"><span>Vueltas</span>' + [1, 2, 4, 8].map(n => '<button data-r="' + n + '" aria-pressed="false">' + n + '</button>').join('') + '</div>'
       + '<div class="m-ed-row" id="m-nx-at"><span>Dónde</span><button data-a="end" aria-pressed="false"></button><button data-a="start" aria-pressed="false">Desde el compás 1</button></div>'
@@ -909,8 +910,8 @@
     if (G) info += ' ' + nxNote(G);
     $('m-nx-info').textContent = info;
     $('m-nx-about').textContent = grid
-      ? 'Batería, acordes, bajo y melodía van cada uno a su pestaña como patrones numerados, y al Tema en orden: se editan como cualquier patrón de Normal. Para caber en las rejillas todo se cuadra a semicorcheas y se simplifica: un acorde por compás, el bajo a tónica, quinta u octava de ese acorde, y la melodía de una en una nota y dentro de una octava. No pasan el volumen de cada nota ni los deslizamientos. Aquí no se borra nada.'
-      : 'Pasa tal cual suena aquí: cada nota en su sitio, con su tono, su sonido, su kit y su volumen. Las pistas calladas (M) no pasan. En Normal queda en la pestaña Directo, donde puedes callar o borrar cada pista, y suena también en Tema. Ahí no se edita nota a nota. Aquí no se borra nada.';
+      ? 'Recomendado para montar un tema. Batería, acordes, bajo y melodía van cada uno a su pestaña como patrones numerados, y a Hacer tema en orden, cada uno en su pista: se editan como cualquier patrón de Normal (en Hacer tema, «Editar ›» te lleva a cada uno). Para caber en las rejillas todo se cuadra a semicorcheas y se simplifica: un acorde por compás, el bajo a tónica, quinta u octava de ese acorde, y la melodía de una en una nota y dentro de una octava. No pasan el volumen de cada nota ni los deslizamientos. Aquí no se borra nada.'
+      : 'Pasa idéntico a como suena aquí: cada nota en su sitio, con su tono, su sonido, su kit y su volumen. Las pistas calladas (M) no pasan. En Hacer tema queda todo junto en la pista DIR, como una grabación que suena encima de lo que haya pintado en esos compases: no va por patrones ni se edita nota a nota (en la pestaña Directo puedes callar o borrar cada pista). Aquí no se borra nada.';
     $('m-nx-go').textContent = 'Pasar a Normal ›';
   }
   function nxNote(G) { // qué cambia al pasar a las rejillas
@@ -1380,5 +1381,5 @@
     nxOpen: openNx, nxGo: goNx, nxClose: closeNx, nxShown: () => !$('m-nx').hidden,
     nxSet(o) { if (o.how) man.nx = o.how; if ('all' in o) nx.all = o.all; if (o.reps) nx.reps = o.reps; if (o.at) nx.at = o.at; save(); if (!$('m-nx').hidden) renderNx(); },
   };
-  window.TumbaoManual = { sanitize, init, enter, leave, tut, build: '20261221-acidrec1' };
+  window.TumbaoManual = { sanitize, init, enter, leave, tut, build: '20261221-editpat1' };
 })();

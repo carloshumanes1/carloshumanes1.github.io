@@ -419,7 +419,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 #tpl-info { margin: 0; }
 .brush { display: flex; flex-direction: column; gap: 2px; font-size: 12px; flex: none; }
 .brush h2 { margin: 2px 0 2px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.brush div { display: grid; grid-template-columns: 58px 1fr auto; gap: 8px; align-items: center; min-height: 24px; }
+.brush div { display: grid; grid-template-columns: 58px 1fr auto auto; gap: 6px; align-items: center; min-height: 28px; }
+.brush .edit { font-weight: 700; font-size: 11px; height: 26px; padding: 0 9px; border-radius: 9px; border: 1.5px solid var(--line); background: var(--card, transparent); color: var(--ink); white-space: nowrap; }
 .brush b { font-weight: 700; display: flex; align-items: center; gap: 5px; }
 .brush b::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--c); flex: none; }
 .brush span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -440,13 +441,14 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .fill-seq b { min-width: 26px; height: 26px; padding: 0 4px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--c); color: #14172B; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .fill-seq b.rest { background: var(--cell); color: var(--muted); }
 .sheet .chips { margin: 0 -14px; padding: 0 14px; }
-.brush .num { font-weight: 700; font-size: 11px; height: 24px; padding: 0 9px; border-radius: 9px; background: var(--c); color: #14172B; white-space: nowrap; }
+.brush .num { font-weight: 700; font-size: 11px; height: 26px; padding: 0 9px; border-radius: 9px; background: var(--c); color: #14172B; white-space: nowrap; }
 .opts.five .opt span { font-size: 12.5px; padding: 0 2px; }
 .opts.six { grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .tema-more { gap: 5px; }
 .opts.tema-more .opt { height: 40px; min-height: 0; flex-direction: column; gap: 1px; padding: 0 4px; }
 #tema-exp { border-color: #C6F032; }
-#voz-exp { height: 46px; flex: none; }
+#voz-exp, #bar-edit { height: 46px; flex: none; }
+#bar-edit[hidden] { display: none; }
 .exp-bar { height: 6px; border-radius: 3px; background: var(--cell); overflow: hidden; flex: none; }
 .exp-bar i { display: block; height: 100%; width: 0; background: #C6F032; transition: width 0.3s linear; }
 #exp-opts.one { grid-template-columns: repeat(2, 1fr); }
@@ -864,6 +866,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     <button class="opt tool" id="bar-play" aria-pressed="false"><small class="cap">En bucle, todas las pistas</small><span>Oír el compás</span></button>
     <button class="opt" id="bar-reset"><small class="cap">Quitar el cambio</small><span>Como el patrón</span></button>
   </div>
+  <button class="opt tool" id="bar-edit" hidden><small class="cap">En todos los compases que lo usan</small><span>Editar el patrón entero ›</span></button>
 </section>
 
 <section class="sheet" id="save-sheet" role="dialog" aria-modal="true" aria-labelledby="save-title" hidden>
@@ -4101,6 +4104,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     loadCurrent(); renderAll(); save();
     setHint(had ? 'Patrón ' + (n + 1) + ' de ' + TYPE_NAME[type] + '.' : 'Patrón ' + (n + 1) + ' nuevo: empieza como copia del ' + (cur + 1) + '. Cámbialo a tu gusto.');
   }
+  const TYPE_TAB = { d: 'drums', c: 'chords', b: 'bass', m: 'mel', a: 'acid' };
+  function editSlot(type, n) { // desde el Tema: a la pestaña de ese patrón, ya elegido, para editarlo entero
+    if (barEdit) closeBarEdit();
+    if (n !== undefined && n !== state.slot[type]) setSlot(type, n);
+    const num = state.slot[type]; // en cuántos compases del tema suena este número
+    const used = TLANES.filter(L => L.type === type).reduce((k, L) => k + state.tema.lanes[L.id].filter(v => { const c = v === null || v === undefined ? null : state.tema.clips[type][v]; return c && c.ref === num; }).length, 0);
+    goTab(TYPE_TAB[type]);
+    setHintAct('Editando el patrón ' + (num + 1) + ' de ' + TYPE_NAME[type] + '. ' + (used ? 'Lo que cambies suena en ' + (type === 'd' ? 'los sitios' : used === 1 ? 'el compás' : 'los ' + used + ' compases') + ' del tema que lo usan.' : 'Todavía no está en el tema.'), '‹ Al tema', () => goTab('tema'));
+  }
   function cycleSlot(type) { // desde el Tema: pasa al siguiente número que tenga patrón
     for (let k = 1; k < NSLOTS; k++) {
       const n = (state.slot[type] + k) % NSLOTS;
@@ -4153,8 +4165,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       ['a', 'Ácido', ACID_COLOR, ACID_OCTS[state.acid.oct] + ' · ' + ACID_ROWS.reduce((n, r) => n + state.acid.pat[r.id].filter(Boolean).length, 0) + ' notas por compás'],
     ];
     const tpl = songEndBar() ? '' : '<button class="tpl" id="tema-tpl">Plantillas · una canción entera con intro, versos y estribillos</button>';
-    $('brush').innerHTML = tpl + '<h2>Pincel · toca el número para cambiar de patrón</h2>' + rows.map(([t, name, c, desc]) =>
-      '<div style="--c:' + c + '"><b>' + name + '</b><span>' + desc + '</span><button class="num" data-slot="' + t + '" aria-label="Cambiar el patrón de ' + TYPE_NAME[t] + ', ahora el ' + (state.slot[t] + 1) + '">nº ' + (state.slot[t] + 1) + '</button></div>').join('');
+    $('brush').innerHTML = tpl + '<h2>Pincel · el número cambia de patrón · «Editar» te lleva a él</h2>' + rows.map(([t, name, c, desc]) =>
+      '<div style="--c:' + c + '"><b>' + name + '</b><span>' + desc + '</span><button class="num" data-slot="' + t + '" aria-label="Cambiar el patrón de ' + TYPE_NAME[t] + ', ahora el ' + (state.slot[t] + 1) + '">nº ' + (state.slot[t] + 1) + '</button>'
+      + '<button class="edit" data-edit="' + t + '" aria-label="Editar el patrón ' + (state.slot[t] + 1) + ' de ' + TYPE_NAME[t] + '">Editar ›</button></div>').join('');
   }
   function setTool(t, quiet) {
     tool = t;
@@ -4174,7 +4187,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const ov = state.tema.ov[L.id][bar]; // si el compás está editado, se copia tal como suena
     if (raw.ref !== undefined && (!ov || L.type === 'c' || !x)) { // un patrón numerado: basta con elegirlo
       setSlot(L.type, raw.ref); setTool('paint', true);
-      setHint('Patrón ' + (raw.ref + 1) + ' de ' + TYPE_NAME[L.type] + ' elegido. Píntalo donde quieras.');
+      setHintAct('Patrón ' + (raw.ref + 1) + ' de ' + TYPE_NAME[L.type] + ' elegido. Píntalo donde quieras.', 'Editar ›', () => editSlot(L.type, raw.ref));
       return;
     }
     const c = JSON.parse(JSON.stringify(x.clip));
@@ -5200,6 +5213,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       : L.type === 'm' ? 'Una nota por paso; pasos seguidos en la misma fila hacen una nota larga. Solo cambia este compás.'
       : 'Pinta los pasos: lo que cambies solo suena en este compás.';
     renderBarEdit();
+    const raw0 = state.tema.clips[L.type][state.tema.lanes[L.id][bar]]; // solo los patrones con número tienen pestaña donde editarlos enteros
+    $('bar-edit').hidden = !raw0 || raw0.ref === undefined;
+    if (!$('bar-edit').hidden) $('bar-edit').lastElementChild.textContent = 'Editar el patrón ' + (raw0.ref + 1) + ' entero ›';
     $('bar-back').hidden = false; $('bar-sheet').hidden = false;
     $('bar-done').focus({ preventScroll: true });
   }
@@ -6272,6 +6288,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       });
     });
     $('bar-play').addEventListener('click', () => { if (barEdit) auditionBar(barEdit.bar); });
+    $('bar-edit').addEventListener('click', () => {
+      if (!barEdit) return;
+      const { L, bar } = barEdit, raw = state.tema.clips[L.type][state.tema.lanes[L.id][bar]];
+      if (raw && raw.ref !== undefined) editSlot(L.type, raw.ref);
+    });
     $('bar-reset').addEventListener('click', () => {
       if (!barEdit) return;
       delete state.tema.ov[barEdit.L.id][barEdit.bar];
@@ -6532,6 +6553,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     });
     $('brush').addEventListener('click', e => {
       if (e.target.closest('#tema-tpl')) { openTpl(); return; }
+      const eb = e.target.closest('[data-edit]');
+      if (eb) { editSlot(eb.dataset.edit); return; }
       const nb = e.target.closest('[data-slot]');
       if (nb) cycleSlot(nb.dataset.slot);
     });
@@ -6608,7 +6631,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   // Cada archivo de la app lleva la misma marca de versión. Si el navegador mezcla archivos de dos versiones (caché), se piden todos de nuevo y se recarga una vez.
-  const BUILD = '20261221-acidrec1';
+  const BUILD = '20261221-editpat1';
   const modOk = k => { const M = MODES[k] && MODES[k](); return !!M && !M.broken; };
   function hardReload() {
     const files = [location.href.split('#')[0], 'manual.js', 'learn.js', 'palmas.js', 'pads.js', 'tutorial.js', 'songscan.js', 'autotune.js', 'ownsound.js', 'modes.css'];
@@ -6703,7 +6726,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (playing) stop();
       setMode('normal');
       const take = maxTake() + 1, lanes = new Set();
-      let text = 'Traído de Manual: ' + p.name + ', ' + (bar0 ? 'desde el compás ' + (bar0 + 1) : 'desde el principio') + '. Dale a Tocar.';
+      let text = 'Traído de Manual tal cual: ' + p.name + ', ' + (bar0 ? 'desde el compás ' + (bar0 + 1) : 'desde el principio') + '. Está en la pista DIR: suena encima de lo que pintes aquí. Dale a Tocar.';
       if (bpm !== Math.round(p.bpm) && p.parts.some(P => P.bars)) text += ' Va al tempo de Normal (' + state.bpm + ' bpm); en Manual iba a ' + Math.round(p.bpm) + '.';
       if (hadEv && state.song.quant) text += ' «Cuantizar» está puesto: en «No» suena tal cual lo tocaste.';
       withUndo(text, () => {
@@ -6724,7 +6747,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         state.rec = false; state.song.cursor = bar0; songPlayBar = 0; selSlot = null;
       });
       clearTimeout(undoTimer); undoTimer = setTimeout(() => { undoState = null; setHint(); }, 12000);
-      loadCurrent(); goTab('live');
+      loadCurrent(); goTab('tema');
       return '';
     },
     get songFresh() { return playEndBar() === 0 && !state.can; }, // Normal sin canción todavía: coge el tempo de lo que llegue
