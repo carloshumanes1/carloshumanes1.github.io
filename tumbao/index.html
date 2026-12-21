@@ -444,7 +444,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .opts.five .opt span { font-size: 12.5px; padding: 0 2px; }
 .opts.six { grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .tema-more { gap: 5px; }
-.opts.tema-more .opt { height: 40px; min-height: 0; flex-direction: row; gap: 8px; padding: 0 8px; }
+.opts.tema-more .opt { height: 40px; min-height: 0; flex-direction: column; gap: 1px; padding: 0 4px; }
+#tema-exp { border-color: #C6F032; }
+#voz-exp { height: 46px; flex: none; }
+.exp-bar { height: 6px; border-radius: 3px; background: var(--cell); overflow: hidden; flex: none; }
+.exp-bar i { display: block; height: 100%; width: 0; background: #C6F032; transition: width 0.3s linear; }
+#exp-opts.one { grid-template-columns: repeat(2, 1fr); }
 .opts.tema-more .opt span { max-width: none; overflow: visible; padding: 0; }
 .opts.tema-more .opt small { flex: none; }
 #tema-back[aria-disabled="true"] { opacity: 0.45; }
@@ -485,6 +490,21 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .xy .ax.x { right: 9px; bottom: 6px; }
 .xy .ax.y { left: 9px; top: 6px; }
 .xy-wrap .opt { height: auto; }
+#panel-tema.xy-on .opts.six { display: none; }
+.xy-wrap.rec { grid-template-columns: 1fr 78px; }
+.xy-wrap.rec .xy { height: 138px; }
+.xy-wrap.rec.arm .xy { border-color: var(--rec); box-shadow: inset 0 0 0 1px var(--rec); }
+.xy-side { display: grid; grid-template-rows: repeat(3, 1fr); gap: 5px; min-width: 0; }
+.xy-side .opt { min-height: 0; padding: 0 2px; gap: 1px; }
+.xy-side .opt small { font-size: 8px; }
+.xy-side .opt span { font-size: 12.5px; }
+#xy-rec[aria-pressed="true"] { background: var(--rec); border-color: var(--rec); color: #fff; }
+#xy-rec[aria-pressed="false"] span { color: inherit; }
+#xy-rec[aria-pressed="true"] small { color: #fff; }
+#xy-rec span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--rec); margin-right: 5px; vertical-align: 1px; }
+#xy-rec[aria-pressed="true"] span::before { background: #fff; }
+#exp-save:not(:disabled) { background: #C6F032; border-color: #C6F032; color: #14172B; }
+#exp-save:not(:disabled) small { color: #14172B; }
 .tpl { flex: none; height: 44px; border-radius: 12px; background: #C6F032; color: #14172B; font-weight: 700; font-size: 13.5px; margin-bottom: 4px; }
 
 /* Todos los acordes en Directo, guardar tema y voz */
@@ -682,6 +702,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <button class="opt" id="tema-dup"><small class="cap">Todo ×2</small><span>Duplicar</span></button>
       <button class="opt tool" id="tool-acid" aria-pressed="false"><small class="cap">En vivo</small><span>Ácido</span></button>
     </div>
+    <div class="xy-wrap" id="tema-xy" hidden></div>
     <div class="opts six" role="group" aria-label="Tema">
       <button class="opt" id="tema-plant"><small class="cap">Forma</small><span>Plantilla</span></button>
       <button class="opt" id="tema-fill"><small class="cap">1 · 2 · 3</small><span>Rellenar</span></button>
@@ -690,9 +711,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <button class="opt" id="tema-voz"><small class="cap">Audio</small><span>Voz</span></button>
       <button class="opt" id="tema-wipe" aria-label="Borrar todo y empezar de cero"><small class="cap">De cero</small><span>Vaciar</span></button>
     </div>
-    <div class="opts two tema-more" role="group" aria-label="Deshacer y combinar">
+    <div class="opts tema-more" role="group" aria-label="Deshacer, combinar y exportar">
       <button class="opt" id="tema-back" aria-disabled="true"><small class="cap">Deshacer</small><span>‹ Atrás</span></button>
       <button class="opt" id="tema-comb"><small class="cap">Dos en uno</small><span>Combinar</span></button>
+      <button class="opt" id="tema-exp"><small class="cap">Audio</small><span>Exportar</span></button>
     </div>
     <div class="tema">
       <div class="tema-labs" id="tema-labs">
@@ -708,7 +730,6 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       </div>
     </div>
     <p class="hint" data-hint aria-live="polite"></p>
-    <div class="xy-wrap" id="tema-xy" hidden></div>
     <div class="brush" id="brush"></div>
   </section>
 
@@ -1063,13 +1084,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       </div>
     </div>
   </div>
-  <h3>Sacar el tema en audio</h3>
-  <p id="exp-info">Para grabar encima con cascos: saca la base, ábrela en GarageBand (u otra app de pistas), graba tu voz en otra pista y trae aquí solo la voz. La base se toca entera mientras se graba, así que tarda lo que dura el tema.</p>
-  <div class="opts">
-    <button class="opt" id="exp-base"><small class="cap">Sin la voz</small><span>Sacar base</span></button>
-    <button class="opt" id="exp-full"><small class="cap">Con la voz</small><span>Sacar tema</span></button>
-    <button class="opt" id="exp-save" disabled><small class="cap">A Archivos</small><span>Guardar audio</span></button>
+  <button class="opt tool" id="voz-exp"><small class="cap">Archivo de audio</small><span>Exportar el tema ›</span></button>
+</section>
+<section class="sheet" id="exp-sheet" role="dialog" aria-modal="true" aria-labelledby="exp-title" hidden>
+  <header>
+    <h2 id="exp-title"><small>Archivo de audio</small>Exportar el tema</h2>
+    <button class="btn" id="exp-done">Listo</button>
+  </header>
+  <p id="exp-info"></p>
+  <div class="opts" id="exp-opts">
+    <button class="opt" id="exp-full"><small class="cap">Todo</small><span>Exportar tema</span></button>
+    <button class="opt" id="exp-base"><small class="cap">Sin la voz</small><span>Solo la base</span></button>
+    <button class="opt" id="exp-save" disabled><small class="cap">Archivo</small><span>Guardar audio</span></button>
   </div>
+  <div class="exp-bar" aria-hidden="true"><i id="exp-prog"></i></div>
   <p id="exp-status" aria-live="polite"></p>
 </section>
 
@@ -1558,7 +1586,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       live: { latch: true, withBass: true, all: false, glide: false }, glide: defaultGlide(),
       vozs: [], expLead: 0, monitor: true, can: null, mixOthers: false,
       // Canción: eventos grabados en Directo. p y d van en semicorcheas desde el compás 1
-      song: { ev: [], mute: {}, quant: 1, metro: true, cursor: 0 },
+      song: { ev: [], mute: {}, quant: 1, metro: true, cursor: 0, auto: [] },
       tema: emptyTema(),
       bank: emptyBank().bank, slot: emptyBank().slot,
       mix: { drums: 0.9, chords: 0.75, bass: 0.85, acid: 0.8, mel: 0.8, voz: 0.9, can: 0.8, vinyl: 0.35, vinylOn: false },
@@ -1617,6 +1645,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       s.song.quant = [0, 1, 2].includes(raw.song.quant) ? raw.song.quant : 1;
       s.song.metro = raw.song.metro !== false;
       s.song.cursor = Number.isInteger(raw.song.cursor) && raw.song.cursor >= 0 && raw.song.cursor < MAX_BARS ? raw.song.cursor : 0;
+      // movimiento grabado del ácido: [posición en semicorcheas, filtro, resonancia, distorsión, mordida], de 0 a 100
+      s.song.auto = (Array.isArray(raw.song.auto) ? raw.song.auto : []).filter(q => Array.isArray(q) && q.length === 5 && q.every(num) && q[0] >= 0 && q[0] < MAX_BARS * STEPS && q.slice(1).every(v => v >= 0 && v <= 100))
+        .slice(0, 8000).sort((a, b) => a[0] - b[0]);
     }
     s.kit = KITS[raw.kit] ? raw.kit : d.kit;
     s.ownBase = raw.ownBase !== 'mio' && KITS[raw.ownBase] ? raw.ownBase : s.kit !== 'mio' ? s.kit : 'boom'; // de qué kit salen los pads de «Grabaciones» que aún no tienen grabación
@@ -2669,6 +2700,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
 
   // --- Ácido: onda -> dos filtros resonantes -> volumen -> distorsión
+  // --- Movimiento del ácido grabado: lo que hace el dedo en la pantallita mientras suena el tema queda apuntado en la canción
+  const AUTO_KEYS = ['cut', 'res', 'drive', 'env'], AUTO_MAX = 8000;
+  let acidLive = null; // con la canción sonando: los mandos según lo grabado, o según el dedo que lo está grabando. null = los de la pestaña
+  let autoI = 0, autoShow = [], xyView = null, xyRec = false, xyHeld = false, xyDead = false, xyGest = null, xyPass = null;
+  const acidVals = () => acidLive || state.acid;
+  const autoObj = q => ({ cut: q[1] / 100, res: q[2] / 100, drive: q[3] / 100, env: q[4] / 100 });
   function acidVoice() {
     if (acid) return acid;
     const osc = ctx.createOscillator(), f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter();
@@ -2686,20 +2723,88 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   function applyAcid(now) { // lo que mueve el dedo en la pantallita, al momento
     if (!acid) return;
-    const a = state.acid, t = ctx.currentTime, tc = now ? 0.001 : 0.025;
-    acid.osc.type = a.wave ? 'square' : 'sawtooth';
+    acid.osc.type = state.acid.wave ? 'square' : 'sawtooth';
+    acidSet(acidVals(), ctx.currentTime, now ? 0.001 : 0.025);
+  }
+  function acidSet(a, t, tc) { // los tres mandos que se oyen al momento; la mordida la lee cada nota al sonar
     const cut = 80 * Math.pow(2, a.cut * 6.4); // de 80 Hz a unos 6,7 kHz
     acid.f1.frequency.setTargetAtTime(cut, t, tc); acid.f2.frequency.setTargetAtTime(cut, t, tc);
     acid.f1.Q.setTargetAtTime(0.7 + a.res * a.res * 19, t, tc);
     acid.pre.gain.setTargetAtTime(0.5 + a.drive * a.drive * 14, t, tc);
   }
+  const autoHush = () => { if (acid) for (const prm of [acid.f1.frequency, acid.f2.frequency, acid.f1.Q, acid.pre.gain]) prm.cancelScheduledValues(ctx.currentTime); }; // el dedo manda: fuera lo que venía programado
+  function autoStart() { // al arrancar la canción: los mandos, donde los dejó el último movimiento anterior al cursor
+    const A = state.song.auto;
+    autoI = 0; autoShow = []; xyView = null; xyPass = null; xyGest = null;
+    while (autoI < A.length && A[autoI][0] < startN) autoI++;
+    acidLive = autoI > 0 ? autoObj(A[autoI - 1]) : null;
+    if (acidLive) { acidVoice(); applyAcid(true); }
+    renderXY();
+  }
+  function autoStep(n, raw) { // los movimientos grabados que caen en este paso
+    const A = state.song.auto, sd = stepDur();
+    if (xyGest && xyGest.pend) { xyGest.pts.push(xyGest.pend); xyGest.pend = null; } // el dedo se quedó quieto: se apunta dónde
+    while (autoI < A.length && A[autoI][0] < n) autoI++;
+    for (; autoI < A.length && A[autoI][0] < n + 1; autoI++) {
+      if (xyHeld) continue; // mientras el dedo está puesto, manda el dedo
+      const q = A[autoI], when = raw + (q[0] - n) * sd, v = autoObj(q);
+      acidVoice(); acidSet(v, when, 0.03);
+      acidLive = v;
+      autoShow.push({ time: when, v });
+    }
+  }
+  function autoBegin() { // el dedo baja con «Grabar» puesto y la canción sonando
+    const p = songPosAt(ctx.currentTime);
+    if (p === null) { acidLive = null; return; }
+    const a = acidVals();
+    acidLive = Object.fromEntries(AUTO_KEYS.map(k => [k, a[k]]));
+    xyGest = { from: Math.max(startN, Math.round(p * 100) / 100), pts: [], pend: null };
+  }
+  function autoPoint() { // un punto como mucho cada media semicorchea; al sonar se suaviza
+    const g = xyGest, p = g ? songPosAt(ctx.currentTime) : null;
+    if (p === null) return;
+    const q = [Math.max(g.from, Math.round(p * 100) / 100)].concat(AUTO_KEYS.map(k => Math.round(acidLive[k] * 100)));
+    const last = g.pts[g.pts.length - 1];
+    if (last && q[0] - last[0] < 0.5) { g.pend = q; return; }
+    g.pts.push(q); g.pend = null;
+  }
+  function autoCommit() { // el dedo se levanta (o se para la canción): lo movido sustituye a lo que hubiera en ese tramo
+    const g = xyGest;
+    xyGest = null;
+    if (!g) return;
+    if (g.pend) g.pts.push(g.pend);
+    if (!g.pts.length) return;
+    const pos = songPosAt(ctx.currentTime), to = Math.max(g.pts[g.pts.length - 1][0], pos === null ? 0 : pos);
+    const A = state.song.auto.filter(q => q[0] < g.from || q[0] > to).concat(g.pts).sort((a, b) => a[0] - b[0]);
+    if (A.length > AUTO_MAX) A.length = AUTO_MAX;
+    state.song.auto = A;
+    autoI = A.findIndex(q => q[0] > to);
+    if (autoI < 0) autoI = A.length;
+    xyPass = xyPass ? { from: Math.min(xyPass.from, g.from), to: Math.max(xyPass.to, to) } : { from: g.from, to };
+    save();
+    if (state.tab === 'tema') drawTema();
+    renderXY();
+  }
+  function autoEnd() { // la canción para: los mandos vuelven a los de la pestaña
+    acidLive = null; xyView = null; autoShow = []; xyGest = null;
+    if (xyHeld) xyDead = true; // el dedo sigue puesto: hasta que no se levante no mueve nada
+    applyAcid(); renderXY();
+  }
+  function setXYRec(on) {
+    xyRec = !!on;
+    if (!xyRec && xyGest) autoCommit();
+    renderXY(); renderRec();
+    setHint(!xyRec ? undefined : playing && engine === 'song' ? 'Grabando el ácido: lo que muevas con el dedo en la pantalla queda en el tema.'
+      : 'Grabar puesto. Dale a Tocar y mueve el dedo por la pantalla: el movimiento queda grabado en el tema, en el sitio donde lo hagas.');
+  }
+  const renderRec = () => $('rec').setAttribute('aria-pressed', (state.tab === 'tema' && temaXY ? xyRec : state.rec) ? 'true' : 'false');
   function acidHit(midi, t, sd, acc, legato, tie) {
     const A = acidVoice(), a = state.acid;
     t = Math.max(t, ctx.currentTime);
     if (legato) A.osc.frequency.setTargetAtTime(hz(midi), t, 0.022); // la nota resbala hasta la siguiente
     else {
       A.osc.frequency.setValueAtTime(hz(midi), t);
-      const cents = (700 + a.env * 4400) * (acc ? 1.2 : 1), dec = ACID_DECAYS[a.decay].t * (acc ? 0.65 : 1);
+      const cents = (700 + acidVals().env * 4400) * (acc ? 1.2 : 1), dec = ACID_DECAYS[a.decay].t * (acc ? 0.65 : 1);
       for (const f of [A.f1, A.f2]) { f.detune.cancelScheduledValues(t); f.detune.setValueAtTime(cents, t); f.detune.setTargetAtTime(0, t + 0.003, dec); }
     }
     A.vca.gain.cancelScheduledValues(t);
@@ -3045,13 +3150,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     for (const v of state.vozs) end = Math.max(end, Math.ceil(v.bar + (v.off / 1000 + v.dur) / (STEPS * stepDur())));
     return Math.min(end, MAX_BARS);
   }
-  function songPosNow() { // dónde cae lo que se oye ahora mismo, en semicorcheas
+  function songPosAt(time) { // a qué semicorchea de la canción corresponde un instante del reloj de audio
     if (!playing || engine !== 'song' || !timeline.length) return null;
-    const heard = ctx.currentTime - latency();
     let e = timeline[0];
-    for (const x of timeline) { if (x.raw <= heard) e = x; else break; }
-    return e.step + (heard - e.raw) / stepDur();
+    for (const x of timeline) { if (x.raw <= time) e = x; else break; }
+    return e.step + (time - e.raw) / stepDur();
   }
+  const songPosNow = () => (ctx ? songPosAt(ctx.currentTime - latency()) : null); // dónde cae lo que se oye ahora mismo
   function recEvent(ev) {
     if (!recPass) return null;
     let pos = songPosNow();
@@ -3080,6 +3185,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       }
       if (n >= MAX_BARS * STEPS) { ending = true; setTimeout(() => stop(true), 0); return false; }
       if (state.song.metro && !exp && !solo && n % 4 === 0) click(t, n % STEPS === 0);
+      autoStep(n, raw);
       temaStep(n, t);
       const sd = stepDur(), q = state.song.quant, mute = state.song.mute;
       for (const ev of state.song.ev) {
@@ -3125,6 +3231,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     let due = null;
     while (visualQueue.length && visualQueue[0].time <= now) due = visualQueue.shift();
     if (due) { if (engine === 'song') showSong(due.step); else showStep(due.step, true); }
+    if (autoShow.length && autoShow[0].time <= now) { // el punto de la pantallita sigue al movimiento grabado
+      while (autoShow.length && autoShow[0].time <= now) xyView = autoShow.shift().v;
+      if (!xyHeld) renderXY();
+    }
     if (songDirty && engine === 'song') drawSong();
     raf = requestAnimationFrame(frame);
   }
@@ -3146,6 +3256,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       openChord = openBass = null;
       $('song-head').hidden = false; $('tema-head').hidden = false;
       songT0 = nextTime; songN0 = songN;
+      autoStart();
       if (vozPrev) previewVoz();
       startVoz(); startCan();
     }
@@ -3160,6 +3271,14 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function stop(natural) {
     if (!playing) return;
     let note = undefined, heardAct = null;
+    if (engine === 'song') {
+      autoCommit();
+      if (xyPass) { // se ha grabado movimiento del ácido en esta pasada
+        const b0 = Math.floor(xyPass.from / STEPS) + 1, b1 = Math.max(b0, Math.ceil(xyPass.to / STEPS));
+        note = 'Movimiento del ácido grabado en ' + (b1 > b0 ? 'los compases ' + b0 + ' a ' + b1 : 'el compás ' + b0) + '. Tocar lo reproduce; «‹ Atrás» lo deshace.';
+        xyRec = false; xyPass = null;
+      }
+    }
     if (engine === 'song' && recPass) { // cierra la toma
       const pos = songPosNow();
       state.song.ev.forEach(e => { if (e.take === takeId) closeNote(e, pos); });
@@ -3172,10 +3291,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         heardAct = n > 0;
       }
       state.rec = false; // para escuchar sin grabar encima por accidente
-      $('rec').setAttribute('aria-pressed', 'false');
       save();
     }
+    const wasSong = engine === 'song';
     playing = false; ending = false; recPass = false;
+    if (wasSong) autoEnd();
+    renderRec();
     clearInterval(timer);
     cancelAnimationFrame(raf);
     if (!natural) { voices.forEach(v => release(v, 0.04)); acidOff(); glideShow.length = 0; }
@@ -3373,7 +3494,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     rnd.textContent = 'Al azar'; rnd.id = 'apat-rnd';
     rnd.addEventListener('click', () => withUndo('Línea de ácido al azar.', () => { state.acid.pat = randomAcid(); state.on.acid = true; }));
     ap.appendChild(rnd);
-    makeXY($('acid-xy')); makeXY($('tema-xy'));
+    makeXY($('acid-xy')); makeXY($('tema-xy'), true);
     drumGrid = makeGrid($('grid'), SLOTS.map(s => ({ id: s, color: SLOT_COLOR[s] })), {
       get: (v, s) => state.pattern[v][s],
       set: setCell,
@@ -3777,6 +3898,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     renderVoz(); renderCan();
     $('tool-acid').setAttribute('aria-pressed', temaXY ? 'true' : 'false');
     $('tema-xy').hidden = !temaXY; $('brush').hidden = temaXY;
+    $('panel-tema').classList.toggle('xy-on', temaXY); // con el ácido en vivo, la pantallita va arriba y la fila de herramientas del tema se aparta
+    if (!temaXY && xyRec) { xyRec = false; if (xyGest) autoCommit(); }
+    renderXY(); renderRec();
     if (!playing) { $('song-pos').textContent = String(so.cursor + 1); $('tema-pos').textContent = String(so.cursor + 1); }
     TLANES.forEach(L => {
       const el = $('tema-mute-' + L.id), m = !!state.tema.mute[L.id];
@@ -3888,6 +4012,19 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       }
     });
     g.globalAlpha = 1;
+    const au = state.song.auto;
+    if (au.length) { // el movimiento grabado del ácido: la línea del filtro sobre su pista
+      const ai = TLANES.findIndex(L => L.type === 'a'), y0 = ai * (TLH + TGAP), yy = q => y0 + TLH - 3 - (q[1] / 100) * (TLH - 6);
+      for (const [lw, st] of [[3.5, '#14172B'], [1.5, '#FFFFFF']]) {
+        g.lineWidth = lw; g.strokeStyle = st; g.lineJoin = 'round'; g.beginPath();
+        au.forEach((q, i) => {
+          const x = (q[0] / STEPS) * TCW, y = yy(q);
+          if (!i || q[0] - au[i - 1][0] > STEPS * 2) g.moveTo(x, y); else g.lineTo(x, y); // dos compases sin mover: tramos aparte
+          if (i === au.length - 1 || au[i + 1][0] - q[0] > STEPS * 2) g.lineTo(x + 3, y);
+        });
+        g.stroke();
+      }
+    }
     for (let b = 0; b < bars; b++) { g.fillStyle = b % 4 === 0 ? cBeat : cCell; g.fillRect(b * TCW, liveY, TCW - 1, 14); }
     for (let b = 0; b < bars; b++) { g.fillStyle = b % 4 === 0 ? cBeat : cCell; g.fillRect(b * TCW, vozY, TCW - 1, vzh); }
     state.vozs.forEach((v, i) => { // dónde cae cada voz
@@ -4240,12 +4377,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   // --- Sacar el tema en audio: se toca entero y se graba la salida de la página (no hace falta micrófono)
   let exp = null, expBlob = null, expName = '', expNote = '', dl = null, outNode = null;
   function renderExp() {
-    $('exp-base').lastElementChild.textContent = exp && !exp.voz ? 'Parar' : 'Sacar base';
-    $('exp-full').lastElementChild.textContent = exp && exp.voz ? 'Parar' : 'Sacar tema';
-    $('exp-full').disabled = !state.vozs.length && !exp;
+    const nv = state.vozs.length, end = songEndBar(), secs = Math.round(end * STEPS * stepDur());
+    $('exp-base').lastElementChild.textContent = exp && !exp.voz ? 'Parar' : 'Solo la base';
+    $('exp-full').lastElementChild.textContent = exp && exp.voz ? 'Parar' : 'Exportar tema';
+    $('exp-full').firstElementChild.textContent = nv ? (nv > 1 ? 'Con las voces' : 'Con la voz') : 'Todo';
+    $('exp-base').hidden = !nv && !(exp && !exp.voz); // sin voces, la base y el tema son lo mismo
+    $('exp-opts').classList.toggle('one', $('exp-base').hidden);
+    $('exp-full').disabled = !end && !exp;
     $('exp-save').disabled = !expBlob || !!exp;
+    $('exp-save').firstElementChild.textContent = expBlob && !exp ? 'Ya está' : 'Archivo';
+    if (!exp) $('exp-prog').style.width = expBlob ? '100%' : '0';
     $('exp-status').textContent = expNote;
-    if (canMic) $('exp-info').textContent = '«Sacar tema» toca el tema entero con tu voz y lo graba en un archivo de audio para compartirlo; «Sacar base» hace lo mismo sin la voz. Tarda lo que dura el tema.';
+    $('exp-info').textContent = !end ? 'El tema está vacío: pinta algo en Hacer tema o graba en Directo, y vuelve aquí para sacarlo.'
+      : 'Toca el tema entero, de principio a fin, y lo graba en un archivo de audio para guardarlo o compartirlo. Lleva todo lo que suena: pistas, tomas de Directo, movimiento del ácido' + (nv ? ' y ' + (nv > 1 ? 'las voces' : 'la voz') : '') + '. Tarda lo que dura el tema: '
+        + barsText(end) + ', ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') + '.' + (nv ? ' «Solo la base» lo saca sin voz, para grabar encima en otra app.' : '');
   }
   function exportAudio(withVoz) {
     if (exp) { stop(); return; } // tocar otra vez lo cancela
@@ -4273,16 +4418,19 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         if (me.done && chunks.length) {
           const type = rec.mimeType || mime || 'audio/mp4';
           expBlob = new Blob(chunks, { type });
-          if (!withVoz && me.t0 && me.s0) { state.expLead = clampN(Math.round((me.s0 - me.t0) * 1000), 0, 2000); save(); } // silencio que lleva la base antes del compás 1
+          if ((!withVoz || !state.vozs.length) && me.t0 && me.s0) { state.expLead = clampN(Math.round((me.s0 - me.t0) * 1000), 0, 2000); save(); } // silencio que lleva la base antes del compás 1
           expName = 'tumbao-' + (withVoz ? 'tema' : 'base') + '-' + Math.round(state.bpm) + 'bpm.' + (type.includes('mp4') ? 'm4a' : 'webm');
-          expNote = 'Listo: ' + (withVoz ? 'el tema entero' : 'la base') + ', ' + barsText(end) + ' a ' + state.bpm + '. Toca «Guardar audio».';
+          expNote = 'Listo: ' + (withVoz ? 'el tema entero' : 'la base') + ', ' + barsText(end) + ' a ' + state.bpm + '. Toca «Guardar audio» para guardarlo o compartirlo.';
         } else expNote = 'Grabación parada: no se ha guardado nada.';
         renderExp();
       };
       exp = me; expBlob = null;
       state.song.cursor = 0;
       rec.start();
-      me.timer = setInterval(() => { if (exp === me && playing) { $('exp-status').textContent = 'Grabando el sonido: compás ' + (songPlayBar + 1) + ' de ' + end + '. No cambies de app hasta que acabe.'; } }, 400);
+      me.timer = setInterval(() => { if (exp === me && playing) {
+        $('exp-status').textContent = 'Grabando el sonido: compás ' + (songPlayBar + 1) + ' de ' + end + '. No cambies de app ni bloquees la pantalla hasta que acabe.';
+        $('exp-prog').style.width = Math.min(100, Math.round(((songPlayBar + 1) / end) * 100)) + '%';
+      } }, 400);
       expNote = 'Grabando el sonido…';
       renderExp();
       setTimeout(() => { if (exp === me && !playing) { start(); me.s0 = songT0; } }, 300); // un respiro para que la grabación arranque antes que el tema
@@ -4309,6 +4457,15 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       try { rec.stop(); } catch (e) { res(null); }
     }) };
   }
+  async function nativeShare(blob, name) { // dentro de la app de iPhone: el archivo va a la hoja de compartir del sistema (Archivos, AirDrop, WhatsApp…)
+    const C = window.Capacitor;
+    if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.nativePromise) return false;
+    const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); });
+    let r = null;
+    try { r = await C.nativePromise('Guardar', 'compartir', { name, data }); } catch (e) { return false; } // app sin esa pieza: se intenta como en la web
+    if (r && r.completed === false) { const e = new Error('cancelado'); e.name = 'AbortError'; throw e; }
+    return true;
+  }
   async function saveBlob(blob, base) { // devuelve el texto de lo que ha pasado
     const name = base + '.' + (blob.type.includes('mp4') ? 'm4a' : 'webm');
     try {
@@ -4316,7 +4473,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (d) await d.save({ filename: name, data: blob });
       else if (standalone) {
         const file = new File([blob], name, { type: blob.type });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+        if (await nativeShare(blob, name)) { /* hecho */ }
+        else if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
         else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
       } else throw new Error('sin descargas');
       return 'Guardado como «' + name + '».';
@@ -4331,10 +4489,11 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       if (d) await d.save({ filename: expName, data: expBlob });
       else if (standalone) { // como app: hoja de compartir del móvil (Guardar en Archivos) o descarga normal
         const file = new File([expBlob], expName, { type: expBlob.type });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+        if (await nativeShare(expBlob, expName)) { /* hecho */ }
+        else if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
         else { const a = document.createElement('a'); a.href = URL.createObjectURL(expBlob); a.download = expName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
       } else throw new Error('sin descargas');
-      expNote = 'Guardado como «' + expName + '». Ábrelo desde Archivos en tu app de grabar.';
+      expNote = 'Hecho: «' + expName + '». Si lo guardaste en Archivos, ahí lo tienes para abrirlo o mandarlo.';
     } catch (e) {
       expNote = e && (e.code === 'declined' || e.name === 'AbortError') ? 'No se ha guardado. Puedes volver a tocar «Guardar audio».' : 'Aquí no se ha podido guardar el archivo' + (e && e.code ? ' (' + e.code + ')' : '') + '.';
     }
@@ -5257,21 +5416,31 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     for (let s = 0; s < STEPS - 1; s++) p.sld[s] = Math.random() < 0.2 && ACID_ROWS.some(r => p[r.id][s]) && ACID_ROWS.some(r => p[r.id][s + 1]);
     return p;
   }
-  function makeXY(box) { // pantallita: el dedo mueve dos mandos a la vez
+  function makeXY(box, rec) { // pantallita: el dedo mueve dos mandos a la vez. En Hacer tema (rec), además se puede grabar el movimiento
+    const mando = '<button class="opt"><small class="cap">Mando</small><span></span></button>';
     box.innerHTML = '<div class="xy" tabindex="0" role="group"><span class="ax x"></span><span class="ax y"></span><i></i></div>'
-      + '<button class="opt"><small class="cap">Mando</small><span></span></button>';
-    const pad = box.firstChild, btn = box.lastChild;
+      + (rec ? '<div class="xy-side">' + mando
+        + '<button class="opt" id="xy-rec" aria-pressed="false"><small class="cap">Movimiento</small><span>Grabar</span></button>'
+        + '<button class="opt" id="xy-clear" disabled><small class="cap">Lo grabado</small><span>Borrar</span></button></div>' : mando);
+    if (rec) box.classList.add('rec');
+    const pad = box.firstChild, btn = rec ? box.lastChild.firstChild : box.lastChild;
     let pid = null, drone = false;
     const move = (dx, dy, abs) => {
-      const m = XY_MODES[state.acid.xy], a = state.acid;
+      const m = XY_MODES[state.acid.xy], a = xyGest ? acidLive : state.acid; // grabando, el dedo no cambia los mandos de la pestaña: escribe en la canción
       a[m.x[0]] = clampN(abs ? dx : a[m.x[0]] + dx, 0, 1);
       a[m.y[0]] = clampN(abs ? dy : a[m.y[0]] + dy, 0, 1);
-      applyAcid(); renderXY(); save();
+      applyAcid(); renderXY();
+      if (xyGest) autoPoint(); else save();
     };
-    const at = e => { const r = pad.getBoundingClientRect(); move((e.clientX - r.left - 14) / (r.width - 28), 1 - (e.clientY - r.top - 14) / (r.height - 28), true); };
+    const at = e => { if (xyDead) return; const r = pad.getBoundingClientRect(); move((e.clientX - r.left - 14) / (r.width - 28), 1 - (e.clientY - r.top - 14) / (r.height - 28), true); };
     pad.addEventListener('pointerdown', e => {
       e.preventDefault(); pid = e.pointerId; pad.classList.add('on');
       try { pad.setPointerCapture(pid); } catch (err) { /* sin captura */ }
+      xyHeld = true; xyDead = false; xyView = null;
+      if (playing && engine === 'song') { // con la canción sonando: o se graba el gesto, o el dedo manda hasta el siguiente movimiento grabado
+        autoHush();
+        if (rec && xyRec && !exp) autoBegin(); else acidLive = null;
+      }
       at(e);
       if (!playing) whenRunning(() => { if (pid === null) return; drone = true; acidHit(acidNoteAt(acidCfg(), 0, 'r'), ctx.currentTime, 60, false, false, false); }); // parado, suena una nota para oír el cambio
     });
@@ -5279,6 +5448,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const end = e => {
       if (e.pointerId !== pid) return;
       pid = null; pad.classList.remove('on');
+      xyHeld = false; xyDead = false;
+      if (xyGest) autoCommit();
       if (drone) { drone = false; if (!playing) acidOff(); }
     };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
@@ -5289,10 +5460,29 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       e.preventDefault(); e.stopPropagation(); move(d[0], d[1], false);
     });
     btn.addEventListener('click', () => { state.acid.xy = 1 - state.acid.xy; renderXY(); save(); });
+    if (rec) {
+      $('xy-rec').addEventListener('click', () => setXYRec(!xyRec));
+      $('xy-clear').addEventListener('click', () => {
+        if (!state.song.auto.length) return;
+        if (xyGest) xyGest = null;
+        withUndo('Movimiento del ácido borrado: el filtro se queda donde lo dejes.', () => { state.song.auto = []; autoI = 0; acidLive = null; xyView = null; autoShow = []; });
+        applyAcid();
+      });
+    }
     xyPads.push({ pad, btn });
   }
   function renderXY() {
-    const m = XY_MODES[state.acid.xy], a = state.acid, x = a[m.x[0]], y = a[m.y[0]];
+    if (!xyPads.length) return;
+    const m = XY_MODES[state.acid.xy], a = (!xyHeld && xyView) || acidVals(), x = a[m.x[0]], y = a[m.y[0]];
+    const rb = $('xy-rec'), nAuto = state.song.auto.length;
+    if (rb) {
+      rb.setAttribute('aria-pressed', xyRec ? 'true' : 'false');
+      rb.lastChild.textContent = xyRec ? (xyGest ? 'Grabando' : 'Puesto') : 'Grabar';
+      rb.setAttribute('aria-label', xyRec ? 'Dejar de grabar el movimiento del ácido' : 'Grabar el movimiento del ácido mientras suena el tema');
+      $('xy-clear').disabled = !nAuto;
+      $('xy-clear').setAttribute('aria-label', nAuto ? 'Borrar el movimiento grabado del ácido' : 'No hay movimiento grabado');
+      rb.parentNode.parentNode.classList.toggle('arm', xyRec);
+    }
     for (const p of xyPads) {
       p.pad.style.setProperty('--x', x.toFixed(3)); p.pad.style.setProperty('--y', y.toFixed(3));
       p.pad.children[0].textContent = m.x[1] + ' →'; p.pad.children[1].textContent = '↑ ' + m.y[1];
@@ -5394,7 +5584,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function renderAll() {
     $('bpm-val').textContent = bpmText();
     $('swing-val').textContent = SWING[state.swing].label;
-    $('rec').setAttribute('aria-pressed', state.rec ? 'true' : 'false');
+    renderRec();
     renderTabs(); renderSlots(); renderDrums(); renderChords(); renderBass(); renderMel(); renderAcid(); renderMix(); renderSong(); renderTransport();
     applyMix();
   }
@@ -5460,6 +5650,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       case 'acid': return 'Pinta una nota por paso, con acentos y ligados. Doble toque en el nombre de una fila la rellena. Mueve el dedo por la pantalla para abrir el filtro.';
       case 'mix': return 'Ajusta cuánto suena cada pista.';
       case 'tema':
+        if (playing && temaXY && xyRec) return 'Grabando el ácido: lo que muevas con el dedo en la pantalla queda en el tema.';
+        if (temaXY && xyRec) return 'Grabar puesto. Dale a Tocar y mueve el dedo por la pantalla: el movimiento queda grabado en el tema.';
         if (playing) return 'Sonando el tema. Puedes seguir pintando mientras suena.';
         if (tool === 'erase') return 'Arrastra por una pista para quitar compases.';
         if (tool === 'copy') return 'Toca un compás para llevar su patrón al editor.';
@@ -6002,6 +6194,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('exp-base').addEventListener('click', () => exportAudio(false));
     $('exp-full').addEventListener('click', () => exportAudio(true));
     $('exp-save').addEventListener('click', saveExport);
+    const openExp = () => { if (playing && !exp) stop(); if (sheetOpen) closeSheet(); if (!exp) expNote = expBlob ? expNote : ''; renderExp(); openSheet('exp'); };
+    $('tema-exp').addEventListener('click', openExp);
+    $('voz-exp').addEventListener('click', openExp);
+    $('exp-done').addEventListener('click', closeSheet);
     $('tema-save').addEventListener('click', () => { saveNote = ''; openSheet('save'); refreshTemas(); });
     $('save-done').addEventListener('click', closeSheet);
     $('save-form').addEventListener('submit', e => { e.preventDefault(); $('save-name').blur(); saveTema($('save-name').value); });
@@ -6119,6 +6315,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         for (let b = 0; b < end; b++) if (kb[b] && barPitched(end + b)) kb[end + b] = kb[b].slice();
         const take = maxTake() + 1;
         state.song.ev = state.song.ev.concat(state.song.ev.map(ev => Object.assign(JSON.parse(JSON.stringify(ev)), { p: ev.p + end * STEPS, take })));
+        const au = state.song.auto.filter(q => q[0] < end * STEPS); // el movimiento del ácido se repite igual en la segunda mitad
+        state.song.auto = au.concat(au.map(q => [q[0] + end * STEPS].concat(q.slice(1)))).slice(0, AUTO_MAX);
       });
     });
 
@@ -6225,8 +6423,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
     $('play').addEventListener('click', togglePlay);
     $('rec').addEventListener('click', () => {
+      if (state.tab === 'tema' && temaXY) { setXYRec(!xyRec); return; } // con el ácido en vivo abierto, Grabar apunta el movimiento del dedo
       state.rec = !state.rec;
-      $('rec').setAttribute('aria-pressed', state.rec ? 'true' : 'false');
+      renderRec();
       if (playing && engine === 'song' && recTab(state.tab)) { // entrar o salir de la grabación sin parar
         if (state.rec) { takeId = maxTake() + 1; recPass = true; }
         else {
@@ -6236,6 +6435,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         }
       }
       save(); setHint(state.rec && state.tab === 'chords' && playing && engine !== 'song' ? 'Para y dale a Tocar: tras un compás de claqueta se graban los acordes que toques.'
+        : state.rec && state.tab === 'tema' ? 'Aquí Grabar sirve para el ácido: abre «En vivo · Ácido» y graba el movimiento del filtro. Las notas se graban en Directo, Acordes o Batería.'
         : state.rec && state.tab !== 'drums' && !recTab(state.tab) ? 'Grabar apunta lo que toques en los pads de Directo, de Acordes o de Batería.' : undefined);
     });
     $('swing').addEventListener('click', () => {
@@ -6326,7 +6526,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     for (const [id, key, n] of [['acid-wave', 'wave', 2], ['acid-oct', 'oct', 3], ['acid-decay', 'decay', 3]]) {
       $(id).addEventListener('click', () => { state.acid[key] = (state.acid[key] + 1) % n; renderAcid(); renderSong(); save(); });
     }
-    $('tool-acid').addEventListener('click', () => { temaXY = !temaXY; renderSong(); });
+    $('tool-acid').addEventListener('click', () => {
+      temaXY = !temaXY; renderSong();
+      setHint(temaXY ? (state.song.auto.length ? 'Ácido en vivo: el punto sigue el movimiento grabado. «Grabar» y mover el dedo lo cambia en ese tramo.' : 'Ácido en vivo: mueve el dedo para abrir el filtro. Con «Grabar» puesto y el tema sonando, el movimiento queda grabado.') : undefined);
+    });
     $('brush').addEventListener('click', e => {
       if (e.target.closest('#tema-tpl')) { openTpl(); return; }
       const nb = e.target.closest('[data-slot]');
@@ -6405,7 +6608,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   // Cada archivo de la app lleva la misma marca de versión. Si el navegador mezcla archivos de dos versiones (caché), se piden todos de nuevo y se recarga una vez.
-  const BUILD = '20261216-vozs1';
+  const BUILD = '20261221-acidrec1';
   const modOk = k => { const M = MODES[k] && MODES[k](); return !!M && !M.broken; };
   function hardReload() {
     const files = [location.href.split('#')[0], 'manual.js', 'learn.js', 'palmas.js', 'pads.js', 'tutorial.js', 'songscan.js', 'autotune.js', 'ownsound.js', 'modes.css'];
