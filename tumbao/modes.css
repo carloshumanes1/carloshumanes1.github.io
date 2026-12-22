@@ -140,6 +140,20 @@
 #m-alt[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 #m-alt[aria-pressed="true"] small, #m-alt[aria-pressed="true"] span { color: inherit; }
 .m-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: none; }
+.m-parts .m-act { font-size: 11px; letter-spacing: -0.01em; }
+.m-parts .m-part b { font-family: var(--font-display); font-size: 17px; } .m-parts .m-part.named b { font-size: 14px; } .m-parts .m-part small { font-size: 8.5px; }
+.m-parts .m-act.m-save { color: var(--ink); border: 1.5px solid #FF5A2E; }
+.m-lib-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.m-lib-row .m-key-home { height: 52px; padding: 0 18px; } .m-lib-row .m-key-home:disabled { opacity: 0.5; }
+.m-lib-list { display: flex; flex-direction: column; gap: 6px; }
+.m-lib-list > div { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; padding: 6px 6px 6px 11px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); }
+.m-lib-list p { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.m-lib-list b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-lib-list small { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-lib-list button { height: 40px; border-radius: 10px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); font-weight: 700; font-size: 12.5px; padding: 0 11px; white-space: nowrap; }
+.m-lib-list button.x, .m-lib-list button[data-a="no"] { background: transparent; color: var(--muted); border-color: var(--line); min-width: 40px; padding: 0 8px; }
+.m-lib-list button.del { background: var(--rec); border-color: var(--rec); color: #fff; }
+.m-lib-none { margin: 0; font-size: 13px; color: var(--muted); }
 .m-audio { height: 44px; font-size: 13px; color: var(--muted); flex: none; }
 #m-nx-open { color: var(--ink); }
 .m-nx .m-ed-row button { height: 46px; white-space: normal; line-height: 1.15; font-size: 13px; }

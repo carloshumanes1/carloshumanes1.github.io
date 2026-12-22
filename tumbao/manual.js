@@ -142,7 +142,7 @@
   const curPart = () => man.parts[run ? run.part : man.part];
   const say = (text, ms) => { note = text; clearTimeout(noteTimer); noteTimer = setTimeout(() => { note = ''; renderHint(); }, ms || 4500); renderHint(); };
   function pushUndo(i) {
-    undo.push({ i, bars: man.parts[i].bars, len: man.parts[i].len, ev: man.parts[i].ev.map(e => Object.assign({}, e)) });
+    undo.push({ i, name: man.parts[i].name || '', bars: man.parts[i].bars, len: man.parts[i].len, ev: man.parts[i].ev.map(e => Object.assign({}, e)) });
     if (undo.length > 15) undo.shift();
   }
   function reindex() { // tras tocar la lista o el tempo: por dónde sigue el secuenciador
@@ -351,7 +351,7 @@
     const u = undo.pop();
     if (!u) { say('No hay nada que deshacer.'); return; }
     const P = man.parts[u.i];
-    P.ev = u.ev; P.len = u.len; P.bars = u.bars || null;
+    P.ev = u.ev; P.len = u.len; P.bars = u.bars || null; P.name = u.name || '';
     if (run && run.part === u.i) { if (!lenOf(P)) stopRun(); else { run.bars = barsOf(P); run.len = lenOf(P); reindex(); } }
     save(); renderAll();
     say('Deshecho en la parte ' + PARTS[u.i] + '.');
@@ -409,7 +409,7 @@
     if (!P.ev.length && !P.len && !P.bars) { say('La parte ' + PARTS[man.part] + ' ya está vacía.'); return; }
     if (run) stopRun();
     pushUndo(man.part);
-    P.ev = []; P.len = null; P.bars = null;
+    P.ev = []; P.len = null; P.bars = null; P.name = '';
     save(); renderAll();
     say('Parte ' + PARTS[man.part] + ' vaciada. «Deshacer» la recupera.');
   }
@@ -492,7 +492,7 @@
       + '<div class="opts five"><button class="opt" id="m-bars"><small class="cap">Bucle</small><span></span></button><button class="opt" id="m-metro"><small class="cap">Claqueta</small><span></span></button>'
       + '<button class="opt" id="m-mode"><small class="cap">Modo</small><span></span></button><button class="opt" id="m-q"><small class="cap">Cuantizar</small><span>Notas</span></button><button class="opt" id="m-fx"><small class="cap">Efectos</small><span></span></button></div>'
       + '<div class="m-parts" role="group" aria-label="Partes">' + PARTS.map((p, i) => '<button class="m-part" data-i="' + i + '" aria-pressed="false"><b>' + p + '</b><small></small></button>').join('')
-      + '<button class="m-act" id="m-copy">Copiar</button><button class="m-act" id="m-wipe">Vaciar</button><button class="m-act" id="m-name">Nombre</button></div>'
+      + '<button class="m-act" id="m-copy">Copiar</button><button class="m-act" id="m-wipe">Vaciar</button><button class="m-act m-save" id="m-lib">Guardar</button></div>'
       + '<div class="m-tracks"><div class="m-labs">' + TRACKS.map(t => '<button class="m-lab" data-t="' + t.id + '" aria-pressed="false" style="--c:' + t.color + '"><i></i>' + t.code + '</button>').join('') + '</div>'
       + '<canvas id="m-cv" aria-hidden="true"></canvas>'
       + '<div class="m-side">' + TRACKS.map(t => '<div><button class="m-mute" data-t="' + t.id + '" aria-pressed="false" aria-label="Silenciar ' + t.name + '">M</button><button class="m-clr" data-t="' + t.id + '" aria-label="Borrar la pista de ' + t.name + '">×</button></div>').join('') + '</div></div>'
@@ -535,6 +535,15 @@
       + '<header><h2 id="m-pk-title"><small>Otro instrumento</small><span></span></h2><button class="btn" id="m-pk-done">Cerrar</button></header>'
       + '<p class="m-md-tip">Elige con qué instrumento pintar. Las notas que ya había siguen con el suyo y se ven en gris.</p>'
       + '<div class="m-pk-grid" id="m-pk-grid"></div>'
+      + '</section>'
+      + '<div class="m-ed-back" id="m-lib-back" hidden></div>'
+      + '<section class="sheet m-key m-lib" id="m-lib-sheet" role="dialog" aria-modal="true" aria-labelledby="m-lib-title" hidden>'
+      + '<header><h2 id="m-lib-title"><small>Mis melodías</small><span>Guardar</span></h2><button class="btn" id="m-lib-done">Cerrar</button></header>'
+      + '<p class="m-md-tip" id="m-lib-tip"></p>'
+      + '<div class="m-lib-row"><input class="m-nm-in" id="m-lib-in" type="text" maxlength="24" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="Nombre" aria-label="Nombre con el que se guarda"><button class="m-key-home" id="m-lib-ok">Guardar</button></div>'
+      + '<p class="m-ed-info" id="m-lib-info" aria-live="polite"></p>'
+      + '<button class="m-key-set" id="m-lib-name">Solo ponerle este nombre a la parte</button>'
+      + '<div class="m-lib-list" id="m-lib-list"></div>'
       + '</section>'
       + '<div class="m-ed-back" id="m-q-back" hidden></div>'
       + '<section class="sheet m-key m-q" id="m-q-sheet" role="dialog" aria-modal="true" aria-labelledby="m-q-title" hidden>'
@@ -593,7 +602,15 @@
     $('m-q-what').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; qWhat = b.dataset.w; renderQ(); });
     root.querySelectorAll('#m-md-list button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
     on('m-copy', copyPart); on('m-wipe', wipePart);
-    on('m-name', openName); on('m-nm-done', closeName); on('m-nm-back', closeName);
+    on('m-lib', openLib); on('m-lib-done', closeLib); on('m-lib-back', closeLib);
+    on('m-lib-ok', libSave);
+    $('m-lib-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); libSave(); } });
+    $('m-lib-list').addEventListener('click', e => {
+      const b = e.target.closest('button[data-i]');
+      if (!b) return;
+      if (b.dataset.a === 'load') libLoad(+b.dataset.i); else if (b.dataset.a === 'del') libDel(+b.dataset.i); else if (b.dataset.a === 'yes') libDel(+b.dataset.i, true); else { libAsk = -1; renderLib(); }
+    });
+    on('m-lib-name', () => { const n = cleanName($('m-lib-in').value); closeLib(); setName(n); }); on('m-nm-done', closeName); on('m-nm-back', closeName);
     on('m-nm-ok', () => setName($('m-nm-in').value)); on('m-nm-no', () => setName(''));
     $('m-nm-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setName($('m-nm-in').value); } });
     on('m-fx', openFx); on('m-fx-done', closeFx); on('m-fx-back', closeFx);
@@ -749,6 +766,79 @@
       : list.length + (list.length === 1 ? ' nota. Va' : ' notas. Van') + ' a ' + Math.round(ms) + ' ms de la rejilla de media.';
     $('m-q-half').disabled = $('m-q-full').disabled = none || ms < 0.5;
     $('m-q-undo').disabled = !qDone;
+  }
+  // ---------- Mis melodías: partes guardadas con nombre, para volver a cargarlas cuando quieras ----------
+  // Van aparte de lo demás (no cambian al abrir un tema guardado ni al vaciar), en este aparato.
+  const LIB_KEY = 'tumbao.melodias', LIB_MAX = 40;
+  let libAsk = -1, libNote = '';
+  function libRead() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LIB_KEY) || '[]');
+      return (Array.isArray(raw) ? raw : []).filter(x => x && typeof x.name === 'string' && x.part && Array.isArray(x.part.ev)).slice(0, LIB_MAX);
+    } catch (e) { return []; }
+  }
+  function libWrite(list) { try { localStorage.setItem(LIB_KEY, JSON.stringify(list)); return true; } catch (e) { return false; } }
+  const libSize = x => { const b = [1, 2, 4, 8].includes(x.part.bars) ? x.part.bars : 0; return (b ? b + (b === 1 ? ' compás' : ' compases') : (Math.round((x.part.len || 0) * 10) / 10 + ' s').replace('.', ',')) + ' · ' + x.part.ev.length + (x.part.ev.length === 1 ? ' nota' : ' notas'); };
+  const libTracks = x => TRACKS.filter(t => x.part.ev.some(e => e.t === t.id)).map(t => t.code).join(' ');
+  function renderLib() {
+    const list = libRead(), P = man.parts[man.part], has = P.ev.length > 0 && !!lenOf(P);
+    $('m-lib-tip').textContent = has ? 'Guarda la parte ' + PARTS[man.part] + ' entera (batería, acordes, bajo y melodía) con un nombre. Queda en este aparato y la puedes cargar en cualquier parte cuando quieras, aunque vacíes Manual o abras otro tema. Con nombre sale también en Hacer tema, en «De Manual».'
+      : 'La parte ' + PARTS[man.part] + ' está vacía: no hay nada que guardar. Abajo tienes lo que hayas guardado para cargarlo aquí.';
+    $('m-lib-ok').disabled = !has; $('m-lib-in').disabled = !has; $('m-lib-name').hidden = !has;
+    $('m-lib-info').textContent = libNote;
+    $('m-lib-list').innerHTML = list.length ? list.map((x, i) => '<div><p><b>' + cleanLib(x.name) + '</b><small>' + libSize(x) + ' · ' + libTracks(x) + ' · ' + x.bpm + ' bpm</small></p>'
+      + (libAsk === i ? '<button data-i="' + i + '" data-a="yes" class="del">Borrar</button><button data-i="' + i + '" data-a="no">No</button>'
+        : '<button data-i="' + i + '" data-a="load">Cargar en ' + PARTS[man.part] + '</button><button data-i="' + i + '" data-a="del" class="x" aria-label="Borrar ' + cleanLib(x.name) + '">×</button>') + '</div>').join('')
+      : '<p class="m-lib-none">Todavía no has guardado ninguna.</p>';
+  }
+  const cleanLib = n => (typeof n === 'string' ? n.replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '');
+  function openLib() {
+    if (free || (run && run.rec)) { say('Para de grabar antes de guardar.'); return; }
+    held.forEach((h, id) => padUp(id));
+    libAsk = -1; libNote = '';
+    const P = man.parts[man.part], used = libRead().map(x => x.name.toLowerCase());
+    let name = P.name || '';
+    if (!name) { let k = 1; while (used.includes('melodía ' + k)) k++; name = 'Melodía ' + k; }
+    $('m-lib-in').value = name;
+    $('m-lib-back').hidden = false; $('m-lib-sheet').hidden = false;
+    renderLib();
+  }
+  function closeLib() { $('m-lib-in').blur(); $('m-lib-back').hidden = true; $('m-lib-sheet').hidden = true; }
+  function libSave() {
+    const P = man.parts[man.part], name = cleanLib($('m-lib-in').value);
+    if (!P.ev.length || !lenOf(P)) return;
+    if (!name) { libNote = 'Escribe un nombre para guardarla.'; renderLib(); return; }
+    const list = libRead(), at = list.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+    if (at < 0 && list.length >= LIB_MAX) { libNote = 'Ya hay ' + LIB_MAX + ' guardadas. Borra alguna para guardar otra.'; renderLib(); return; }
+    const rec = { name, at: Date.now(), bpm: man.bpm, part: { bars: barsOf(P) || null, len: barsOf(P) ? null : P.len, name: P.name || '', ev: P.ev.map(e => { const c = Object.assign({}, pinEv(man, Object.assign({}, e))); delete c._skip; delete c._gl; return c; }) } };
+    if (at >= 0) list.splice(at, 1);
+    list.unshift(rec);
+    if (!libWrite(list)) { libNote = 'No se ha podido guardar: el almacenamiento del navegador está lleno o bloqueado.'; renderLib(); return; }
+    if (!P.name) { P.name = cleanName(name); save(); renderParts(); } // la parte se queda con ese nombre: así sale también en Hacer tema
+    libAsk = -1;
+    libNote = (at >= 0 ? '«' + name + '» actualizada' : '«' + name + '» guardada') + ': ' + libSize(rec) + '.';
+    renderLib();
+  }
+  function libLoad(i) {
+    const x = libRead()[i];
+    if (!x) return;
+    if (run) stopRun();
+    const M = sanitize({ parts: [x.part] }), src = M.parts[0]; // pasa por el mismo filtro que todo lo guardado
+    const raw = x.part.ev.map(cleanEv).filter(Boolean);
+    if (!raw.length) { libNote = 'Esa melodía no se puede leer.'; renderLib(); return; }
+    const had = man.parts[man.part].ev.length;
+    pushUndo(man.part);
+    man.parts[man.part] = { bars: src.bars, len: src.len, ev: raw.sort((a, b) => a.p - b.p), name: cleanName(x.part.name) || cleanName(x.name) };
+    loadSounds(); save(); closeLib(); renderAll(); draw();
+    say('«' + cleanLib(x.name) + '» cargada en la parte ' + PARTS[man.part] + (had ? '. «Deshacer» recupera lo que había.' : '.') + (x.bpm && x.bpm !== man.bpm && src.bars ? ' Se grabó a ' + x.bpm + ' bpm; aquí suena a ' + man.bpm + '.' : ''), 7000);
+  }
+  function libDel(i, sure) {
+    if (!sure) { libAsk = i; renderLib(); return; }
+    const list = libRead(), x = list[i];
+    if (!x) return;
+    list.splice(i, 1); libWrite(list);
+    libAsk = -1; libNote = '«' + cleanLib(x.name) + '» borrada.';
+    renderLib();
   }
   // ---------- Nombre de la parte ----------
   const partLabel = i => (man.parts[i].name ? PARTS[i] + ' · ' + man.parts[i].name : 'parte ' + PARTS[i]);
@@ -1584,5 +1674,5 @@
     const G = exportGrid([i]);
     return A.openManualGrid(Object.assign(G, { name: partLabel(i) + (reps > 1 ? ' × ' + reps : ''), reps: reps || 1, at: 'end', note: nxNote(G), names: [P.name || ''] }));
   }
-  window.TumbaoManual = { sanitize, init, enter, leave, tut, listParts, bring, build: '20261222-undo1' };
+  window.TumbaoManual = { sanitize, init, enter, leave, tut, listParts, bring, build: '20261222-guardar1' };
 })();
