@@ -597,5 +597,5 @@
     show({ name: 'list' });
   }
   function leave() { stopAll(); if (cleanup) { cleanup(); cleanup = null; } }
-  window.TumbaoLearn = { build: '20261222-pintar1', sanitize, init, enter, leave };
+  window.TumbaoLearn = { build: '20261222-undo1', sanitize, init, enter, leave };
 })();

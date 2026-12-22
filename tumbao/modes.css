@@ -39,6 +39,22 @@
 .m-part.named small { display: block; } .m-part.named b { font-size: 14px; }
 .m-nm-in { height: 52px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; padding: 0 14px; width: 100%; box-sizing: border-box; }
 .m-fx-tabs, .m-ed-snds { display: flex; gap: 6px; }
+.m-ed-back.m-top { z-index: 30; } .sheet.m-top { z-index: 31; }
+.m-ed-inst { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m-ed-inst > span { flex: none; font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); line-height: 1.15; }
+.m-ed-inst .m-ed-snds button { padding: 0 10px; font-size: 12px; }
+.m-ed header { gap: 6px; }
+.m-ed header h2 { overflow: hidden; } .m-ed header h2 span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-ed header .m-ed-undo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0 7px; line-height: 1; }
+.m-ed header .m-ed-undo span { font-size: 16px; line-height: 0.9; }
+.m-ed header .m-ed-undo small { font-size: 8px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.m-ed-inst .m-ed-snds { flex: 1; min-width: 0; }
+.m-ed-snds button.more { border-style: dashed; color: var(--muted); }
+.m-ed header .m-ed-play:disabled { opacity: 0.4; }
+.m-ed header .m-ed-play { padding: 0 9px; font-size: 13px; }
+.m-pk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.m-pk-grid button { min-height: 42px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 12.5px; padding: 2px 4px; }
+.m-pk-grid button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .m-fx-tabs button { flex: 1; min-width: 0; height: 40px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 12.5px; position: relative; }
 .m-fx-tabs button.has::after { content: ""; position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #FF5A2E; }
 .m-fx-tabs button[aria-pressed="true"], .m-ed-snds button[aria-pressed="true"], #m-ed-paint[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }

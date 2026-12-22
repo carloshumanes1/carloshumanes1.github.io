@@ -349,5 +349,5 @@
   function enter() { ctx = A.ensureCtx(); A.loadPalmas(); }
   function leave() { stop(); if (sg) songsIdle(); root.querySelectorAll('.palm-wave').forEach(x => x.remove()); }
   const state = () => (run && run.t0 ? { t0: run.t0, d: run.d, N: run.N, hits: Array.from(run.hits), now: ctx.currentTime } : null); // para las pruebas
-  window.TumbaoPalmas = { build: '20261222-pintar1', init, enter, leave, state };
+  window.TumbaoPalmas = { build: '20261222-undo1', init, enter, leave, state };
 })();

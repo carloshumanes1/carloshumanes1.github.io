@@ -520,8 +520,8 @@
       + '<button class="m-key-home" id="m-nm-ok">Guardar</button>'
       + '<button class="m-key-set" id="m-nm-no">Quitar el nombre</button>'
       + '</section>'
-      + '<div class="m-ed-back" id="m-fx-back" hidden></div>'
-      + '<section class="sheet m-key m-fxs" id="m-fx-sheet" role="dialog" aria-modal="true" aria-labelledby="m-fx-title" hidden>'
+      + '<div class="m-ed-back m-top" id="m-fx-back" hidden></div>'
+      + '<section class="sheet m-key m-fxs m-top" id="m-fx-sheet" role="dialog" aria-modal="true" aria-labelledby="m-fx-title" hidden>'
       + '<header><h2 id="m-fx-title"><small>Efectos</small><span></span></h2><button class="btn m-ed-play" id="m-fx-play"></button><button class="btn" id="m-fx-done">Cerrar</button></header>'
       + '<div class="m-fx-tabs" id="m-fx-tabs" role="group" aria-label="Pista">' + TRACKS.map(t => '<button data-t="' + t.id + '" aria-pressed="false">' + t.name + '</button>').join('') + '</div>'
       + '<label class="m-ed-row"><span>Filtro</span><input type="range" id="m-fx-cut" min="0" max="100" step="1"><b id="m-fx-cutv"></b></label>'
@@ -529,6 +529,12 @@
       + '<label class="m-ed-row"><span>Reverb</span><input type="range" id="m-fx-rev" min="0" max="100" step="1"><b id="m-fx-revv"></b></label>'
       + '<div class="m-q-two"><button id="m-fx-time"></button><button id="m-fx-off">Quitar efectos</button></div>'
       + '<p class="m-ed-info">Filtro: hacia la izquierda el sonido queda más apagado. Delay: repeticiones al tempo. Reverb: sala. Son de la pista entera, y los mismos que en Mezcla de Normal.</p>'
+      + '</section>'
+      + '<div class="m-ed-back m-top" id="m-pk-back" hidden></div>'
+      + '<section class="sheet m-key m-top" id="m-pk-sheet" role="dialog" aria-modal="true" aria-labelledby="m-pk-title" hidden>'
+      + '<header><h2 id="m-pk-title"><small>Otro instrumento</small><span></span></h2><button class="btn" id="m-pk-done">Cerrar</button></header>'
+      + '<p class="m-md-tip">Elige con qué instrumento pintar. Las notas que ya había siguen con el suyo y se ven en gris.</p>'
+      + '<div class="m-pk-grid" id="m-pk-grid"></div>'
       + '</section>'
       + '<div class="m-ed-back" id="m-q-back" hidden></div>'
       + '<section class="sheet m-key m-q" id="m-q-sheet" role="dialog" aria-modal="true" aria-labelledby="m-q-title" hidden>'
@@ -556,9 +562,9 @@
       + '</section>'
       + '<div class="m-ed-back" id="m-ed-back" hidden></div>'
       + '<section class="sheet m-ed" id="m-ed" role="dialog" aria-modal="true" aria-labelledby="m-ed-title" hidden>'
-      + '<header><h2 id="m-ed-title"><small>Editar notas</small><span></span></h2><button class="btn m-ed-play" id="m-ed-play"></button><button class="btn" id="m-ed-done">Cerrar</button></header>'
+      + '<header><h2 id="m-ed-title"><small>Editar notas</small><span></span></h2><button class="btn m-ed-play m-ed-undo" id="m-ed-undo" aria-label="Deshacer el último cambio"><span aria-hidden="true">↶</span><small>Deshacer</small></button><button class="btn m-ed-play" id="m-ed-play"></button><button class="btn" id="m-ed-done">Cerrar</button></header>'
+      + '<div class="m-ed-inst"><span id="m-ed-cap">Editas</span><div class="m-ed-snds" id="m-ed-snds" role="group" aria-label="Instrumento que se edita"></div></div>'
       + '<canvas id="m-ed-cv"></canvas>'
-      + '<div class="m-ed-snds" id="m-ed-snds" role="group" aria-label="Instrumento que se edita"></div>'
       + '<div class="m-ed-row"><button id="m-ed-paint" aria-pressed="false">✎ Pintar</button><button id="m-ed-prev" aria-label="Nota anterior">‹ Nota</button><button id="m-ed-next" aria-label="Nota siguiente">Nota ›</button><button id="m-ed-zout" aria-label="Alejar">Zoom −</button><button id="m-ed-zin" aria-label="Acercar">Zoom +</button></div>'
       + '<p class="m-ed-info" id="m-ed-info" aria-live="polite"></p>'
       + '<div id="m-ed-ctl">'
@@ -780,7 +786,7 @@
     $('m-fx-back').hidden = false; $('m-fx-sheet').hidden = false;
     renderFx();
   }
-  function closeFx() { $('m-fx-back').hidden = true; $('m-fx-sheet').hidden = true; }
+  function closeFx() { $('m-fx-back').hidden = true; $('m-fx-sheet').hidden = true; if (ed) edRender(); }
   function openQ() {
     if (free || (run && run.rec)) { say('Para de grabar antes de cuantizar.'); return; }
     held.forEach((h, id) => padUp(id));
@@ -1054,8 +1060,21 @@
     const span = 1 / ed.zoom;
     if (e.p < ed.x + span * 0.06 || e.p > ed.x + span * 0.9) { ed.x = e.p - span * 0.4; edClampX(); }
   }
-  function edTouch() { if (!ed.dirty) { pushUndo(ed.part); ed.dirty = true; } } // un solo «Deshacer» quita todo lo retocado aquí
+  function edTouch() { // antes de cada cambio: fuera del editor, un solo «Deshacer» lo quita todo; dentro, se deshace paso a paso
+    if (!ed.dirty) { pushUndo(ed.part); ed.dirty = true; }
+    if (!ed.step) { const P = edPart(); ed.hist.push({ bars: P.bars, len: P.len, ev: P.ev.map(e => Object.assign({}, e)) }); if (ed.hist.length > 40) ed.hist.shift(); ed.step = true; }
+  }
+  function edUndo() {
+    if (!ed) return;
+    const u = ed.hist.pop();
+    if (!u) { $('m-ed-info').textContent = 'No hay nada que deshacer aquí.'; return; }
+    const P = edPart();
+    P.ev = u.ev; P.bars = u.bars; P.len = u.len;
+    ed.sel = null; ed.step = false; ed.drag = null;
+    reindex(); save(); edRender(); draw(); renderOpts();
+  }
   function edCommit() {
+    ed.step = false; // el siguiente cambio es otro paso
     edPart().ev.sort((a, b) => a.p - b.p);
     reindex(); save(); edRender(); draw();
   }
@@ -1077,11 +1096,13 @@
   function edRender() {
     if (!ed) return;
     const T = TRACKS.find(t => t.id === ed.t), list = edList(), e = ed.sel, drum = ed.t === 'd';
-    $('m-ed-title').firstChild.textContent = 'Editar notas · parte ' + PARTS[ed.part]; $('m-ed-title').lastChild.textContent = T.name;
+    $('m-ed-title').firstChild.textContent = 'Parte ' + PARTS[ed.part]; $('m-ed-title').lastChild.textContent = T.name;
+    $('m-ed-undo').disabled = !ed.hist.length;
     $('m-ed-play').textContent = run ? '■ Parar' : '▶ Tocar';
     $('m-ed-ctl').setAttribute('aria-disabled', e ? 'false' : 'true');
     const ids = edSounds(), others = edAll().length - list.length;
-    $('m-ed-snds').innerHTML = ids.map(id => { const n = edAll().filter(x => edSnd(x) === id).length; return '<button data-s="' + id + '" aria-pressed="' + (id === ed.snd ? 'true' : 'false') + '">' + sndName(ed.t, id) + (n ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('');
+    $('m-ed-snds').innerHTML = ids.map(id => { const n = edAll().filter(x => edSnd(x) === id).length; return '<button data-s="' + id + '" aria-pressed="' + (id === ed.snd ? 'true' : 'false') + '">' + sndName(ed.t, id) + (n ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('')
+      + '<button class="more" data-more="1">＋ Otro</button><button class="more" data-fx="1">Efectos</button>';
     $('m-ed-paint').setAttribute('aria-pressed', ed.paint ? 'true' : 'false');
     const grey = others ? ' En gris, ' + (others === 1 ? 'la nota' : 'las ' + others + ' notas') + ' de los otros instrumentos: toca su nombre arriba para editarlas.' : '';
     $('m-ed-info').textContent = e ? 'Nota ' + (list.indexOf(e) + 1) + ' de ' + list.length + ' · ' + edName(e) + ' · ' + edWhere(e) + '. Arrástrala para moverla.'
@@ -1195,6 +1216,18 @@
     }
     edTouch(); P.ev.push(e); ed.sel = e; edCommit(); renderOpts(); edHear(e);
   }
+  function openPk() { // todos los instrumentos de este tipo de pista
+    const list = ed.t === 'd' ? A.KIT_ORDER : ed.t === 'b' ? A.BASS_ORDER : ed.t === 'c' ? A.INST_ORDER : A.MEL_ORDER;
+    $('m-pk-title').lastChild.textContent = TRACKS.find(t => t.id === ed.t).name;
+    $('m-pk-grid').innerHTML = list.map(id => '<button data-s="' + id + '" aria-pressed="' + (id === ed.snd ? 'true' : 'false') + '">' + sndName(ed.t, id) + '</button>').join('');
+    $('m-pk-back').hidden = false; $('m-pk-sheet').hidden = false;
+  }
+  function closePk() { $('m-pk-back').hidden = true; $('m-pk-sheet').hidden = true; }
+  function edHearSound() { // una nota de muestra del instrumento elegido
+    const K = edKM() || { key: man.key, mode: man.mode };
+    const e = ed.t === 'd' ? { t: 'd', p: 0, d: 0, n: 'kick', kit: ed.snd } : pinEv(man, { t: ed.t, p: 0, d: 0.1, n: 0, o: ed.t === 'b' ? man.octB : man.octM, a: false, k: K.key, md: K.mode, s: ed.snd });
+    setTimeout(() => edHear(e), 250); // deja un momento para que cargue el sonido
+  }
   function edPickSound(id) {
     if (!ed || id === ed.snd) return;
     ed.snd = id; ed.sel = edList()[0] || null;
@@ -1210,7 +1243,7 @@
     const P = man.parts[part], bars = barsOf(P);
     if (!list.length && !lenOf(P)) { say('Para pintar notas en una parte vacía, elige antes un bucle de 1, 2, 4 u 8 compases (o graba algo).'); return; }
     held.forEach((h, id) => padUp(id));
-    ed = { t, part, sel: null, snd: t === 'd' ? man.kit : trackSound(man, t), paint: !list.length, zoom: Math.max(1, Math.min(8, bars ? bars : Math.round(lenOf(P) / 3))), x: 0, dirty: false, drag: null };
+    ed = { t, part, sel: null, snd: t === 'd' ? man.kit : trackSound(man, t), paint: !list.length, hist: [], step: false, zoom: Math.max(1, Math.min(8, bars ? bars : Math.round(lenOf(P) / 3))), x: 0, dirty: false, drag: null };
     if (list.length) {
       ed.sel = list.reduce((a, e) => (Math.abs(e.p - p) < Math.abs(a.p - p) ? e : a), list[0]); // empieza por la nota que tocaste, y por su instrumento
       ed.snd = edSnd(ed.sel);
@@ -1277,12 +1310,20 @@
     const near = k => () => { const l = edList(); if (!l.length) return; const i = l.indexOf(ed.sel); pick(l[i < 0 ? (k > 0 ? 0 : l.length - 1) : (i + k + l.length) % l.length], true); };
     on('m-ed-prev', near(-1)); on('m-ed-next', near(1));
     on('m-ed-paint', () => { ed.paint = !ed.paint; if (ed.paint) ed.sel = null; edRender(); });
-    $('m-ed-snds').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) edPickSound(b.dataset.s); });
+    $('m-ed-snds').addEventListener('click', e => {
+      const b = e.target.closest('[data-s]');
+      if (b) { edPickSound(b.dataset.s); return; }
+      if (e.target.closest('[data-more]')) openPk();
+      else if (e.target.closest('[data-fx]')) { openFx(); fxT = ed.t; renderFx(); }
+    });
+    on('m-ed-undo', edUndo);
+    on('m-pk-done', closePk); on('m-pk-back', closePk);
+    $('m-pk-grid').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; closePk(); ed.paint = true; if (b.dataset.s === ed.snd) edRender(); else { edPickSound(b.dataset.s); ed.paint = true; ed.sel = null; edRender(); } edHearSound(); });
     const zoom = k => () => { const mid = ed.sel ? ed.sel.p : ed.x + 0.5 / ed.zoom; ed.zoom = Math.min(16, Math.max(1, ed.zoom * k)); ed.x = mid - 0.5 / ed.zoom; edClampX(); edPaint(); };
     on('m-ed-zout', zoom(0.5)); on('m-ed-zin', zoom(2));
     const vol = $('m-ed-vol');
     vol.addEventListener('input', withSel(e => { edTouch(); const v = Math.min(VOL_MAX, Math.max(VOL_MIN, vol.value / 100)); if (v === 1) delete e.v; else e.v = v; $('m-ed-volv').textContent = Math.round(v * 100) + ' %'; edPaint(); }));
-    vol.addEventListener('change', withSel(e => { save(); draw(); edHear(e); }));
+    vol.addEventListener('change', withSel(e => { ed.step = false; save(); draw(); edHear(e); }));
     root.querySelectorAll('#m-ed [data-mv]').forEach(b => b.addEventListener('click', withSel(e => { edTouch(); e.p = Math.min(0.9995, Math.max(0, e.p + Math.sign(+b.dataset.mv) * edStep(+b.dataset.mv))); edShow(e); edCommit(); if (Math.abs(+b.dataset.mv) === 2) edHear(e); })));
     on('m-ed-snap', withSel(e => { // a la semicorchea más cercana
       const n = barsOf(edPart()) * 16; if (!n) return;
@@ -1543,5 +1584,5 @@
     const G = exportGrid([i]);
     return A.openManualGrid(Object.assign(G, { name: partLabel(i) + (reps > 1 ? ' × ' + reps : ''), reps: reps || 1, at: 'end', note: nxNote(G), names: [P.name || ''] }));
   }
-  window.TumbaoManual = { sanitize, init, enter, leave, tut, listParts, bring, build: '20261222-pintar1' };
+  window.TumbaoManual = { sanitize, init, enter, leave, tut, listParts, bring, build: '20261222-undo1' };
 })();

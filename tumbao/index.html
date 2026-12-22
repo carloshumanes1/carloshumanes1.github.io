@@ -140,7 +140,12 @@ a { color: inherit; }
 small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); line-height: 1.1; }
 
 /* Transporte */
-.transport { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 8px; }
+.transport { display: grid; grid-template-columns: 1.35fr 1fr 0.9fr 0.9fr 1fr; gap: 6px; }
+.transport .btn { padding-left: 4px; padding-right: 4px; min-width: 0; }
+#undo { flex-direction: column; gap: 0; line-height: 1; }
+#undo span { font-size: 18px; line-height: 0.9; }
+#undo small { font-size: 8.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+#undo[aria-disabled="true"] { opacity: 0.45; }
 .btn, .opt {
   height: 46px;
   border-radius: 12px;
@@ -458,7 +463,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .brush .num { font-weight: 700; font-size: 11px; height: 26px; padding: 0 9px; border-radius: 9px; background: var(--c); color: #14172B; white-space: nowrap; }
 .opts.five .opt span { font-size: 12.5px; padding: 0 2px; }
 .opts.six { grid-template-columns: repeat(6, 1fr); gap: 4px; }
-.tema-more { gap: 5px; }
+.opts.tema-more { gap: 5px; grid-template-columns: repeat(4, 1fr); }
 .opts.tema-more .opt { height: 40px; min-height: 0; flex-direction: column; gap: 1px; padding: 0 4px; }
 #tema-exp { border-color: #C6F032; }
 #voz-exp, #bar-edit { height: 46px; flex: none; }
@@ -645,6 +650,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     <button class="btn" id="play"><span class="ico" aria-hidden="true"></span><span id="play-txt">Tocar</span></button>
     <button class="btn" id="rec" aria-pressed="false"><span class="dot" aria-hidden="true"></span>Grabar</button>
     <button class="btn" id="clear">Borrar</button>
+    <button class="btn" id="undo" aria-disabled="true" aria-label="Deshacer el último cambio"><span aria-hidden="true">↶</span><small>Deshacer</small></button>
     <button class="btn" id="go-tema" aria-pressed="false" aria-controls="panel-tema"><small>Hacer</small><b>Tema</b></button>
   </div>
 
@@ -737,6 +743,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <button class="opt" id="tema-back" aria-disabled="true"><small class="cap">Deshacer</small><span>‹ Atrás</span></button>
       <button class="opt" id="tema-comb"><small class="cap">Dos en uno</small><span>Combinar</span></button>
       <button class="opt" id="tema-exp"><small class="cap">Audio</small><span>Exportar</span></button>
+      <button class="opt" id="tema-zoom" aria-label="Cambiar el zoom del arreglo"><small class="cap">Zoom</small><span>Cerca</span></button>
     </div>
     <div class="tema">
       <div class="tema-labs" id="tema-labs">
@@ -1485,7 +1492,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     { id: 'a', code: 'ÁCD', name: 'ácido', type: 'a', color: ACID_COLOR },
   ];
   const LANE_C = TLANES.find(L => L.id === 'c');
-  const TCW = 24, TLH = 30, TGAP = 2; // ancho de compás y alto de pista en el arreglo
+  const TZ = [24, 14, 8], TZ_NAME = ['Cerca', 'Medio', 'Lejos']; // zoom del arreglo: ancho de un compás
+  let TCW = 24; // el de ahora
+  const TLH = 30, TGAP = 2; // alto de pista en el arreglo
   const BPM_MIN = 50, BPM_MAX = 200;
   const MAX_BARS = 256, BARW = 16; // canción: compases máximos y ancho de un compás en la línea de tiempo
   const QUANT = ['No', '1/16', '1/8'];
@@ -1637,7 +1646,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       tema: emptyTema(),
       bank: emptyBank().bank, slot: emptyBank().slot, pnames: emptyNames(),
       mix: { drums: 0.9, chords: 0.75, bass: 0.85, acid: 0.8, mel: 0.8, voz: 0.9, can: 0.8, vinyl: 0.35, vinylOn: false },
-      fx: defaultFx(),
+      fx: defaultFx(), tz: 0,
     };
   }
   const clamp01 = (n, d) => (typeof n === 'number' && n >= 0 && n <= 1 ? n : d);
@@ -1659,6 +1668,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     s.mutes = {};
     if (raw.mutes && typeof raw.mutes === 'object') for (const slot of SLOTS) if (raw.mutes[slot] || raw.mutes[alias[slot]]) s.mutes[slot] = true;
     if (raw.v !== 2) { s.kit = 'synth'; s.preset = null; return s; }
+    s.tz = [0, 1, 2].includes(raw.tz) ? raw.tz : 0; // zoom del arreglo
     s.tab = ['tema', 'live', 'drums', 'chords', 'bass', 'mel', 'acid', 'mix'].includes(raw.tab) ? raw.tab : 'drums';
     s.tema = sanitizeTema(raw.tema);
     Object.assign(s, sanitizeBank(raw));
@@ -3976,7 +3986,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       el.setAttribute('aria-label', (so.mute[k] ? 'Activar' : 'Silenciar') + ' la pista de ' + name);
     }
     $('song-cursor').style.left = so.cursor * BARW + 'px';
+    TCW = TZ[state.tz];
     $('tema-cursor').style.left = so.cursor * TCW + 'px';
+    $('tema-zoom').lastElementChild.textContent = TZ_NAME[state.tz];
     renderVoz(); renderCan();
     $('tool-acid').setAttribute('aria-pressed', temaXY ? 'true' : 'false');
     $('tema-xy').hidden = !temaXY; $('brush').hidden = temaXY;
@@ -4018,9 +4030,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       onTap();
     });
   }
-  const temaBars = () => Math.min(MAX_BARS, Math.max(32, playEndBar() + 16, state.song.cursor + 8, songPlayBar + 8));
+  const temaBars = () => Math.min(MAX_BARS, Math.max(TCW < 12 ? 96 : TCW < 20 ? 56 : 32, playEndBar() + 16, state.song.cursor + 8, songPlayBar + 8)); // de lejos se ven más compases
   const letter = i => (i < 26 ? String.fromCharCode(65 + i) : '+');
   function drawTema() {
+    TCW = TZ[state.tz];
     const bars = temaBars(), w = bars * TCW, liveY = TLANES.length * (TLH + TGAP), vozY = liveY + 16, nvz = state.vozs.length, vzh = nvz > 1 ? nvz * 9 + 3 : 14, h = vozY + vzh; // con varias voces, una franja por voz
     const dpr = Math.min(3, window.devicePixelRatio || 1, 8192 / w);
     const cv = $('tema-canvas'), rl = $('tema-ruler');
@@ -4051,6 +4064,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       r.restore();
     }
     for (let b = 0; b < bars; b++) {
+      if (TCW < 12 ? b % 8 : TCW < 20 ? b % 4 : 0) continue; // de lejos, un número cada 4 u 8 compases
       r.font = (b % 4 === 0 ? '700 ' : '500 ') + '9.5px sans-serif';
       r.fillStyle = b % 4 === 0 ? cInk : cMuted;
       r.fillText(String(b + 1), b * TCW + 2, ry + 8);
@@ -4085,12 +4099,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
           const nm = ov.deg === null ? '—' : chordInfo(ov.deg, Object.assign({}, x.cfg, { color: 0 })).name.replace('dim', '°');
           g.fillStyle = '#14172B'; g.fillRect(b * TCW + 1, y + 1, TCW - 3, TLH - 2);
           g.fillStyle = L.color; g.font = '700 9.5px sans-serif'; g.textAlign = 'center';
-          g.fillText(nm, b * TCW + TCW / 2 - 0.5, y + TLH / 2 + 1);
+          if (TCW >= 20) g.fillText(nm, b * TCW + TCW / 2 - 0.5, y + TLH / 2 + 1);
           g.font = '700 11px sans-serif'; g.textAlign = 'left';
           continue;
         }
-        if (b === 0 || lane[b - 1] !== v) { g.fillStyle = '#14172B'; g.fillText(clipLabel(L.type, v), b * TCW + 5, y + TLH / 2 + 1); }
-        if (ov) { g.fillStyle = '#14172B'; g.beginPath(); g.moveTo(b * TCW + TCW - 10, y); g.lineTo(b * TCW + TCW - 1, y); g.lineTo(b * TCW + TCW - 1, y + 9); g.fill(); }
+        if ((b === 0 || lane[b - 1] !== v) && (TCW >= 20 || lane[b + 1] === v)) { g.fillStyle = '#14172B'; g.fillText(clipLabel(L.type, v), b * TCW + (TCW >= 20 ? 5 : 2), y + TLH / 2 + 1); } // de lejos, el número solo si el patrón dura más de un compás
+        if (ov) { const k = Math.min(9, TCW - 3); g.fillStyle = '#14172B'; g.beginPath(); g.moveTo(b * TCW + TCW - 1 - k, y); g.lineTo(b * TCW + TCW - 1, y); g.lineTo(b * TCW + TCW - 1, y + k); g.fill(); }
       }
     });
     g.globalAlpha = 1;
@@ -4314,6 +4328,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     const b = $('tema-back');
     b.setAttribute('aria-disabled', hist.length ? 'false' : 'true');
     b.firstElementChild.textContent = hist.length ? 'Deshacer · ' + hist.length : 'Deshacer';
+    $('undo').setAttribute('aria-disabled', hist.length ? 'false' : 'true');
   }
   function histSettle() { // los cambios ya han parado: lo de antes pasa a ser un paso al que se puede volver
     clearTimeout(histTimer); histTimer = 0;
@@ -6429,6 +6444,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     $('tema-pos').addEventListener('click', () => setCursor(0));
     for (const k of ['paint', 'erase', 'copy']) $('tool-' + k).addEventListener('click', () => setTool(k));
     $('tema-back').addEventListener('click', goBack);
+    $('undo').addEventListener('click', goBack);
+    $('tema-zoom').addEventListener('click', () => { state.tz = (state.tz + 1) % TZ.length; renderAll(); save(); const sc = $('tema-scroll'); sc.scrollLeft = Math.max(0, state.song.cursor * TZ[state.tz] - sc.clientWidth * 0.3); });
     $('tema-comb').addEventListener('click', () => { comb.a = state.slot.d; comb.b = -1; renderComb(); openSheet('comb'); });
     $('comb-done').addEventListener('click', closeSheet);
     $('comb-hear').addEventListener('click', hearComb);
@@ -6769,7 +6786,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   // Cada archivo de la app lleva la misma marca de versión. Si el navegador mezcla archivos de dos versiones (caché), se piden todos de nuevo y se recarga una vez.
-  const BUILD = '20261222-pintar1';
+  const BUILD = '20261222-undo1';
   const modOk = k => { const M = MODES[k] && MODES[k](); return !!M && !M.broken; };
   function hardReload() {
     const files = [location.href.split('#')[0], 'manual.js', 'learn.js', 'palmas.js', 'pads.js', 'tutorial.js', 'songscan.js', 'autotune.js', 'ownsound.js', 'modes.css'];
