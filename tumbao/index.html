@@ -441,6 +441,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 .fill-seq b { min-width: 26px; height: 26px; padding: 0 4px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--c); color: #14172B; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .fill-seq b.rest { background: var(--cell); color: var(--muted); }
 .sheet .chips { margin: 0 -14px; padding: 0 14px; }
+.brush .manp { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.brush .manp button { height: 30px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--line); background: transparent; color: var(--ink); font-weight: 700; font-size: 12px; white-space: nowrap; }
+.brush .manp button b { display: inline; font-family: var(--font-display); font-weight: 400; font-size: 14px; margin-right: 3px; }
+.brush .manp button b::before { content: none; }
+.brush .manp button small { font-weight: 400; color: var(--muted); font-size: 10.5px; }
+.pat-tip { margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+#pat-list { display: flex; flex-direction: column; gap: 6px; }
+#pat-list div { display: grid; grid-template-columns: 42px 1fr 96px; gap: 8px; align-items: center; }
+#pat-list .pn { height: 42px; border-radius: 11px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 16px; }
+#pat-list .pn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+#pat-list .free .pn { border-style: dashed; color: var(--muted); }
+#pat-list input { height: 42px; min-width: 0; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; padding: 0 10px; }
+#pat-list input:disabled { opacity: 0.45; }
+#pat-list small { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
 .brush .num { font-weight: 700; font-size: 11px; height: 26px; padding: 0 9px; border-radius: 9px; background: var(--c); color: #14172B; white-space: nowrap; }
 .opts.five .opt span { font-size: 12.5px; padding: 0 2px; }
 .opts.six { grid-template-columns: repeat(6, 1fr); gap: 4px; }
@@ -600,6 +614,12 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 
 /* Mezcla */
 .mix { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.fx { display: flex; flex-direction: column; gap: 4px; flex: none; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 14px; }
+.fx h2 { margin: 0 0 2px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.fx .opts.five .opt { height: 38px; min-height: 0; }
+.fx .opts.five .opt i { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #FF5A2E; }
+.fx .opts.five .opt { position: relative; }
+.fx .opts.two .opt { height: 44px; min-height: 0; }
 .fader { display: grid; grid-template-columns: 76px 1fr 34px; align-items: center; gap: 10px; height: 44px; }
 .fader label { font-weight: 700; font-size: 13px; }
 .fader output { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
@@ -833,6 +853,17 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       <div class="fader"><label for="mix-voz">Voz</label><input type="range" id="mix-voz" min="0" max="100" step="1"><output id="mix-voz-out" for="mix-voz"></output></div>
       <div class="fader"><label for="mix-vinyl">Vinilo</label><input type="range" id="mix-vinyl" min="0" max="100" step="1"><output id="mix-vinyl-out" for="mix-vinyl"></output></div>
     </div>
+    <div class="fx" id="fx-box">
+      <h2>Efectos de pista</h2>
+      <div class="opts five" id="fx-tabs" role="group" aria-label="Pista a la que se le cambian los efectos"></div>
+      <div class="fader"><label for="fx-cut">Filtro</label><input type="range" id="fx-cut" min="0" max="100" step="1"><output id="fx-cut-out" for="fx-cut"></output></div>
+      <div class="fader"><label for="fx-del">Delay</label><input type="range" id="fx-del" min="0" max="100" step="1"><output id="fx-del-out" for="fx-del"></output></div>
+      <div class="fader"><label for="fx-rev">Reverb</label><input type="range" id="fx-rev" min="0" max="100" step="1"><output id="fx-rev-out" for="fx-rev"></output></div>
+      <div class="opts two">
+        <button class="opt" id="fx-time"><small class="cap">El delay repite cada</small><span></span></button>
+        <button class="opt" id="fx-off"><small class="cap">Esta pista</small><span>Sin efectos</span></button>
+      </div>
+    </div>
     <div class="opts">
       <button class="opt" id="swing"><small class="cap">Swing</small><span id="swing-val">Suave</span></button>
       <button class="opt" id="vinyl-on" aria-pressed="false"><small class="cap">Ruido de vinilo</small><span>Suena</span></button>
@@ -855,6 +886,14 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
 </div>
 
 <div class="sheet-back" id="bar-back" hidden></div>
+<section class="sheet" id="pat-sheet" role="dialog" aria-modal="true" aria-labelledby="pat-title" hidden>
+  <header>
+    <h2 id="pat-title"><small>Pincel</small><span></span></h2>
+    <button class="btn" id="pat-done">Listo</button>
+  </header>
+  <p class="pat-tip">Toca un número para pintar con ese patrón y escribe al lado su nombre. Uno vacío empieza como copia del que tengas puesto.</p>
+  <div id="pat-list"></div>
+</section>
 <section class="sheet" id="bar-sheet" role="dialog" aria-modal="true" aria-labelledby="bar-title" hidden>
   <header>
     <h2 id="bar-title"></h2>
@@ -1523,6 +1562,8 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   const cleanLayers = a => (Array.isArray(a) ? a.slice(0, 8) : []).filter(x => x && typeof x === 'object' && KITS[x.kit])
     .map(x => ({ kit: x.kit, pattern: boolRows(x.pattern, SLOTS), mutes: Object.fromEntries(SLOTS.filter(k => x.mutes && x.mutes[k]).map(k => [k, true])) }));
   const emptyBank = () => ({ bank: Object.fromEntries(TYPES.map(t => [t, new Array(NSLOTS).fill(null)])), slot: Object.fromEntries(TYPES.map(t => [t, 0])) });
+  const emptyNames = () => Object.fromEntries(TYPES.map(t => [t, new Array(NSLOTS).fill('')])); // el nombre que le pongas a cada patrón numerado
+  const cleanPName = n => (typeof n === 'string' ? n.replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) : '');
   function sanitizeBank(raw) { // los patrones numerados: ocho por pestaña
     const out = emptyBank();
     if (!raw || !raw.bank || typeof raw.bank !== 'object') return out;
@@ -1541,6 +1582,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     }
     return out;
   }
+  const FX_KEYS = ['drums', 'chords', 'bass', 'mel', 'acid'], FX_NAME = { drums: 'Batería', chords: 'Acordes', bass: 'Bajo', mel: 'Melodía', acid: 'Ácido' };
+  const FX_TIMES = [{ name: 'Corchea', steps: 2 }, { name: 'Con puntillo', steps: 3 }, { name: 'Negra', steps: 4 }]; // cada cuánto repite el delay, al tempo
+  const defaultFx = () => Object.assign(Object.fromEntries(FX_KEYS.map(k => [k, { cut: 1, del: 0, rev: 0 }])), { time: 1 });
   const emptyTema = () => ({ clips: { d: [], c: [], b: [], m: [], a: [] }, lanes: Object.fromEntries(TLANES.map(L => [L.id, []])), ov: Object.fromEntries(TLANES.map(L => [L.id, {}])), mute: {}, sec: [], kb: {} }); // kb: el tono que se queda cada compás ya hecho cuando el tema cambia de tono
   function sanitizeTema(t) {
     const out = emptyTema();
@@ -1591,8 +1635,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       // Canción: eventos grabados en Directo. p y d van en semicorcheas desde el compás 1
       song: { ev: [], mute: {}, quant: 1, metro: true, cursor: 0, auto: [] },
       tema: emptyTema(),
-      bank: emptyBank().bank, slot: emptyBank().slot,
+      bank: emptyBank().bank, slot: emptyBank().slot, pnames: emptyNames(),
       mix: { drums: 0.9, chords: 0.75, bass: 0.85, acid: 0.8, mel: 0.8, voz: 0.9, can: 0.8, vinyl: 0.35, vinylOn: false },
+      fx: defaultFx(),
     };
   }
   const clamp01 = (n, d) => (typeof n === 'number' && n >= 0 && n <= 1 ? n : d);
@@ -1617,6 +1662,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     s.tab = ['tema', 'live', 'drums', 'chords', 'bass', 'mel', 'acid', 'mix'].includes(raw.tab) ? raw.tab : 'drums';
     s.tema = sanitizeTema(raw.tema);
     Object.assign(s, sanitizeBank(raw));
+    if (raw.pnames && typeof raw.pnames === 'object') for (const t of TYPES) if (Array.isArray(raw.pnames[t])) s.pnames[t] = s.pnames[t].map((_, i) => cleanPName(raw.pnames[t][i]));
     if (raw.live && typeof raw.live === 'object') s.live = { latch: raw.live.latch !== false, withBass: raw.live.withBass !== false, all: !!raw.live.all, glide: !!raw.live.glide };
     s.glide = sanitizeGlide(raw.glide);
     s.vozs = sanitizeVozs(raw);
@@ -1669,6 +1715,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (raw.on) s.on = { chords: raw.on.chords !== false, bass: raw.on.bass !== false, acid: raw.on.acid !== false, mel: raw.on.mel !== false };
     s.acid = sanitizeAcid(raw.acid);
     s.mel = sanitizeMel(raw.mel);
+    if (raw.fx && typeof raw.fx === 'object') { // efectos de cada pista: filtro, delay y reverb
+      for (const k of FX_KEYS) { const f = raw.fx[k] || {}; s.fx[k] = { cut: clamp01(f.cut, 1), del: clamp01(f.del, 0), rev: clamp01(f.rev, 0) }; }
+      s.fx.time = [0, 1, 2].includes(raw.fx.time) ? raw.fx.time : 1;
+    }
     if (raw.mix) s.mix = { drums: clamp01(raw.mix.drums, d.mix.drums), chords: clamp01(raw.mix.chords, d.mix.chords), bass: clamp01(raw.mix.bass, d.mix.bass), acid: clamp01(raw.mix.acid, d.mix.acid), mel: clamp01(raw.mix.mel, d.mix.mel), can: clamp01(raw.mix.can, d.mix.can), voz: clamp01(raw.mix.voz, d.mix.voz), vinyl: clamp01(raw.mix.vinyl, d.mix.vinyl), vinylOn: !!raw.mix.vinylOn };
     return s;
   }
@@ -1775,7 +1825,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     synthBus = ctx.createGain();
     synthBus.gain.value = 0.65;
     drumBus = ctx.createGain(); chordBus = ctx.createGain(); bassBus = ctx.createGain(); vinylBus = ctx.createGain(); acidBus = ctx.createGain(); vozBus = ctx.createGain(); melBus = ctx.createGain(); canBus = ctx.createGain();
-    [drumBus, chordBus, bassBus, vinylBus, acidBus, vozBus, melBus, canBus].forEach(b => b.connect(master));
+    [vinylBus, vozBus, canBus].forEach(b => b.connect(master));
+    // Efectos por pista: cada una pasa por su filtro y manda lo que se le pida a un delay y a una reverb comunes
+    fxDel = ctx.createDelay(2); fxDel.delayTime.value = 0.3;
+    const fb = ctx.createGain(), tone = ctx.createBiquadFilter(), delOut = ctx.createGain(), revOut = ctx.createGain();
+    fb.gain.value = 0.42; tone.type = 'lowpass'; tone.frequency.value = 3600; delOut.gain.value = 0.9; revOut.gain.value = 0.85;
+    fxDel.connect(tone).connect(fb).connect(fxDel); fxDel.connect(delOut).connect(master);
+    const fxRev = ctx.createConvolver(); fxRev.buffer = revImpulse(2.4); fxRev.connect(revOut).connect(master);
+    fxN = {};
+    for (const [k, bus] of [['drums', drumBus], ['chords', chordBus], ['bass', bassBus], ['mel', melBus], ['acid', acidBus]]) {
+      const f = ctx.createBiquadFilter(), ds = ctx.createGain(), rs = ctx.createGain();
+      f.type = 'lowpass'; f.frequency.value = 20000; f.Q.value = 0.9; ds.gain.value = 0; rs.gain.value = 0;
+      bus.connect(f); f.connect(master); f.connect(ds).connect(fxDel); f.connect(rs).connect(fxRev);
+      fxN[k] = { f, ds, rs };
+    }
     synthBus.connect(drumBus);
     vfx = {}; vrevs = {};
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -1791,8 +1854,23 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (state) applyMix();
     return ctx;
   }
+  let fxDel = null, fxN = null, fxBpm = 0;
+  const fxHz = cut => (cut >= 0.995 ? 20000 : 110 * Math.pow(2, cut * 7.3)); // de 110 Hz a todo abierto
+  function applyFx(bpm) { // bpm: el tempo de quien suena (Manual lleva el suyo)
+    if (bpm) fxBpm = bpm;
+    if (!ctx || !fxN) return;
+    const t = ctx.currentTime, F = state.fx, live = uiMode === 'normal' || uiMode === 'manual', dry = { cut: 1, del: 0, rev: 0 }; // en Aprender, Palmas y Pads todo suena limpio
+    for (const k of FX_KEYS) {
+      const n = fxN[k], x = live ? F[k] : dry;
+      n.f.frequency.setTargetAtTime(fxHz(x.cut), t, 0.03);
+      n.ds.gain.setTargetAtTime(x.del * x.del * 0.9, t, 0.03);
+      n.rs.gain.setTargetAtTime(x.rev * x.rev * 1.1, t, 0.03);
+    }
+    fxDel.delayTime.setTargetAtTime(clampN(FX_TIMES[F.time].steps * 60 / (fxBpm || state.bpm) / 4, 0.04, 1.9), t, 0.05);
+  }
   function applyMix() {
     if (!ctx) return;
+    applyFx();
     drumBus.gain.value = state.mix.drums;
     chordBus.gain.value = state.mix.chords;
     bassBus.gain.value = state.mix.bass;
@@ -3244,6 +3322,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function start() {
     if (playing || !ctx) return;
     stopBarLoop();
+    applyFx(state.bpm);
     playing = true; ending = false;
     engine = songTab(state.tab) || (state.rec && state.tab === 'chords') ? 'song' : 'loop'; // grabar acordes a mano va sobre la canción, no sobre la rueda
     nextStep = 0;
@@ -4105,13 +4184,26 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     setHint(had ? 'Patrón ' + (n + 1) + ' de ' + TYPE_NAME[type] + '.' : 'Patrón ' + (n + 1) + ' nuevo: empieza como copia del ' + (cur + 1) + '. Cámbialo a tu gusto.');
   }
   const TYPE_TAB = { d: 'drums', c: 'chords', b: 'bass', m: 'mel', a: 'acid' };
+  const slotUsed = (type, num) => TLANES.filter(L => L.type === type).reduce((k, L) => k + state.tema.lanes[L.id].filter(v => { const c = v === null || v === undefined ? null : state.tema.clips[type][v]; return c && c.ref === num; }).length, 0);
+  // Hoja de patrones: los ocho de una pestaña, con el nombre que les pongas, para elegir con cuál se pinta
+  let patType = 'd';
+  function renderPat() {
+    const t = patType;
+    $('pat-title').lastChild.textContent = 'Patrones de ' + TYPE_NAME[t];
+    $('pat-list').innerHTML = Array.from({ length: NSLOTS }, (_, n) => {
+      const has = slotFilled(t, n), used = has ? slotUsed(t, n) : 0, cur = n === state.slot[t];
+      return '<div class="' + (has ? 'has' : 'free') + '"><button class="pn" data-n="' + n + '" aria-pressed="' + (cur ? 'true' : 'false') + '" aria-label="Pintar con el patrón ' + (n + 1) + '">' + (n + 1) + '</button>'
+        + '<input type="text" data-n="' + n + '" maxlength="16" autocomplete="off" placeholder="' + (has ? 'Sin nombre' : 'Vacío') + '" value="' + state.pnames[t][n] + '" aria-label="Nombre del patrón ' + (n + 1) + '"' + (has ? '' : ' disabled') + '>'
+        + '<small>' + (!has ? 'tócalo para crearlo' : cur ? 'en el pincel' + (used ? ' · ' + used + ' comp.' : '') : used ? 'en ' + used + (t === 'd' ? ' sitios' : used === 1 ? ' compás' : ' compases') : 'sin usar') + '</small></div>';
+    }).join('');
+  }
+  function openPat(type) { patType = type; renderPat(); openSheet('pat'); }
   function editSlot(type, n) { // desde el Tema: a la pestaña de ese patrón, ya elegido, para editarlo entero
     if (barEdit) closeBarEdit();
     if (n !== undefined && n !== state.slot[type]) setSlot(type, n);
-    const num = state.slot[type]; // en cuántos compases del tema suena este número
-    const used = TLANES.filter(L => L.type === type).reduce((k, L) => k + state.tema.lanes[L.id].filter(v => { const c = v === null || v === undefined ? null : state.tema.clips[type][v]; return c && c.ref === num; }).length, 0);
+    const num = state.slot[type], used = slotUsed(type, num); // en cuántos compases del tema suena este número
     goTab(TYPE_TAB[type]);
-    setHintAct('Editando el patrón ' + (num + 1) + ' de ' + TYPE_NAME[type] + '. ' + (used ? 'Lo que cambies suena en ' + (type === 'd' ? 'los sitios' : used === 1 ? 'el compás' : 'los ' + used + ' compases') + ' del tema que lo usan.' : 'Todavía no está en el tema.'), '‹ Al tema', () => goTab('tema'));
+    setHintAct('Editando el patrón ' + (num + 1) + (state.pnames[type][num] ? ' «' + state.pnames[type][num] + '»' : '') + ' de ' + TYPE_NAME[type] + '. ' + (used ? 'Lo que cambies suena en ' + (type === 'd' ? 'los sitios' : used === 1 ? 'el compás' : 'los ' + used + ' compases') + ' del tema que lo usan.' : 'Todavía no está en el tema.'), '‹ Al tema', () => goTab('tema'));
   }
   function cycleSlot(type) { // desde el Tema: pasa al siguiente número que tenga patrón
     for (let k = 1; k < NSLOTS; k++) {
@@ -4154,6 +4246,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       lanes.forEach(L => { T.lanes[L.id] = T.lanes[L.id].map(v => (v === null ? null : map[v])); });
     }
   }
+  function manParts() { // las partes grabadas en Manual, como opción para traerlas al tema
+    let list = [];
+    try { list = window.TumbaoManual && window.TumbaoManual.listParts ? window.TumbaoManual.listParts() : []; } catch (e) { list = []; }
+    if (!list.length) return '';
+    return '<h2>De Manual · tócala y se añade al final del tema, cada pista a su carril</h2><p class="manp">' + list.map(P =>
+      '<button data-mp="' + P.i + '" aria-label="Traer de Manual la parte ' + P.letter + (P.name ? ', ' + P.name : '') + '"><b>' + P.letter + '</b>' + (P.name ? ' ' + P.name : '') + ' <small>' + P.size + '</small></button>').join('') + '</p>';
+  }
   function renderBrush() {
     const hits = SLOTS.reduce((n, sl) => n + (state.mutes[sl] ? 0 : state.pattern[sl].filter(Boolean).length), 0);
     const notes = ['r', 'f', 'o'].reduce((n, k) => n + state.bass[k].filter(Boolean).length, 0);
@@ -4165,9 +4264,9 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       ['a', 'Ácido', ACID_COLOR, ACID_OCTS[state.acid.oct] + ' · ' + ACID_ROWS.reduce((n, r) => n + state.acid.pat[r.id].filter(Boolean).length, 0) + ' notas por compás'],
     ];
     const tpl = songEndBar() ? '' : '<button class="tpl" id="tema-tpl">Plantillas · una canción entera con intro, versos y estribillos</button>';
-    $('brush').innerHTML = tpl + '<h2>Pincel · el número cambia de patrón · «Editar» te lleva a él</h2>' + rows.map(([t, name, c, desc]) =>
-      '<div style="--c:' + c + '"><b>' + name + '</b><span>' + desc + '</span><button class="num" data-slot="' + t + '" aria-label="Cambiar el patrón de ' + TYPE_NAME[t] + ', ahora el ' + (state.slot[t] + 1) + '">nº ' + (state.slot[t] + 1) + '</button>'
-      + '<button class="edit" data-edit="' + t + '" aria-label="Editar el patrón ' + (state.slot[t] + 1) + ' de ' + TYPE_NAME[t] + '">Editar ›</button></div>').join('');
+    $('brush').innerHTML = tpl + '<h2>Pincel · el número elige patrón y le pone nombre · «Editar» te lleva a él</h2>' + rows.map(([t, name, c, desc]) =>
+      '<div style="--c:' + c + '"><b>' + name + '</b><span>' + (state.pnames[t][state.slot[t]] ? '«' + state.pnames[t][state.slot[t]] + '» · ' : '') + desc + '</span><button class="num" data-slot="' + t + '" aria-label="Elegir o renombrar el patrón de ' + TYPE_NAME[t] + ', ahora el ' + (state.slot[t] + 1) + '">nº ' + (state.slot[t] + 1) + '</button>'
+      + '<button class="edit" data-edit="' + t + '" aria-label="Editar el patrón ' + (state.slot[t] + 1) + ' de ' + TYPE_NAME[t] + '">Editar ›</button></div>').join('') + manParts();
   }
   function setTool(t, quiet) {
     tool = t;
@@ -4208,7 +4307,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     setTool('paint', true);
   }
   // --- Atrás: una pila de pasos. Cada tanda de cambios seguidos es un paso; solo cuenta la música del modo normal
-  const HIST_KEYS = ['bpm', 'swing', 'kit', 'ownBase', 'pattern', 'mutes', 'preset', 'layers', 'kitAdd', 'key', 'mode', 'chords', 'color', 'inst', 'cpat', 'bassSound', 'bass', 'on', 'acid', 'mel', 'glide', 'song', 'tema', 'bank', 'slot', 'mix'];
+  const HIST_KEYS = ['bpm', 'swing', 'kit', 'ownBase', 'pattern', 'mutes', 'preset', 'layers', 'kitAdd', 'key', 'mode', 'chords', 'color', 'inst', 'cpat', 'bassSound', 'bass', 'on', 'acid', 'mel', 'glide', 'song', 'tema', 'bank', 'slot', 'pnames', 'mix', 'fx'];
   let hist = [], histBase = null, histTimer = 0;
   const histPick = () => { const o = {}; for (const k of HIST_KEYS) o[k] = state[k]; return JSON.stringify(o, (k, v) => (k === 'cursor' ? 0 : v)); }; // el cursor no cuenta como cambio
   function renderBack() {
@@ -5543,6 +5642,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         m: pad(S.m.map(x => ({ pat: melPat(MEL_PATS.find(p => p.id === x.pat)), oct: 1, inst: x.inst }))),
         a: pad((S.a || []).map(id => ({ pat: acidPat(ACID_PATS.find(p => p.id === id)), oct: 1 }))),
       };
+      state.pnames = emptyNames();
       for (const t of TYPES) { state.slot[t] = 0; if (state.bank[t][0]) applySlot(t, state.bank[t][0]); }
       if (S.acid) Object.assign(state.acid, S.acid);
       state.on = { chords: true, bass: true, acid: true, mel: true };
@@ -5576,6 +5676,22 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       $('mix-' + k + '-out').textContent = v;
     }
     setToggle('vinyl-on', state.mix.vinylOn, 'Encendido', 'Apagado');
+    renderFx();
+  }
+  let fxSel = 'mel';
+  const fxOn = k => { const x = state.fx[k]; return x.cut < 0.995 || x.del > 0 || x.rev > 0; };
+  const fxCutText = c => (c >= 0.995 ? 'abierto' : fxHz(c) >= 1000 ? (fxHz(c) / 1000).toFixed(1).replace('.', ',') + ' k' : Math.round(fxHz(c)) + ' Hz');
+  function renderFx() {
+    const x = state.fx[fxSel];
+    $('fx-tabs').querySelectorAll('button').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.fx === fxSel ? 'true' : 'false');
+      b.querySelector('i').hidden = !fxOn(b.dataset.fx);
+    });
+    $('fx-cut').value = Math.round(x.cut * 100); $('fx-cut-out').textContent = fxCutText(x.cut);
+    $('fx-del').value = Math.round(x.del * 100); $('fx-del-out').textContent = Math.round(x.del * 100);
+    $('fx-rev').value = Math.round(x.rev * 100); $('fx-rev-out').textContent = Math.round(x.rev * 100);
+    $('fx-time').lastElementChild.textContent = FX_TIMES[state.fx.time].name;
+    $('fx-off').disabled = !fxOn(fxSel);
   }
   function setToggle(id, on, onText, offText) {
     const el = $(id);
@@ -5664,7 +5780,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       case 'bass': return 'El bajo sigue la raíz de cada acorde. Pinta cuándo suena. Mantén pulsado «Sonido» para grabar tu propio bajo: se afina solo.';
       case 'mel': return 'Pinta la melodía: una nota por paso, y arrastra en la misma fila para alargarla. Las notas son las del tono (' + modeLabel() + ').';
       case 'acid': return 'Pinta una nota por paso, con acentos y ligados. Doble toque en el nombre de una fila la rellena. Mueve el dedo por la pantalla para abrir el filtro.';
-      case 'mix': return 'Ajusta cuánto suena cada pista.';
+      case 'mix': return 'Ajusta cuánto suena cada pista. En «Efectos de pista», elige una y dale filtro, delay o reverb.';
       case 'tema':
         if (playing && temaXY && xyRec) return 'Grabando el ácido: lo que muevas con el dedo en la pantalla queda en el tema.';
         if (temaXY && xyRec) return 'Grabar puesto. Dale a Tocar y mueve el dedo por la pantalla: el movimiento queda grabado en el tema.';
@@ -5829,6 +5945,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   function setBpm(n) {
     if (state.can) { setHint('El tempo lo marca tu canción (' + bpmText() + '). Quítala en «Canción» para cambiarlo.'); return; }
     state.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(n)));
+    applyFx(state.bpm);
     $('bpm-val').textContent = bpmText();
     if (state.vozs.length) drawTema(); // la voz no cambia de velocidad: ocupa otros compases
     save();
@@ -6556,8 +6673,21 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
       const eb = e.target.closest('[data-edit]');
       if (eb) { editSlot(eb.dataset.edit); return; }
       const nb = e.target.closest('[data-slot]');
-      if (nb) cycleSlot(nb.dataset.slot);
+      if (nb) { openPat(nb.dataset.slot); return; }
+      const mp = e.target.closest('[data-mp]');
+      if (mp) { const err = window.TumbaoManual.bring(+mp.dataset.mp, 1); if (err) setHint(err); }
     });
+    $('pat-list').addEventListener('click', e => {
+      const b = e.target.closest('button[data-n]');
+      if (!b) return;
+      setSlot(patType, +b.dataset.n); renderPat(); // uno vacío empieza como copia del que había
+    });
+    $('pat-list').addEventListener('input', e => {
+      const i = e.target.closest('input[data-n]');
+      if (!i) return;
+      state.pnames[patType][+i.dataset.n] = cleanPName(i.value); renderBrush(); save();
+    });
+    $('pat-done').addEventListener('click', closeSheet);
 
     for (const k of ['drums', 'chords', 'bass', 'mel', 'acid', 'voz', 'can', 'vinyl']) {
       $('mix-' + k).addEventListener('input', e => {
@@ -6566,6 +6696,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
         applyMix(); save();
       });
     }
+    $('fx-tabs').innerHTML = FX_KEYS.map(k => '<button class="opt tool" data-fx="' + k + '" aria-pressed="false"><span>' + FX_NAME[k] + '</span><i hidden></i></button>').join('');
+    $('fx-tabs').addEventListener('click', e => { const b = e.target.closest('[data-fx]'); if (b) { fxSel = b.dataset.fx; renderFx(); } });
+    for (const k of ['cut', 'del', 'rev']) {
+      $('fx-' + k).addEventListener('input', e => { state.fx[fxSel][k] = clampN(e.target.value / 100, 0, 1); applyFx(); renderFx(); save(); });
+    }
+    $('fx-time').addEventListener('click', () => { state.fx.time = (state.fx.time + 1) % FX_TIMES.length; applyFx(); renderFx(); save(); });
+    $('fx-off').addEventListener('click', () => withUndo('Efectos de ' + FX_NAME[fxSel].toLowerCase() + ' quitados.', () => { state.fx[fxSel] = { cut: 1, del: 0, rev: 0 }; }));
     $('vinyl-on').addEventListener('click', () => {
       state.mix.vinylOn = !state.mix.vinylOn;
       renderMix(); save();
@@ -6620,6 +6757,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (sheetOpen) closeSheet();
     for (const k of Object.keys(MODES)) { const M = MODES[k](); if (M && uiMode === k && m !== k) M.leave(); }
     uiMode = m;
+    applyFx();
     $('home').hidden = m !== 'home'; $('man').hidden = m !== 'manual'; $('learn').hidden = m !== 'learn'; $('palmas').hidden = m !== 'palmas'; $('padmode').hidden = m !== 'pads';
     const app = document.querySelector('.app');
     app.inert = m !== 'normal';
@@ -6631,7 +6769,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   // Cada archivo de la app lleva la misma marca de versión. Si el navegador mezcla archivos de dos versiones (caché), se piden todos de nuevo y se recarga una vez.
-  const BUILD = '20261221-editpat1';
+  const BUILD = '20261222-pintar1';
   const modOk = k => { const M = MODES[k] && MODES[k](); return !!M && !M.broken; };
   function hardReload() {
     const files = [location.href.split('#')[0], 'manual.js', 'learn.js', 'palmas.js', 'pads.js', 'tutorial.js', 'songscan.js', 'autotune.js', 'ownsound.js', 'modes.css'];
@@ -6689,7 +6827,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     get state() { return state; }, get ctx() { return ctx; }, get mode() { return uiMode; }, get playing() { return playing; }, tapTempo, goTab, unlock,
     STEPS, SLOTS, PAD_ORDER, SLOT_COLOR, KITS, KIT_ORDER, PRESETS, SWING, SCALES, SCALE_INFO, MODE_GROUPS, modeOk, modeName, otherMode, fitName, ROMAN, DEG_COLOR, INST, INST_ORDER, MEL_ORDER, BASS_SOUNDS, BASS_ORDER, CPATS, MEL_PATS, SONG_STYLES, SONG_FORMS,
     whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
-    playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep,
+    playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep, applyFx, fxHz, FX_TIMES,
     note: (inst, midi, t, dur, gain) => instNote(inst, midi, Math.max(t, ctx.currentTime), dur, gain === undefined ? 1 : gain, chordBus, 0.09),
     save, setMode, masterRecorder, saveBlob, palm: palmHit, loadPalmas, ownKit, ownNames, ownClear,
     bend: bendVoices,
@@ -6810,6 +6948,13 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
           state.bank[t][state.slot[t]] = slotSnap(t); // el patrón que había en el editor se queda en su número
           U[t].forEach((x, i) => { if (isNew[t].has(slotOf[t][i])) state.bank[t][slotOf[t][i]] = mk[t](x); });
           const first = slotOf[t].find(n => n >= 0);
+          const seenU = new Set(); // cada patrón nuevo se llama como la parte de Manual de la que viene
+          plan.forEach((pl, k) => {
+            const mine = [...new Set(pl[t].filter(u => u >= 0 && !seenU.has(u)))].filter(u => isNew[t].has(slotOf[t][u]));
+            pl[t].forEach(u => { if (u >= 0) seenU.add(u); });
+            const nm = cleanPName(p.names && p.names[k]);
+            mine.forEach((u, j) => { state.pnames[t][slotOf[t][u]] = nm ? (mine.length > 1 ? nm.slice(0, 14) + ' ' + (j + 1) : nm) : ''; });
+          });
           if (first !== undefined) { applySlot(t, state.bank[t][first]); state.slot[t] = first; } // el primero queda en el editor
         }
         const T = state.tema, DL = TLANES.filter(L => L.type === 'd'), LANE_B = TLANES.find(L => L.id === 'b'), flipM = otherMode;
