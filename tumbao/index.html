@@ -1866,13 +1866,20 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
   }
   let fxDel = null, fxN = null, fxBpm = 0;
   const fxHz = cut => (cut >= 0.995 ? 20000 : 110 * Math.pow(2, cut * 7.3)); // de 110 Hz a todo abierto
+  let fxOver = {}; // filtro que se está moviendo en vivo (automatización de Manual): manda sobre el fijo mientras dura
+  function fxLive(k, cut) { // cut de 0 a 1; null devuelve la pista a su filtro fijo
+    if (!fxN || !fxN[k]) return;
+    if (cut === null || cut === undefined) delete fxOver[k]; else fxOver[k] = clampN(cut, 0, 1);
+    if (ctx) fxN[k].f.frequency.setTargetAtTime(fxHz(fxOver[k] !== undefined ? fxOver[k] : state.fx[k].cut), ctx.currentTime, 0.02);
+  }
+  function fxLiveOff() { fxOver = {}; applyFx(); }
   function applyFx(bpm) { // bpm: el tempo de quien suena (Manual lleva el suyo)
     if (bpm) fxBpm = bpm;
     if (!ctx || !fxN) return;
     const t = ctx.currentTime, F = state.fx, live = uiMode === 'normal' || uiMode === 'manual', dry = { cut: 1, del: 0, rev: 0 }; // en Aprender, Palmas y Pads todo suena limpio
     for (const k of FX_KEYS) {
       const n = fxN[k], x = live ? F[k] : dry;
-      n.f.frequency.setTargetAtTime(fxHz(x.cut), t, 0.03);
+      n.f.frequency.setTargetAtTime(fxHz(live && fxOver[k] !== undefined ? fxOver[k] : x.cut), t, 0.03);
       n.ds.gain.setTargetAtTime(x.del * x.del * 0.9, t, 0.03);
       n.rs.gain.setTargetAtTime(x.rev * x.rev * 1.1, t, 0.03);
     }
@@ -2082,10 +2089,10 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (voices.size > 48) sweepVoices(); // en directo no hay secuenciador que limpie
     const v = { g, end }; voices.add(v); return v;
   }
-  function click(t, accent) { // claqueta
+  function click(t, accent, vol) { // claqueta; vol: 1 es lo normal
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.value = accent ? 1760 : 1175;
-    decay(g, t, accent ? 0.5 : 0.3, 0.035);
+    decay(g, t, (accent ? 0.5 : 0.3) * (vol > 0 ? vol : 1), 0.035);
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.05);
   }
   function release(v, rel) {
@@ -6774,7 +6781,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     if (sheetOpen) closeSheet();
     for (const k of Object.keys(MODES)) { const M = MODES[k](); if (M && uiMode === k && m !== k) M.leave(); }
     uiMode = m;
-    applyFx();
+    fxOver = {}; applyFx();
     $('home').hidden = m !== 'home'; $('man').hidden = m !== 'manual'; $('learn').hidden = m !== 'learn'; $('palmas').hidden = m !== 'palmas'; $('padmode').hidden = m !== 'pads';
     const app = document.querySelector('.app');
     app.inert = m !== 'normal';
@@ -6786,7 +6793,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   // Cada archivo de la app lleva la misma marca de versión. Si el navegador mezcla archivos de dos versiones (caché), se piden todos de nuevo y se recarga una vez.
-  const BUILD = '20261222-guardar1';
+  const BUILD = '20261230-filtro1';
   const modOk = k => { const M = MODES[k] && MODES[k](); return !!M && !M.broken; };
   function hardReload() {
     const files = [location.href.split('#')[0], 'manual.js', 'learn.js', 'palmas.js', 'pads.js', 'tutorial.js', 'songscan.js', 'autotune.js', 'ownsound.js', 'modes.css'];
@@ -6844,7 +6851,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     get state() { return state; }, get ctx() { return ctx; }, get mode() { return uiMode; }, get playing() { return playing; }, tapTempo, goTab, unlock,
     STEPS, SLOTS, PAD_ORDER, SLOT_COLOR, KITS, KIT_ORDER, PRESETS, SWING, SCALES, SCALE_INFO, MODE_GROUPS, modeOk, modeName, otherMode, fitName, ROMAN, DEG_COLOR, INST, INST_ORDER, MEL_ORDER, BASS_SOUNDS, BASS_ORDER, CPATS, MEL_PATS, SONG_STYLES, SONG_FORMS,
     whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
-    playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep, applyFx, fxHz, FX_TIMES,
+    playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep, applyFx, fxHz, FX_TIMES, fxLive, fxLiveOff,
     note: (inst, midi, t, dur, gain) => instNote(inst, midi, Math.max(t, ctx.currentTime), dur, gain === undefined ? 1 : gain, chordBus, 0.09),
     save, setMode, masterRecorder, saveBlob, palm: palmHit, loadPalmas, ownKit, ownNames, ownClear,
     bend: bendVoices,

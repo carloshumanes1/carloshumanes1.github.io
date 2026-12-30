@@ -8,7 +8,7 @@
     { id: 'b', name: 'Bajo', code: 'BAJ', color: '#4DB5FF' },
     { id: 'm', name: 'Melodía', code: 'MEL', color: '#FFE45C' },
   ];
-  const PARTS = ['A', 'B', 'C', 'D'], BAR_OPTS = [0, 1, 2, 4, 8], MAX_EV = 800, FREE_MAX = 90, VOL_MIN = 0.1, VOL_MAX = 1.5;
+  const PARTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], BAR_OPTS = [0, 1, 2, 4, 8], MAX_EV = 800, FREE_MAX = 90, VOL_MIN = 0.1, VOL_MAX = 1.5;
   const SLIDES = ['glide', 'step', 'no'], SLIDE_NAME = { glide: 'Continua', step: 'A saltos', no: 'No' }, GLIDE_TC = 0.045, HOLD = 30; // al deslizar el dedo de un pad a otro
   const DRUMS = ['p3', 'p2', 'hato', 'hatc', 'p1', 'clap', 'snare', 'kick'];
   const COLORS = ['Tríadas', 'Séptimas', 'Novenas'], OCT_B = ['Grave', 'Media'], OCT_M = ['Grave', 'Media', 'Aguda'];
@@ -20,7 +20,7 @@
 
   // ---------- Estado ----------
   function defaults() {
-    return { key: 9, key0: 9, mode: 'min', bpm: 90, bars: 2, metro: true, part: 0, track: 'c', kit: 'boom', inst: 'wurli', bass: 'upright', mel: 'flauta',
+    return { key: 9, key0: 9, mode: 'min', bpm: 90, bars: 2, metro: true, mv: 1, part: 0, track: 'c', kit: 'boom', inst: 'wurli', bass: 'upright', mel: 'flauta',
       color: 1, alt: false, octB: 0, octM: 1, slide: 'glide', nx: 'grid', nxv: 2, mute: { d: false, c: false, b: false, m: false }, parts: PARTS.map(() => ({ bars: null, len: null, ev: [] })) };
   }
   function cleanEv(e) {
@@ -41,13 +41,35 @@
     if (x && typeof e.v === 'number' && e.v !== 1) x.v = num(e.v, VOL_MIN, VOL_MAX, 1); // volumen de la nota; sin él suena al 100 %
     return x;
   }
+  // Movimiento del filtro de cada pista dentro de la vuelta: puntos [sitio (0..1), filtro (0..100)]
+  const AUTO_MAX = 400;
+  function cleanAuto(raw) {
+    const out = { d: [], c: [], b: [], m: [] };
+    if (raw && typeof raw === 'object') for (const t of Object.keys(out)) if (Array.isArray(raw[t])) {
+      for (const q of raw[t].slice(0, AUTO_MAX)) if (Array.isArray(q) && q[0] >= 0 && q[0] < 1 && q[1] >= 0 && q[1] <= 100) out[t].push([+(+q[0]).toFixed(4), Math.round(q[1])]);
+      out[t].sort((a, b) => a[0] - b[0]);
+    }
+    return out;
+  }
+  const autoOf = (P, t) => (P && P.auto && P.auto[t]) || [];
+  const hasAuto = P => ['d', 'c', 'b', 'm'].some(t => autoOf(P, t).length > 0);
+  function autoAt(list, pos) { // el filtro en un punto de la vuelta, entre el punto de antes y el de después (da la vuelta)
+    const n = list.length;
+    if (!n) return null;
+    if (n === 1) return list[0][1];
+    let i = 0;
+    while (i < n && list[i][0] <= pos) i++;
+    const a = list[(i - 1 + n) % n], b = list[i % n];
+    const pa = i === 0 ? a[0] - 1 : a[0], pb = i === n ? b[0] + 1 : b[0], k = pb > pa ? (pos - pa) / (pb - pa) : 0;
+    return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, k));
+  }
   const cleanName = n => (typeof n === 'string' ? n.replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14) : '');
   function sanitize(raw) {
     const d = defaults();
     if (!raw || typeof raw !== 'object') return d;
     d.key = Math.round(num(raw.key, 0, 11, d.key)); d.key0 = Math.round(num(raw.key0, 0, 11, d.key)); d.mode = MODE_IDS.includes(raw.mode) ? raw.mode : 'min';
-    d.bpm = Math.round(num(raw.bpm, 50, 200, d.bpm)); d.bars = BAR_OPTS.includes(raw.bars) ? raw.bars : d.bars; d.metro = raw.metro !== false;
-    d.part = Math.round(num(raw.part, 0, 3, 0)); d.track = ['d', 'c', 'b', 'm'].includes(raw.track) ? raw.track : 'c';
+    d.bpm = Math.round(num(raw.bpm, 50, 200, d.bpm)); d.bars = BAR_OPTS.includes(raw.bars) ? raw.bars : d.bars; d.metro = raw.metro !== false; d.mv = [0, 1, 2].includes(raw.mv) ? raw.mv : 1;
+    d.part = Math.round(num(raw.part, 0, PARTS.length - 1, 0)); d.track = ['d', 'c', 'b', 'm'].includes(raw.track) ? raw.track : 'c';
     for (const k of ['kit', 'inst', 'bass', 'mel']) if (typeof raw[k] === 'string') d[k] = raw[k].slice(0, 20);
     d.color = Math.round(num(raw.color, 0, 2, 1)); d.alt = !!raw.alt; d.octB = Math.round(num(raw.octB, 0, 1, 0)); d.octM = Math.round(num(raw.octM, 0, 2, 1));
     d.slide = SLIDES.includes(raw.slide) ? raw.slide : 'glide';
@@ -59,7 +81,7 @@
       for (const e of Array.isArray(p.ev) ? p.ev.slice(0, MAX_EV) : []) { const x = cleanEv(e); if (x) ev.push(x); }
       ev.sort((a, b) => a.p - b.p);
       const bars = [1, 2, 4, 8].includes(p.bars) ? p.bars : null;
-      return { bars, len: !bars && p.len > 0.3 && p.len <= FREE_MAX ? +p.len : null, ev, name: cleanName(p.name) };
+      return { bars, len: !bars && p.len > 0.3 && p.len <= FREE_MAX ? +p.len : null, ev, name: cleanName(p.name), auto: cleanAuto(p.auto) };
     });
     pin(d);
     return d;
@@ -129,6 +151,12 @@
     return out;
   }
 
+  const MV = [0.35, 1, 2.4]; // volumen de la claqueta: floja, media, fuerte
+  // Solo: oír una pista (o un único instrumento, desde el editor) sin lo demás. No se guarda: al salir vuelve todo.
+  let solo = null; // { t, snd, ed }
+  const heard = e => (solo ? e.t === solo.t && (!solo.snd || edSnd(e) === solo.snd) : !man.mute[e.t]);
+  const trackHeard = t => (solo ? t === solo.t : !man.mute[t]);
+  function setSolo(v) { solo = v; sounding.forEach(s => A.release(s.v, 0.05)); sounding = []; renderTracks(); if (ed) edRender(); }
   // ---------- Motor del bucle ----------
   let run = null;        // el bucle sonando: { part, len, t0 (cuándo empezó esta vuelta), cyc, idx, bi, rec, snap, next }
   let free = null;       // bucle libre aún sin medida: { wait, t0, ev, part, timer }
@@ -142,7 +170,7 @@
   const curPart = () => man.parts[run ? run.part : man.part];
   const say = (text, ms) => { note = text; clearTimeout(noteTimer); noteTimer = setTimeout(() => { note = ''; renderHint(); }, ms || 4500); renderHint(); };
   function pushUndo(i) {
-    undo.push({ i, name: man.parts[i].name || '', bars: man.parts[i].bars, len: man.parts[i].len, ev: man.parts[i].ev.map(e => Object.assign({}, e)) });
+    undo.push({ i, auto: cleanAuto(man.parts[i].auto), name: man.parts[i].name || '', bars: man.parts[i].bars, len: man.parts[i].len, ev: man.parts[i].ev.map(e => Object.assign({}, e)) });
     if (undo.length > 15) undo.shift();
   }
   function reindex() { // tras tocar la lista o el tempo: por dónde sigue el secuenciador
@@ -152,19 +180,51 @@
     run.idx = i < 0 ? ev.length : i;
     run.bi = Math.max(0, Math.ceil((hor - run.t0) / (60 / man.bpm)));
   }
+  // Filtro automatizado: mientras suena el bucle, cada pista sigue el movimiento grabado en la parte; con el dedo en la barra, manda el dedo y se graba
+  let autoShow = false, autoHold = null, autoLive = {}, autoSeen = -1;
+  const loopPos = now => { if (!run) return -1; const r = (now - run.t0) / run.len; return r < 0 ? -1 : r % 1; };
+  function autoTick(now) {
+    const pos = loopPos(now);
+    if (pos < 0) return;
+    const P = man.parts[run.part];
+    if (autoHold && autoHold.rec !== false) autoWrite(P, pos);
+    for (const T of TRACKS) {
+      const t = T.id;
+      if (autoHold && autoHold.t === t) continue;
+      const list = autoOf(P, t);
+      if (list.length) { A.fxLive(FXK[t], autoAt(list, pos) / 100); autoLive[t] = true; }
+      else if (autoLive[t]) { A.fxLive(FXK[t], null); autoLive[t] = false; }
+    }
+    if (autoShow && !autoHold) renderAuto(pos);
+  }
+  function autoWrite(P, pos) { // lo que va pasando bajo el dedo sustituye a lo que hubiera en ese trozo de la vuelta
+    const h = autoHold, t = h.t;
+    if (!h.rec) { pushUndo(run.part); h.rec = true; h.last = pos; h.add = -1; h.part = run.part; }
+    if (h.part !== run.part) { h.part = run.part; h.last = pos; h.add = -1; }
+    if (!P.auto) P.auto = cleanAuto(null);
+    const a = h.last, wrap = pos < a;
+    let list = P.auto[t].filter(q => (wrap ? !(q[0] > a || q[0] <= pos) : !(q[0] > a && q[0] <= pos)));
+    const d = h.add < 0 ? 1 : (pos - h.add + 1) % 1;
+    if (d >= 1 / 256 || h.v !== h.vAdd) { list.push([+pos.toFixed(4), h.v]); h.add = pos; h.vAdd = h.v; }
+    list.sort((x, y) => x[0] - y[0]);
+    if (list.length > AUTO_MAX) list = list.filter((q, i) => i % 2 === 0);
+    P.auto[t] = list; h.last = pos; h.n = (h.n || 0) + 1;
+  }
+  function autoStop() { autoLive = {}; A.fxLiveOff(); }
   function tick() {
     if (!run) return;
     const now = A.ctx.currentTime, hor = now + 0.12;
+    autoTick(now);
     sounding = sounding.filter(s => s.end > now);
     for (let guard = 0; guard < 6; guard++) {
       const ev = man.parts[run.part].ev, len = run.len;
       if (run.bars) { // claqueta en cada tiempo
         const bd = 60 / man.bpm, nb = run.bars * 4;
-        while (run.bi < nb && run.t0 + run.bi * bd < hor) { if (man.metro && run.t0 + run.bi * bd > now - 0.02) A.click(run.t0 + run.bi * bd, run.bi % 4 === 0); run.bi++; }
+        while (run.bi < nb && run.t0 + run.bi * bd < hor) { if (man.metro && run.t0 + run.bi * bd > now - 0.02) A.click(run.t0 + run.bi * bd, run.bi % 4 === 0, MV[man.mv]); run.bi++; }
       }
       while (run.idx < ev.length && run.t0 + ev[run.idx].p * len < hor) {
         const e = ev[run.idx++], t = run.t0 + e.p * len;
-        if (e._skip === run.cyc || e._gl === run.cyc || man.mute[e.t] || t < now - 0.06) continue; // lo recién tocado ya sonó en directo; lo ligado ya va dentro de la nota anterior
+        if (e._skip === run.cyc || e._gl === run.cyc || !heard(e) || t < now - 0.06) continue; // lo recién tocado ya sonó en directo; lo ligado ya va dentro de la nota anterior
         let dur = Math.max(e.t === 'c' ? 0.16 : 0.09, e.d * len);
         const chain = e.t === 'd' ? [] : chainOf(ev, run.idx - 1, len);
         if (chain.length) { const z = chain[chain.length - 1]; dur = Math.max(dur, (z.p + z.d - e.p) * len); }
@@ -185,6 +245,8 @@
       if (run.rec) save();
     }
   }
+  const pickWin = P => { const len = lenOf(P), b = barsOf(P); return len ? (b ? Math.min(0.12, 0.6 * len / (b * 16)) : 0.08) / len : 0; }; // menos de media semicorchea antes del final, en fracción de vuelta
+  const pickups = P => { const w = pickWin(P); return P.ev.filter(e => heard(e) && 1 - e.p <= w); };
   function frame() { draw(); raf = (run || (free && !free.wait)) ? requestAnimationFrame(frame) : 0; }
   function startRun(rec, at) {
     A.whenRunning(() => {
@@ -196,9 +258,17 @@
       let t0 = at || ctx.currentTime + 0.08;
       if (rec && barsOf(P) && !at) { // un compás de claqueta antes de grabar
         const bd = 60 / man.bpm;
-        for (let i = 0; i < 4; i++) A.click(t0 + i * bd, i === 0);
+        for (let i = 0; i < 4; i++) A.click(t0 + i * bd, i === 0, man.metro ? MV[man.mv] : 1);
         t0 += 4 * bd;
         setTimeout(renderHint, (t0 - ctx.currentTime) * 1000 + 40);
+      }
+      if (!at) { // lo tocado un pelín antes del «1» está guardado al final de la vuelta: al arrancar suena como entrada, igual que al dar la vuelta
+        const pk = pickups(P);
+        if (pk.length) {
+          const lead = Math.max(...pk.map(e => (1 - e.p) * len));
+          if (t0 - lead < ctx.currentTime + 0.04) t0 = ctx.currentTime + 0.04 + lead;
+          for (const e of pk) { const dur = Math.max(e.t === 'c' ? 0.16 : 0.09, e.d * len), vs = sound(e, t0 - (1 - e.p) * len, dur); for (const v of vs) if (v) sounding.push({ v, end: t0 + dur + 0.6 }); }
+        }
       }
       run = { part: man.part, len, bars: barsOf(P), t0, cyc: 0, idx: 0, bi: 0, rec: !!rec, snap: false, next: null };
       timer = setInterval(tick, 25);
@@ -211,7 +281,10 @@
     if (!run) return;
     clearInterval(timer);
     const wasRec = run.rec;
+    if (autoHold && autoHold.rec) save();
+    if (autoHold) autoHold.rec = false; // el dedo sigue en la barra, pero ya no hay vuelta en la que grabar
     run = null;
+    autoStop();
     sounding.forEach(s => A.release(s.v, 0.05)); sounding = [];
     for (const p of man.parts) for (const e of p.ev) { delete e._skip; delete e._gl; }
     if (wasRec) save();
@@ -351,7 +424,7 @@
     const u = undo.pop();
     if (!u) { say('No hay nada que deshacer.'); return; }
     const P = man.parts[u.i];
-    P.ev = u.ev; P.len = u.len; P.bars = u.bars || null; P.name = u.name || '';
+    P.ev = u.ev; P.len = u.len; P.bars = u.bars || null; P.name = u.name || ''; P.auto = cleanAuto(u.auto);
     if (run && run.part === u.i) { if (!lenOf(P)) stopRun(); else { run.bars = barsOf(P); run.len = lenOf(P); reindex(); } }
     save(); renderAll();
     say('Deshecho en la parte ' + PARTS[u.i] + '.');
@@ -392,24 +465,47 @@
     say(man.bars ? 'Bucle de ' + (man.bars === 1 ? '1 compás' : man.bars + ' compases') + ' a ' + man.bpm + '. Hay claqueta para guiarte, pero nada se cuantiza.'
       : 'Bucle libre: sin tempo ni claqueta. Empieza con tu primera nota y acaba donde pulses «Cerrar bucle».', 6000);
   }
-  function copyPart() {
+  function renderCp() {
+    const src = man.parts[man.part];
+    $('m-cp-title').querySelector('span').textContent = 'Parte ' + PARTS[man.part] + (src.name ? ' · ' + src.name : '');
+    $('m-cp-grid').innerHTML = PARTS.map((L, i) => '<button data-i="' + i + '"' + (i === man.part ? ' disabled' : '') + ' class="' + (man.parts[i].ev.length ? 'has' : '') + '"><b>' + L + '</b><small></small></button>').join('');
+    $('m-cp-grid').querySelectorAll('button').forEach((b, i) => {
+      const P = man.parts[i], n = P.ev.length;
+      b.lastChild.textContent = i === man.part ? 'esta' : n ? (P.name || (n + (n === 1 ? ' nota' : ' notas'))) : 'vacía';
+    });
+    $('m-cp-info').textContent = src.ev.length + (src.ev.length === 1 ? ' nota' : ' notas') + ' con sus instrumentos y el movimiento del filtro. Las partes con borde naranja ya tienen algo: si eliges una, se sustituye; «Deshacer» lo recupera.';
+  }
+  function openCp() {
+    if (free || (run && run.rec)) { say('Para de grabar antes de copiar.'); return; }
+    held.forEach((h, id) => padUp(id));
+    renderCp();
+    $('m-cp-back').hidden = false; $('m-cp-sheet').hidden = false;
+  }
+  function closeCp() { $('m-cp-back').hidden = true; $('m-cp-sheet').hidden = true; }
+  function copyPart(to) {
     const src = man.parts[man.part];
     if (!src.ev.length) { say('Esta parte está vacía: no hay nada que copiar.'); return; }
-    let to = -1;
-    for (let k = 1; k < 4; k++) { const j = (man.part + k) % 4; if (!man.parts[j].ev.length) { to = j; break; } }
-    if (to < 0) { say('No queda ninguna parte vacía. Vacía una y vuelve a copiar.'); return; }
+    if (to === undefined && !root.classList.contains('tut-on')) { openCp(); return; } // se elige a cuál; en el tutorial va sola a la primera vacía
+    if (to === undefined) {
+      to = -1;
+      for (let k = 1; k < PARTS.length; k++) { const j = (man.part + k) % PARTS.length; if (!man.parts[j].ev.length) { to = j; break; } }
+      if (to < 0) { say('No queda ninguna parte vacía. Vacía una y vuelve a copiar.'); return; }
+    }
+    if (to === man.part) return;
+    const had = man.parts[to].ev.length > 0;
     pushUndo(to);
-    man.parts[to] = { bars: src.bars, len: src.len, ev: src.ev.map(e => { const c = Object.assign({}, e); delete c._skip; return c; }) };
+    man.parts[to] = { bars: src.bars, len: src.len, ev: src.ev.map(e => { const c = Object.assign({}, e); delete c._skip; return c; }), auto: cleanAuto(src.auto) };
     save();
+    const from = PARTS[man.part];
     setPart(to);
-    say('Copiada en la parte ' + PARTS[to] + '. Cámbiala para hacer una variación.');
+    say('Parte ' + from + ' copiada en la ' + PARTS[to] + (had ? ', que tenía otra cosa: «Deshacer» la recupera.' : '. Cámbiala para hacer una variación.') + (run ? ' Entra al acabar la vuelta.' : ''));
   }
   function wipePart() {
     const P = man.parts[man.part];
     if (!P.ev.length && !P.len && !P.bars) { say('La parte ' + PARTS[man.part] + ' ya está vacía.'); return; }
     if (run) stopRun();
     pushUndo(man.part);
-    P.ev = []; P.len = null; P.bars = null; P.name = '';
+    P.ev = []; P.len = null; P.bars = null; P.name = ''; P.auto = cleanAuto(null);
     save(); renderAll();
     say('Parte ' + PARTS[man.part] + ' vaciada. «Deshacer» la recupera.');
   }
@@ -418,6 +514,7 @@
     if (!n) { say('Esa pista está vacía en esta parte.'); return; }
     pushUndo(run ? run.part : man.part);
     P.ev = P.ev.filter(e => e.t !== t);
+    if (P.auto) P.auto[t] = []; // y el movimiento de su filtro
     reindex(); save(); renderAll();
     say('Pista borrada (' + n + (n === 1 ? ' nota' : ' notas') + '). «Deshacer» la recupera.');
   }
@@ -488,14 +585,15 @@
     root.innerHTML = '<div class="mode-in man-in">'
       + '<header class="top"><h1 class="mark" id="m-home" role="button" tabindex="0" aria-label="Volver al inicio"><span class="back" aria-hidden="true">‹</span>Manual</h1>'
       + '<div class="stepper" role="group" aria-label="Tempo"><button class="nudge" id="m-bpm-down" aria-label="Bajar el tempo">−</button><button class="mid" id="m-bpm-tap" aria-label="Marcar el tempo con toques"><span id="m-bpm"></span><small>bpm · tap</small></button><button class="nudge" id="m-bpm-up" aria-label="Subir el tempo">+</button></div></header>'
-      + '<div class="m-trans"><button class="btn m-rec" id="m-rec" aria-pressed="false"><i class="dot" aria-hidden="true"></i><span></span></button><button class="btn m-play" id="m-play"></button><button class="btn" id="m-undo">Deshacer</button></div>'
+      + '<div class="m-trans"><button class="btn m-rec" id="m-rec" aria-pressed="false"><i class="dot" aria-hidden="true"></i><span></span></button><button class="btn m-play" id="m-play"></button><button class="btn" id="m-undo">Deshacer</button><button class="btn m-autob" id="m-autob" aria-pressed="false" aria-label="Automatizar el filtro: mover el filtro y que se grabe"><span aria-hidden="true">≋</span><small>Filtro</small></button></div>'
+      + '<div class="m-auto" id="m-auto" hidden><div class="m-auto-bar" id="m-auto-bar" role="slider" aria-label="Filtro de la pista" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" tabindex="0"><i id="m-auto-fill"></i><b id="m-auto-txt"></b></div><button class="btn" id="m-auto-clr">Borrar</button></div>'
       + '<div class="opts five"><button class="opt" id="m-bars"><small class="cap">Bucle</small><span></span></button><button class="opt" id="m-metro"><small class="cap">Claqueta</small><span></span></button>'
       + '<button class="opt" id="m-mode"><small class="cap">Modo</small><span></span></button><button class="opt" id="m-q"><small class="cap">Cuantizar</small><span>Notas</span></button><button class="opt" id="m-fx"><small class="cap">Efectos</small><span></span></button></div>'
       + '<div class="m-parts" role="group" aria-label="Partes">' + PARTS.map((p, i) => '<button class="m-part" data-i="' + i + '" aria-pressed="false"><b>' + p + '</b><small></small></button>').join('')
-      + '<button class="m-act" id="m-copy">Copiar</button><button class="m-act" id="m-wipe">Vaciar</button><button class="m-act m-save" id="m-lib">Guardar</button></div>'
+      + '<button class="m-act" id="m-copy">Copiar a…</button><button class="m-act" id="m-wipe">Vaciar</button><button class="m-act m-save" id="m-lib">Guardar</button></div>'
       + '<div class="m-tracks"><div class="m-labs">' + TRACKS.map(t => '<button class="m-lab" data-t="' + t.id + '" aria-pressed="false" style="--c:' + t.color + '"><i></i>' + t.code + '</button>').join('') + '</div>'
       + '<canvas id="m-cv" aria-hidden="true"></canvas>'
-      + '<div class="m-side">' + TRACKS.map(t => '<div><button class="m-mute" data-t="' + t.id + '" aria-pressed="false" aria-label="Silenciar ' + t.name + '">M</button><button class="m-clr" data-t="' + t.id + '" aria-label="Borrar la pista de ' + t.name + '">×</button></div>').join('') + '</div></div>'
+      + '<div class="m-side">' + TRACKS.map(t => '<div><button class="m-mute" data-t="' + t.id + '" aria-pressed="false" aria-label="Silenciar ' + t.name + '">M</button><button class="m-solo" data-t="' + t.id + '" aria-pressed="false" aria-label="Oír solo ' + t.name + '">S</button><button class="m-clr" data-t="' + t.id + '" aria-label="Borrar la pista de ' + t.name + '">×</button></div>').join('') + '</div></div>'
       + '<p class="m-hint" id="m-hint" aria-live="polite"></p>'
       + '<div class="opts" id="m-snd"><button class="opt" id="m-key"><small class="cap">Tono</small><span></span></button><button class="opt" id="m-slide"><small class="cap">Transición</small><span></span></button><button class="opt" id="m-sound"><small class="cap"></small><span></span></button><button class="opt" id="m-opt2"><small class="cap"></small><span></span></button><button class="opt" id="m-alt" aria-pressed="false"><small class="cap">Acordes</small><span></span></button></div>'
       + '<div class="pads" id="m-pads"></div>'
@@ -536,6 +634,13 @@
       + '<p class="m-md-tip">Elige con qué instrumento pintar. Las notas que ya había siguen con el suyo y se ven en gris.</p>'
       + '<div class="m-pk-grid" id="m-pk-grid"></div>'
       + '</section>'
+      + '<div class="m-ed-back" id="m-cp-back" hidden></div>'
+      + '<section class="sheet m-key m-cp" id="m-cp-sheet" role="dialog" aria-modal="true" aria-labelledby="m-cp-title" hidden>'
+      + '<header><h2 id="m-cp-title"><small>Copiar a otra parte</small><span></span></h2><button class="btn" id="m-cp-done">Cerrar</button></header>'
+      + '<p class="m-md-tip">¿A qué parte la copio?</p>'
+      + '<div class="m-cp-grid" id="m-cp-grid"></div>'
+      + '<p class="m-ed-info" id="m-cp-info"></p>'
+      + '</section>'
       + '<div class="m-ed-back" id="m-lib-back" hidden></div>'
       + '<section class="sheet m-key m-lib" id="m-lib-sheet" role="dialog" aria-modal="true" aria-labelledby="m-lib-title" hidden>'
       + '<header><h2 id="m-lib-title"><small>Mis melodías</small><span>Guardar</span></h2><button class="btn" id="m-lib-done">Cerrar</button></header>'
@@ -549,7 +654,8 @@
       + '<section class="sheet m-key m-q" id="m-q-sheet" role="dialog" aria-modal="true" aria-labelledby="m-q-title" hidden>'
       + '<header><h2 id="m-q-title"><small>Cuantizar</small><span></span></h2><button class="btn" id="m-q-done">Cerrar</button></header>'
       + '<p class="m-md-tip">Acerca cada nota a la semicorchea más cercana. «Un poco» la deja a mitad de camino y conserva tu pulso; «Entero» la clava en la rejilla. Puedes pulsar «Un poco» varias veces.</p>'
-      + '<div class="m-q-row"><span>Qué</span><div class="m-q-two" id="m-q-what"><button data-w="part" aria-pressed="false"></button><button data-w="track" aria-pressed="false"></button></div></div>'
+      + '<div class="m-q-row"><span>Qué</span><div class="m-q-two m-q-five" id="m-q-what"><button data-w="part" aria-pressed="false">Todo</button>' + TRACKS.map(t => '<button data-w="' + t.id + '" aria-pressed="false">' + t.code + '</button>').join('') + '</div></div>'
+      + '<div class="m-q-row" id="m-q-irow" hidden><span>Cuál</span><div class="m-ed-snds" id="m-q-inst"></div></div>'
       + '<p class="m-q-now" id="m-q-now" aria-live="polite"></p>'
       + '<div class="m-q-two m-q-go"><button id="m-q-half"><b>Un poco</b><small>a mitad de camino</small></button><button id="m-q-full"><b>Entero</b><small>clavado en la rejilla</small></button></div>'
       + '<button class="btn m-q-undo" id="m-q-undo">Deshacer</button>'
@@ -587,7 +693,11 @@
     $('m-home').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); A.setMode('home'); } });
     on('m-rec', onRec); on('m-play', onPlay); on('m-undo', onUndo);
     on('m-bars', cycleBars);
-    on('m-metro', () => { man.metro = !man.metro; save(); renderOpts(); });
+    on('m-metro', () => { // Callada → Floja → Media → Fuerte
+      if (!man.metro) { man.metro = true; man.mv = 0; } else if (man.mv < 2) man.mv++; else { man.metro = false; man.mv = 1; }
+      save(); renderOpts();
+      if (man.metro && !run) A.whenRunning(() => A.click(A.ctx.currentTime + 0.02, true, MV[man.mv])); // para oír cuánto suena
+    });
     on('m-key', openKey);
     on('m-slide', () => {
       man.slide = SLIDES[(SLIDES.indexOf(man.slide) + 1) % SLIDES.length];
@@ -599,10 +709,57 @@
     on('m-q', openQ); on('m-q-done', closeQ); on('m-q-back', closeQ);
     on('m-q-half', () => quantize(0.5)); on('m-q-full', () => quantize(1));
     on('m-q-undo', () => { if (!qDone) return; qDone--; onUndo(); renderQ(); });
-    $('m-q-what').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; qWhat = b.dataset.w; renderQ(); });
+    $('m-q-what').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b) return; qWhat = b.dataset.w; qInst = ''; renderQ(); });
+    $('m-q-inst').addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (!b) return; qInst = b.dataset.q; renderQ(); });
     root.querySelectorAll('#m-md-list button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
-    on('m-copy', copyPart); on('m-wipe', wipePart);
+    on('m-copy', () => copyPart()); on('m-wipe', wipePart);
+    on('m-autob', () => {
+      autoShow = !autoShow; renderAuto();
+      if (autoShow) say('Filtro de ' + TRACKS.find(t => t.id === man.track).name.toLowerCase() + ': con el bucle sonando (también mientras grabas), desliza el dedo por la barra y el movimiento se queda grabado en la parte.', 8000);
+    });
+    on('m-auto-clr', () => {
+      const i = run ? run.part : man.part, P = man.parts[i], t = man.track;
+      if (!autoOf(P, t).length) return;
+      pushUndo(i); P.auto[t] = []; save(); renderAuto(); draw();
+      say('Movimiento del filtro borrado en ' + TRACKS.find(x => x.id === t).name.toLowerCase() + '. «Deshacer» lo recupera.');
+    });
+    {
+      const bar = $('m-auto-bar');
+      const val = e => { const r = bar.getBoundingClientRect(); return Math.round(Math.min(1, Math.max(0, (e.clientX - r.left - 8) / (r.width - 16))) * 100); };
+      const set = v => { // sin bucle, cambia el filtro fijo de la pista; con bucle, manda el dedo y se graba
+        const h = autoHold; h.v = v;
+        if (run) A.fxLive(FXK[h.t], v / 100);
+        else { A.state.fx[FXK[h.t]].cut = v / 100; A.applyFx(man.bpm); h.fixed = true; }
+        renderAuto();
+      };
+      bar.addEventListener('pointerdown', e => {
+        if (autoHold) return;
+        e.preventDefault();
+        try { bar.setPointerCapture(e.pointerId); } catch (err) { /* da igual */ }
+        autoHold = { id: e.pointerId, t: man.track, v: 0, rec: null };
+        A.whenRunning(() => { if (autoHold) set(autoHold.v); });
+        set(val(e));
+      });
+      bar.addEventListener('pointermove', e => { if (autoHold && autoHold.id === e.pointerId) set(val(e)); });
+      const up = e => {
+        const h = autoHold;
+        if (!h || h.id !== e.pointerId) return;
+        autoHold = null;
+        if (h.rec) { save(); say('Movimiento del filtro grabado en ' + TRACKS.find(x => x.id === h.t).name.toLowerCase() + ', parte ' + PARTS[h.part] + '. Se repite en cada vuelta; «Deshacer» o «Borrar» lo quitan.', 6000); }
+        else if (h.fixed) { save(); renderOpts(); if (!run) say('Filtro fijo de la pista cambiado. Para grabar el movimiento, dale a Tocar o a Grabar y mueve la barra mientras suena.', 6000); }
+        if (run && !autoOf(man.parts[run.part], h.t).length) A.fxLive(FXK[h.t], null);
+        renderAuto(); draw();
+      };
+      bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+      bar.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const k = FXK[man.track]; A.state.fx[k].cut = Math.min(1, Math.max(0, A.state.fx[k].cut + (e.key === 'ArrowRight' ? 0.05 : -0.05))); A.applyFx(man.bpm); save(); renderAuto(); renderOpts();
+      });
+    }
     on('m-lib', openLib); on('m-lib-done', closeLib); on('m-lib-back', closeLib);
+    on('m-cp-done', closeCp); on('m-cp-back', closeCp);
+    $('m-cp-grid').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b || b.disabled) return; closeCp(); copyPart(+b.dataset.i); });
     on('m-lib-ok', libSave);
     $('m-lib-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); libSave(); } });
     $('m-lib-list').addEventListener('click', e => {
@@ -651,6 +808,11 @@
     root.querySelectorAll('.m-part').forEach(b => b.addEventListener('click', () => setPart(+b.dataset.i)));
     root.querySelectorAll('.m-lab').forEach(b => b.addEventListener('click', () => { man.track = b.dataset.t; save(); renderTracks(); renderSound(); renderPads(); renderHint(); }));
     root.querySelectorAll('.m-mute').forEach(b => b.addEventListener('click', () => { man.mute[b.dataset.t] = !man.mute[b.dataset.t]; save(); renderTracks(); }));
+    root.querySelectorAll('.m-solo').forEach(b => b.addEventListener('click', () => {
+      const t = b.dataset.t, on = !(solo && solo.t === t && !solo.snd);
+      setSolo(on ? { t } : null);
+      say(on ? 'Solo ' + TRACKS.find(x => x.id === t).name.toLowerCase() + ': lo demás calla hasta que vuelvas a pulsar S.' : 'Vuelve a sonar todo.');
+    }));
     root.querySelectorAll('.m-clr').forEach(b => b.addEventListener('click', () => clearTrack(b.dataset.t)));
     edBuild();
     on('m-key-done', closeKey); on('m-key-back', closeKey);
@@ -673,7 +835,7 @@
     root.querySelector('.stepper').classList.toggle('off', !nb);
     $('m-bars').firstChild.textContent = fixed ? 'Bucle ×2' : 'Bucle';
     $('m-bars').lastChild.textContent = nb ? nb + ' comp.' : P.len ? P.len.toFixed(1) + ' s' : 'Libre';
-    $('m-metro').lastChild.textContent = !nb ? 'No hay' : man.metro ? 'Suena' : 'Callada';
+    $('m-metro').lastChild.textContent = !nb ? 'No hay' : man.metro ? ['Floja', 'Media', 'Fuerte'][man.mv] : 'Callada';
     $('m-metro').disabled = !nb;
     $('m-fx').lastChild.textContent = fxHas(man.track) ? 'Puestos' : 'Ninguno';
     $('m-fx').classList.toggle('on', fxHas(man.track));
@@ -742,9 +904,22 @@
   }
   function closeMode() { $('m-md-back').hidden = true; $('m-md-sheet').hidden = true; }
   // ---------- Cuantizar: acercar lo grabado a la rejilla de semicorcheas, un poco o del todo ----------
-  let qWhat = 'part', qDone = 0;
+  let qWhat = 'part', qInst = '', qDone = 0; // qué se cuantiza: toda la parte, una pista, o un solo instrumento de esa pista (el clap, la ocarina…)
   const qPart = () => man.parts[run ? run.part : man.part];
-  const qSet = P => P.ev.filter(e => qWhat === 'part' || e.t === man.track);
+  const qKey = e => (e.t === 'd' ? (e.kit || man.kit) + ':' + e.n : e.s || trackSound(man, e.t));
+  function qInsts(P) { // los instrumentos que suenan en la pista elegida, con cuántas notas tiene cada uno
+    const out = [], seen = {};
+    if (qWhat === 'part') return out;
+    for (const e of P.ev) if (e.t === qWhat) { const k = qKey(e); if (!seen[k]) out.push(seen[k] = { key: k, n: 0, e }); seen[k].n++; }
+    for (const x of out) {
+      if (qWhat !== 'd') { x.name = sndName(qWhat, x.key); continue; }
+      const kit = x.e.kit || man.kit, K = A.KITS[kit], sl = K && K.slots[x.e.n];
+      x.name = (sl ? sl[0] : x.e.n) + (out.some(y => y !== x && y.e.n === x.e.n) ? ' · ' + (K ? K.name : kit) : '');
+    }
+    return out;
+  }
+  const qSet = P => P.ev.filter(e => qWhat === 'part' || (e.t === qWhat && (!qInst || qKey(e) === qInst)));
+  function qLabel(P) { const T = TRACKS.find(t => t.id === qWhat), x = qInst && qInsts(P).find(y => y.key === qInst); return qWhat === 'part' ? '' : x ? x.name : T.name; }
   const qOff = (e, steps) => { const x = e.p * steps; return (Math.round(x) - x) / steps; }; // lo que le falta para caer en su semicorchea, en fracción de vuelta
   function qMean(P) { // desfase medio de las notas respecto a la rejilla, en milisegundos
     const steps = barsOf(P) * 16, list = qSet(P);
@@ -753,15 +928,22 @@
   }
   function renderQ() {
     if ($('m-q-sheet').hidden) return;
-    const P = qPart(), i = run ? run.part : man.part, tr = TRACKS.find(t => t.id === man.track), bars = barsOf(P), list = qSet(P), ms = qMean(P);
+    const P = qPart(), i = run ? run.part : man.part, insts = qInsts(P);
+    if (qInst && !insts.some(x => x.key === qInst)) qInst = '';
+    const bars = barsOf(P), list = qSet(P), ms = qMean(P), tr = { name: qLabel(P) };
     $('m-q-title').lastChild.textContent = 'Parte ' + PARTS[i];
-    root.querySelectorAll('#m-q-what button').forEach(b => {
-      b.setAttribute('aria-pressed', String(b.dataset.w === qWhat));
-      b.textContent = b.dataset.w === 'part' ? 'Toda la parte' : 'Solo ' + tr.name;
+    root.querySelectorAll('#m-q-what button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === qWhat)));
+    $('m-q-irow').hidden = insts.length < 1;
+    $('m-q-inst').innerHTML = insts.length ? '<button data-q="" aria-pressed="' + !qInst + '">Todos</button>' + insts.map((x, k) => '<button data-k="' + k + '" aria-pressed="false"></button>').join('') : '';
+    $('m-q-inst').querySelectorAll('button[data-k]').forEach(b => {
+      const x = insts[+b.dataset.k];
+      b.dataset.q = x.key; b.setAttribute('aria-pressed', String(x.key === qInst));
+      b.textContent = x.name + ' '; const sm = document.createElement('small'); sm.textContent = x.n; b.appendChild(sm);
     });
     const none = !bars || !list.length;
     $('m-q-now').textContent = !bars ? 'Un bucle libre no tiene compases, así que no hay rejilla a la que acercarlo.'
       : !list.length ? (qWhat === 'part' ? 'Esta parte está vacía.' : 'La pista de ' + tr.name + ' está vacía en esta parte.')
+      : ms >= 0.5 && qWhat !== 'part' ? tr.name + ': ' + list.length + (list.length === 1 ? ' nota. Va' : ' notas. Van') + ' a ' + Math.round(ms) + ' ms de la rejilla de media. Lo demás no se toca.'
       : ms < 0.5 ? list.length + (list.length === 1 ? ' nota, ya clavada' : ' notas, ya clavadas') + ' en la rejilla.'
       : list.length + (list.length === 1 ? ' nota. Va' : ' notas. Van') + ' a ' + Math.round(ms) + ' ms de la rejilla de media.';
     $('m-q-half').disabled = $('m-q-full').disabled = none || ms < 0.5;
@@ -810,7 +992,7 @@
     if (!name) { libNote = 'Escribe un nombre para guardarla.'; renderLib(); return; }
     const list = libRead(), at = list.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
     if (at < 0 && list.length >= LIB_MAX) { libNote = 'Ya hay ' + LIB_MAX + ' guardadas. Borra alguna para guardar otra.'; renderLib(); return; }
-    const rec = { name, at: Date.now(), bpm: man.bpm, part: { bars: barsOf(P) || null, len: barsOf(P) ? null : P.len, name: P.name || '', ev: P.ev.map(e => { const c = Object.assign({}, pinEv(man, Object.assign({}, e))); delete c._skip; delete c._gl; return c; }) } };
+    const rec = { name, at: Date.now(), bpm: man.bpm, part: { bars: barsOf(P) || null, len: barsOf(P) ? null : P.len, name: P.name || '', auto: cleanAuto(P.auto), ev: P.ev.map(e => { const c = Object.assign({}, pinEv(man, Object.assign({}, e))); delete c._skip; delete c._gl; return c; }) } };
     if (at >= 0) list.splice(at, 1);
     list.unshift(rec);
     if (!libWrite(list)) { libNote = 'No se ha podido guardar: el almacenamiento del navegador está lleno o bloqueado.'; renderLib(); return; }
@@ -828,7 +1010,7 @@
     if (!raw.length) { libNote = 'Esa melodía no se puede leer.'; renderLib(); return; }
     const had = man.parts[man.part].ev.length;
     pushUndo(man.part);
-    man.parts[man.part] = { bars: src.bars, len: src.len, ev: raw.sort((a, b) => a.p - b.p), name: cleanName(x.part.name) || cleanName(x.name) };
+    man.parts[man.part] = { bars: src.bars, len: src.len, ev: raw.sort((a, b) => a.p - b.p), name: cleanName(x.part.name) || cleanName(x.name), auto: cleanAuto(x.part.auto) };
     loadSounds(); save(); closeLib(); renderAll(); draw();
     say('«' + cleanLib(x.name) + '» cargada en la parte ' + PARTS[man.part] + (had ? '. «Deshacer» recupera lo que había.' : '.') + (x.bpm && x.bpm !== man.bpm && src.bars ? ' Se grabó a ' + x.bpm + ' bpm; aquí suena a ' + man.bpm + '.' : ''), 7000);
   }
@@ -839,6 +1021,24 @@
     list.splice(i, 1); libWrite(list);
     libAsk = -1; libNote = '«' + cleanLib(x.name) + '» borrada.';
     renderLib();
+  }
+  function renderAuto(pos) { // la barra del filtro: por dónde va ahora y si hay movimiento grabado
+    $('m-autob').setAttribute('aria-pressed', autoShow ? 'true' : 'false');
+    $('m-auto').hidden = !autoShow;
+    const P = man.parts[run ? run.part : man.part];
+    $('m-autob').classList.toggle('has', hasAuto(P));
+    if (!autoShow) return;
+    const t = autoHold ? autoHold.t : man.track, list = autoOf(P, t), name = TRACKS.find(x => x.id === t).name;
+    if (pos === undefined) pos = run && A.ctx ? loopPos(A.ctx.currentTime) : -1;
+    const v = autoHold ? autoHold.v : list.length && pos >= 0 ? Math.round(autoAt(list, pos)) : Math.round(A.state.fx[FXK[t]].cut * 100);
+    if (v === autoSeen && pos !== undefined && !autoHold && run) return;
+    autoSeen = v;
+    const hz = A.fxHz(v / 100), txt = v >= 100 ? 'abierto' : hz >= 1000 ? (hz / 1000).toFixed(1).replace('.', ',') + ' k' : Math.round(hz) + ' Hz';
+    $('m-auto-fill').style.width = 'calc(16px + (100% - 16px) * ' + (v / 100) + ')';
+    $('m-auto-txt').textContent = 'Filtro · ' + name + ' · ' + txt + (autoHold && autoHold.rec ? ' · grabando' : list.length ? ' · con movimiento' : run ? ' · mueve y se graba' : '');
+    $('m-auto-bar').setAttribute('aria-valuenow', v);
+    $('m-auto-bar').classList.toggle('rec', !!(autoHold && autoHold.rec));
+    $('m-auto-clr').disabled = !list.length;
   }
   // ---------- Nombre de la parte ----------
   const partLabel = i => (man.parts[i].name ? PARTS[i] + ' · ' + man.parts[i].name : 'parte ' + PARTS[i]);
@@ -880,7 +1080,7 @@
   function openQ() {
     if (free || (run && run.rec)) { say('Para de grabar antes de cuantizar.'); return; }
     held.forEach((h, id) => padUp(id));
-    qDone = 0;
+    qDone = 0; qInst = '';
     $('m-q-back').hidden = false; $('m-q-sheet').hidden = false;
     renderQ();
     $('m-q-done').focus({ preventScroll: true });
@@ -905,8 +1105,7 @@
     for (const [a, b] of links) { const d = b.p - a.p; if (d > 0.0005) a.d = d; else delete b.g; }
     P.ev.sort((a, b) => a.p - b.p);
     reindex(); save(); renderAll(); renderQ();
-    const tr = TRACKS.find(t => t.id === man.track);
-    say((k === 1 ? 'Cuantizado entero: ' : 'Cuantizado un poco: ') + (qWhat === 'part' ? 'la parte ' + PARTS[i] : tr.name + ' de la parte ' + PARTS[i]) + '. «Deshacer» lo quita.');
+    say((k === 1 ? 'Cuantizado entero: ' : 'Cuantizado un poco: ') + (qWhat === 'part' ? 'la parte ' + PARTS[i] : qLabel(P) + ' de la parte ' + PARTS[i]) + '. «Deshacer» lo quita.');
   }
   // ---------- Pasar a Normal: las partes, nota a nota, a la canción del modo normal ----------
   let nx = { all: false, reps: 4, at: 'end' };
@@ -1072,6 +1271,7 @@
     root.querySelectorAll('#m-nx-how button').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === man.nx ? 'true' : 'false'));
     const size = (i, k) => (G && !barsOf(man.parts[i]) ? G.parts[k].n + (G.parts[k].n === 1 ? ' compás' : ' compases') + ' (bucle libre)' : nxSize(man.parts[i]));
     let info = which.map((i, k) => 'Parte ' + PARTS[i] + ': ' + size(i, k) + ' × ' + nx.reps).join(' · ') + (muted.length ? '. No pasa lo callado: ' + muted.join(', ') + '.' : '.');
+    if (which.some(i => hasAuto(man.parts[i]))) info += ' El movimiento del filtro no pasa a Normal: se queda en Manual.';
     if (G) info += ' ' + nxNote(G);
     $('m-nx-info').textContent = info;
     $('m-nx-about').textContent = grid
@@ -1191,11 +1391,11 @@
     $('m-ed-play').textContent = run ? '■ Parar' : '▶ Tocar';
     $('m-ed-ctl').setAttribute('aria-disabled', e ? 'false' : 'true');
     const ids = edSounds(), others = edAll().length - list.length;
-    $('m-ed-snds').innerHTML = ids.map(id => { const n = edAll().filter(x => edSnd(x) === id).length; return '<button data-s="' + id + '" aria-pressed="' + (id === ed.snd ? 'true' : 'false') + '">' + sndName(ed.t, id) + (n ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('')
+    $('m-ed-snds').innerHTML = '<button data-solo aria-pressed="' + (solo && solo.ed ? 'true' : 'false') + '" class="solo">Solo</button>' + ids.map(id => { const n = edAll().filter(x => edSnd(x) === id).length; return '<button data-s="' + id + '" aria-pressed="' + (id === ed.snd ? 'true' : 'false') + '">' + sndName(ed.t, id) + (n ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('')
       + '<button class="more" data-more="1">＋ Otro</button><button class="more" data-fx="1">Efectos</button>';
     $('m-ed-paint').setAttribute('aria-pressed', ed.paint ? 'true' : 'false');
     const grey = others ? ' En gris, ' + (others === 1 ? 'la nota' : 'las ' + others + ' notas') + ' de los otros instrumentos: toca su nombre arriba para editarlas.' : '';
-    $('m-ed-info').textContent = e ? 'Nota ' + (list.indexOf(e) + 1) + ' de ' + list.length + ' · ' + edName(e) + ' · ' + edWhere(e) + '. Arrástrala para moverla.'
+    $('m-ed-info').textContent = e ? 'Nota ' + (list.indexOf(e) + 1) + ' de ' + list.length + ' · ' + edName(e) + ' · ' + edWhere(e) + '. Arrástrala para moverla' + (drum ? '.' : '; tira del tirador de su derecha para estirarla.')
       : ed.paint ? 'Pintar: toca el lienzo para poner una nota de ' + sndName(ed.t, ed.snd) + (barsOf(edPart()) ? ', en su semicorchea' : '') + '. Toca una nota para elegirla.' + grey
       : list.length + (list.length === 1 ? ' nota' : ' notas') + ' de ' + sndName(ed.t, ed.snd) + '. Toca una para elegirla y arrástrala para moverla. Arrastra el fondo para ver el resto.' + grey;
     const v = Math.round((e ? evVol(e) : 1) * 100);
@@ -1253,16 +1453,23 @@
       g.beginPath(); g.roundRect ? g.roundRect(x, top + r * rh + 1.5, nw, Math.max(4, rh - 3), 2.5) : g.rect(x, top + r * rh + 1.5, nw, Math.max(4, rh - 3)); g.fill();
     }
     g.globalAlpha = 1;
-    for (const e of edList()) {
+    for (const e of edList()) for (const wrap of [0, 1]) { // wrap: el trozo que da la vuelta y asoma al principio
       const r = edRowOf(e, G.rows);
       if (r < 0) continue;
-      const x = G.xOf(e.p), nw = e.t === 'd' ? 9 : Math.max(9, e.d * G.px), y = top + r * rh + 1.5, nh = Math.max(4, rh - 3);
-      if (x + nw < ED_GUT || x > w) continue;
+      const x = G.xOf(e.p - wrap), nw = e.t === 'd' ? 9 : Math.max(9, e.d * G.px), y = top + r * rh + 1.5, nh = Math.max(4, rh - 3);
+      if (x + nw < ED_GUT + 2 || x > w) continue;
       g.globalAlpha = 0.35 + 0.65 * Math.min(1, evVol(e));
       g.fillStyle = e.t === 'd' ? A.SLOT_COLOR[e.n] : A.DEG_COLOR[e.n % 7];
       g.beginPath(); g.roundRect ? g.roundRect(x, y, nw, nh, 2.5) : g.rect(x, y, nw, nh); g.fill();
       g.globalAlpha = 1;
-      if (e === ed.sel) { g.strokeStyle = css.ink; g.lineWidth = 2.5; g.beginPath(); g.roundRect ? g.roundRect(x - 2, y - 2, nw + 4, nh + 4, 4) : g.rect(x - 2, y - 2, nw + 4, nh + 4); g.stroke(); }
+      if (e === ed.sel) {
+        g.strokeStyle = css.ink; g.lineWidth = 2.5; g.beginPath(); g.roundRect ? g.roundRect(x - 2, y - 2, nw + 4, nh + 4, 4) : g.rect(x - 2, y - 2, nw + 4, nh + 4); g.stroke();
+        if (e.t !== 'd') { // el tirador para estirarla
+          const hx = x + nw + 2, hh = Math.max(nh + 8, 22), hy = y + nh / 2 - hh / 2;
+          g.fillStyle = css.ink; g.beginPath(); g.roundRect ? g.roundRect(hx, hy, 12, hh, 4) : g.rect(hx, hy, 12, hh); g.fill();
+          g.fillStyle = css.bg; g.fillRect(hx + 3.5, hy + hh / 2 - 5, 1.5, 10); g.fillRect(hx + 7, hy + hh / 2 - 5, 1.5, 10);
+        }
+      }
     }
     if (pos >= 0) { g.fillStyle = css.ink; g.fillRect(G.xOf(pos), 0, 2, h - 10); }
     g.restore();
@@ -1278,12 +1485,24 @@
     for (const e of list || edList()) {
       const r = edRowOf(e, G.rows);
       if (r < 0) continue;
-      const nx = G.xOf(e.p), nw = e.t === 'd' ? 9 : Math.max(9, e.d * G.px), ny = 2 + r * G.rowH;
-      const dx = x < nx ? nx - x : x > nx + nw ? x - nx - nw : 0, dy = y < ny ? ny - y : y > ny + G.rowH ? y - ny - G.rowH : 0;
-      const d = dx + dy * 1.4 + (e === ed.sel ? -3 : 0);
-      if (d < bd) { bd = d; best = e; }
+      const nw = e.t === 'd' ? 9 : Math.max(9, e.d * G.px), ny = 2 + r * G.rowH;
+      for (const wrap of [0, 1]) {
+        const nx = G.xOf(e.p - wrap);
+        if (wrap && nx + nw < ED_GUT + 2) continue;
+        const dx = x < nx ? nx - x : x > nx + nw ? x - nx - nw : 0, dy = y < ny ? ny - y : y > ny + G.rowH ? y - ny - G.rowH : 0;
+        const d = dx + dy * 1.4 + (e === ed.sel ? -3 : 0);
+        if (d < bd) { bd = d; best = e; }
+      }
     }
     return best;
+  }
+  function edGrip(cx, cy) { // ¿el dedo cae en el tirador de la nota elegida?
+    const e = ed.sel;
+    if (!e || e.t === 'd' || edList().indexOf(e) < 0) return false;
+    const G = edGeo(), box = G.cv.getBoundingClientRect(), x = cx - box.left, y = cy - box.top, r = edRowOf(e, G.rows);
+    if (r < 0) return false;
+    const nw = Math.max(9, e.d * G.px), ny = 2 + r * G.rowH;
+    return [G.xOf(e.p) + nw, G.xOf(e.p - 1) + nw].some(end => end > ED_GUT && x >= end - 4 && x <= end + 26 && y >= ny - 12 && y <= ny + G.rowH + 12);
   }
   function edAdd(cx, cy) { // Pintar: una nota nueva del instrumento elegido, donde se toca
     const P = edPart(), G = edGeo(), box = G.cv.getBoundingClientRect(), x = cx - box.left, y = cy - box.top;
@@ -1321,6 +1540,7 @@
   function edPickSound(id) {
     if (!ed || id === ed.snd) return;
     ed.snd = id; ed.sel = edList()[0] || null;
+    if (solo && solo.ed) solo.snd = id;
     if (ed.t === 'd') { if (A.KITS[id]) A.loadKit(id); } else if (ed.t === 'b') { if (A.BASS_SOUNDS[id]) A.loadBass(id); } else if (A.INST[id]) A.loadInst(id);
     if (!ed.sel) ed.paint = true; else edShow(ed.sel);
     edRender();
@@ -1348,6 +1568,7 @@
     if (!ed) return;
     const dirty = ed.dirty;
     ed = null;
+    if (solo && solo.ed) { solo = null; sounding.forEach(s => A.release(s.v, 0.05)); sounding = []; renderTracks(); }
     $('m-ed-back').hidden = true; $('m-ed').hidden = true;
     if (!quiet) { renderAll(); if (dirty) say('Notas retocadas. «Deshacer» deja la parte como estaba antes de abrir el editor.'); }
   }
@@ -1368,8 +1589,9 @@
     cv.addEventListener('pointerdown', e => {
       if (!ed || ed.drag) return;
       e.preventDefault();
-      const hit = edHit(e.clientX, e.clientY, null, ed.paint ? 3 : 18); // al pintar, solo cuenta dar de lleno en una nota
-      ed.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, hit, p0: hit ? hit.p : 0, v0: ed.x, moved: false };
+      const grip = edGrip(e.clientX, e.clientY);
+      const hit = grip ? ed.sel : edHit(e.clientX, e.clientY, null, ed.paint ? 3 : 18); // al pintar, solo cuenta dar de lleno en una nota
+      ed.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, hit, grip, d0: hit ? hit.d : 0, p0: hit ? hit.p : 0, v0: ed.x, moved: false };
       try { cv.setPointerCapture(e.pointerId); } catch (err) { /* da igual */ }
       if (hit && hit !== ed.sel) { ed.sel = hit; edRender(); }
     });
@@ -1380,7 +1602,8 @@
       if (!d.moved && Math.abs(dx) < 7) return;
       d.moved = true;
       const G = edGeo();
-      if (d.hit) { edTouch(); d.hit.p = Math.min(0.9995, Math.max(0, d.p0 + dx / G.px)); edPart().ev.sort((a, b) => a.p - b.p); reindex(); edRender(); }
+      if (d.grip) { edTouch(); d.hit.d = Math.min(0.9, Math.max(0.04 / lenOf(edPart()), d.d0 + dx / G.px)); reindex(); edRender(); }
+      else if (d.hit) { edTouch(); d.hit.p = Math.min(0.9995, Math.max(0, d.p0 + dx / G.px)); edPart().ev.sort((a, b) => a.p - b.p); reindex(); edRender(); }
       else { ed.x = d.v0 - dx / G.px; edClampX(); edPaint(); }
     });
     const up = e => {
@@ -1401,6 +1624,12 @@
     on('m-ed-prev', near(-1)); on('m-ed-next', near(1));
     on('m-ed-paint', () => { ed.paint = !ed.paint; if (ed.paint) ed.sel = null; edRender(); });
     $('m-ed-snds').addEventListener('click', e => {
+      if (e.target.closest('[data-solo]')) { // oír solo el instrumento que se edita
+        const on = !(solo && solo.ed);
+        setSolo(on ? { t: ed.t, snd: ed.snd, ed: true } : null);
+        $('m-ed-info').textContent = on ? 'Solo ' + sndName(ed.t, ed.snd) + ': dale a Tocar y lo demás calla. Vuelve a pulsar «Solo» para oírlo todo.' : 'Vuelve a sonar todo.';
+        return;
+      }
       const b = e.target.closest('[data-s]');
       if (b) { edPickSound(b.dataset.s); return; }
       if (e.target.closest('[data-more]')) openPk();
@@ -1461,6 +1690,7 @@
   function renderTracks() {
     root.querySelectorAll('.m-lab').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === man.track ? 'true' : 'false'));
     root.querySelectorAll('.m-mute').forEach(b => b.setAttribute('aria-pressed', man.mute[b.dataset.t] ? 'true' : 'false'));
+    root.querySelectorAll('.m-solo').forEach(b => b.setAttribute('aria-pressed', solo && solo.t === b.dataset.t ? 'true' : 'false'));
     draw();
   }
   function renderSound() {
@@ -1515,7 +1745,7 @@
     }
     $('m-hint').textContent = text;
   }
-  function renderAll() { renderOpts(); renderTransport(); renderParts(); renderTracks(); renderSound(); renderHint(); renderAudio(); }
+  function renderAll() { renderOpts(); renderTransport(); renderParts(); renderTracks(); renderSound(); renderHint(); renderAudio(); autoSeen = -1; renderAuto(); }
 
   // ---------- Dibujo de las pistas: cada nota donde cayó de verdad ----------
   let css = null;
@@ -1553,7 +1783,7 @@
       if (T.id === man.track) { g.strokeStyle = css.ink; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(1, y + 1, w - 2, ih - 2, 5) : g.rect(1, y + 1, w - 2, ih - 2); g.stroke(); }
       for (const e of evs) {
         if (e.t !== T.id) continue;
-        g.globalAlpha = (man.mute[T.id] ? 0.3 : 1) * (0.35 + 0.65 * Math.min(1, evVol(e))); // las notas flojas se ven más claras
+        g.globalAlpha = (trackHeard(T.id) ? 1 : 0.3) * (0.35 + 0.65 * Math.min(1, evVol(e))); // las notas flojas se ven más claras
         const x = e.p * w;
         if (T.id === 'd') {
           const s = DRUMS.indexOf(e.n), sh = (ih - 6) / 8;
@@ -1565,6 +1795,14 @@
         g.fillRect(x, top, Math.min(len, w - x), hh);
         if (x + len > w && !free) g.fillRect(0, top, x + len - w, hh); // la nota sigue al dar la vuelta
         if (e.a) { g.strokeStyle = css.ink; g.lineWidth = 1.5; g.strokeRect(x + 0.75, top + 0.75, Math.max(2, Math.min(len, w - x) - 1.5), hh - 1.5); }
+      }
+      const au = free ? [] : autoOf(man.parts[run ? run.part : man.part], T.id);
+      if (au.length) { // el movimiento del filtro: arriba, abierto; abajo, cerrado
+        const yy = v => y + ih - 2.5 - (v / 100) * (ih - 5);
+        g.globalAlpha = 0.75; g.strokeStyle = css.ink; g.lineWidth = 1.5; g.setLineDash([3, 2]);
+        g.beginPath(); g.moveTo(0, yy(autoAt(au, 0)));
+        for (const q of au) g.lineTo(q[0] * w, yy(q[1]));
+        g.lineTo(w, yy(autoAt(au, 0.9999))); g.stroke(); g.setLineDash([]);
       }
     });
     g.globalAlpha = 1;
@@ -1586,6 +1824,7 @@
     closeKey();
     if (free) closeFree(true);
     stopRun();
+    solo = null;
     held.forEach((h, id) => padUp(id));
     if (audio) { const a = audio; audio = null; clearInterval(audioTick); a.stop(); }
     save();
@@ -1660,7 +1899,7 @@
     demo: demoPlay, demoStop,
     clearTrack(t) { const i = run ? run.part : man.part, P = man.parts[i]; if (!P.ev.some(e => e.t === t)) return; pushUndo(i); P.ev = P.ev.filter(e => e.t !== t); reindex(); save(); renderAll(); },
     copyPart,
-    copyTo(a, b) { const src = man.parts[a]; pushUndo(b); man.parts[b] = { bars: src.bars || barsOf(src) || null, len: src.len, ev: src.ev.map(e => { const c = Object.assign({}, e); delete c._skip; delete c._gl; return c; }) }; save(); renderAll(); },
+    copyTo(a, b) { const src = man.parts[a]; pushUndo(b); man.parts[b] = { auto: cleanAuto(src.auto), bars: src.bars || barsOf(src) || null, len: src.len, ev: src.ev.map(e => { const c = Object.assign({}, e); delete c._skip; delete c._gl; return c; }) }; save(); renderAll(); },
     nxOpen: openNx, nxGo: goNx, nxClose: closeNx, nxShown: () => !$('m-nx').hidden,
     nxSet(o) { if (o.how) man.nx = o.how; if ('all' in o) nx.all = o.all; if (o.reps) nx.reps = o.reps; if (o.at) nx.at = o.at; save(); if (!$('m-nx').hidden) renderNx(); },
   };
@@ -1674,5 +1913,5 @@
     const G = exportGrid([i]);
     return A.openManualGrid(Object.assign(G, { name: partLabel(i) + (reps > 1 ? ' × ' + reps : ''), reps: reps || 1, at: 'end', note: nxNote(G), names: [P.name || ''] }));
   }
-  window.TumbaoManual = { sanitize, init, enter, leave, tut, listParts, bring, build: '20261222-guardar1' };
+  window.TumbaoManual = { sanitize, init, enter, leave, tut, listParts, bring, build: '20261230-filtro1' };
 })();
