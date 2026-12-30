@@ -49,7 +49,11 @@
 .m-play { background: var(--ink); border-color: var(--ink); color: var(--bg) !important; }
 .m-play.on { background: var(--surface); border-color: var(--ink); color: var(--ink) !important; }
 .m-parts { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
-.m-parts #m-copy { grid-column: span 3; } .m-parts #m-wipe { grid-column: span 2; } .m-parts #m-lib { grid-column: span 3; }
+.m-parts #m-seq, .m-parts #m-copy, .m-parts #m-wipe, .m-parts #m-lib { grid-column: span 2; }
+.m-parts .m-seq { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.m-parts .m-seq[aria-pressed="true"] { background: #FF5A2E; border-color: #FF5A2E; color: #14172B; }
+.m-vz .m-vz-rec { width: 100%; margin: 10px 0; height: 52px; font-size: 15px; } .m-vz .m-vz-rec:disabled { opacity: 0.4; }
+.m-vz #m-vz-acts { margin-top: 10px; }
 .m-parts .m-act { height: 36px; }
 .m-cp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
 .m-cp-grid button { height: 62px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 3px; overflow: hidden; }
@@ -170,7 +174,9 @@
 .man-in .opts.two { grid-template-columns: repeat(2, 1fr); }
 #m-alt[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 #m-alt[aria-pressed="true"] small, #m-alt[aria-pressed="true"] span { color: inherit; }
-.m-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: none; }
+.m-foot { display: grid; grid-template-columns: 1.15fr 0.7fr 1.15fr; gap: 6px; flex: none; }
+.m-foot .btn { padding-left: 4px; padding-right: 4px; font-size: 12.5px; min-width: 0; white-space: nowrap; }
+#man.tut-on .m-foot { grid-template-columns: 1fr 1fr; } #man.tut-on #m-vz-open { display: none; }
 .m-parts .m-act { font-size: 11px; letter-spacing: -0.01em; }
 .m-parts .m-part b { font-family: var(--font-display); font-size: 17px; } .m-parts .m-part.named b { font-size: 14px; } .m-parts .m-part small { font-size: 8.5px; }
 .m-parts .m-act.m-save { color: var(--ink); border: 1.5px solid #FF5A2E; }

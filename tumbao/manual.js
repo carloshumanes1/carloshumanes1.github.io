@@ -69,6 +69,7 @@
     if (!raw || typeof raw !== 'object') return d;
     d.key = Math.round(num(raw.key, 0, 11, d.key)); d.key0 = Math.round(num(raw.key0, 0, 11, d.key)); d.mode = MODE_IDS.includes(raw.mode) ? raw.mode : 'min';
     d.bpm = Math.round(num(raw.bpm, 50, 200, d.bpm)); d.bars = BAR_OPTS.includes(raw.bars) ? raw.bars : d.bars; d.metro = raw.metro !== false; d.mv = [0, 1, 2].includes(raw.mv) ? raw.mv : 1;
+    d.voz = raw.voz && raw.voz.dur > 0.2 ? { dur: +raw.voz.dur, mode: raw.voz.mode === 'seq' ? 'seq' : 'part', part: Math.round(num(raw.voz.part, 0, PARTS.length - 1, 0)), bpm: Math.round(num(raw.voz.bpm, 50, 200, d.bpm)), vol: num(raw.voz.vol, 0, 1.5, 1), id: +raw.voz.id || 0 } : null;
     d.part = Math.round(num(raw.part, 0, PARTS.length - 1, 0)); d.track = ['d', 'c', 'b', 'm'].includes(raw.track) ? raw.track : 'c';
     for (const k of ['kit', 'inst', 'bass', 'mel']) if (typeof raw[k] === 'string') d[k] = raw[k].slice(0, 20);
     d.color = Math.round(num(raw.color, 0, 2, 1)); d.alt = !!raw.alt; d.octB = Math.round(num(raw.octB, 0, 1, 0)); d.octM = Math.round(num(raw.octM, 0, 2, 1));
@@ -234,6 +235,7 @@
       }
       if (run.t0 + len >= hor) break;
       run.t0 += len; run.cyc++; run.idx = 0; run.bi = 0; run.snap = false; // la vuelta siguiente; cada vuelta grabada es una capa
+      if (run.seq && !run.rec && run.next === null) { const n = seqNext(run.part); if (n !== run.part) run.next = n; } // seguido: toca la siguiente parte con algo
       if (run.next !== null && run.next !== run.part) {
         const P2 = man.parts[run.next];
         if (!lenOf(P2)) P2.len = len; // una parte nueva y libre hereda la medida
@@ -242,13 +244,57 @@
       }
       run.next = null;
       run.bars = barsOf(man.parts[run.part]); run.len = lenOf(man.parts[run.part]);
+      vzLap();
       if (run.rec) save();
     }
   }
   const pickWin = P => { const len = lenOf(P), b = barsOf(P); return len ? (b ? Math.min(0.12, 0.6 * len / (b * 16)) : 0.08) / len : 0; }; // menos de media semicorchea antes del final, en fracción de vuelta
   const pickups = P => { const w = pickWin(P); return P.ev.filter(e => heard(e) && 1 - e.p <= w); };
   function frame() { draw(); raf = (run || (free && !free.wait)) ? requestAnimationFrame(frame) : 0; }
-  function startRun(rec, at) {
+  // Seguido: las partes que tienen algo suenan una detrás de otra, y al acabar la última vuelve la primera
+  const seqOk = j => man.parts[j].ev.length > 0 && lenOf(man.parts[j]) > 0;
+  const seqNext = i => { for (let k = 1; k <= PARTS.length; k++) { const j = (i + k) % PARTS.length; if (seqOk(j)) return j; } return i; };
+  const seqFirst = () => { for (let j = 0; j < PARTS.length; j++) if (seqOk(j)) return j; return -1; };
+  const seqList = () => PARTS.filter((L, j) => seqOk(j));
+  function onSeq() {
+    if (free) return;
+    if (run && run.seq) { stopRun(); return; }
+    if (run && run.rec) { say('Para de grabar antes de ponerlas seguidas.'); return; }
+    const f = seqFirst(), L = seqList();
+    if (f < 0) { say('Todavía no hay nada grabado en ninguna parte.'); return; }
+    const tail = L.length > 1 ? 'Suenan seguidas las partes ' + L.join(', ') + '; al acabar la ' + L[L.length - 1] + ' vuelve la ' + L[0] + '. «Parar» corta.' : 'Solo la parte ' + L[0] + ' tiene algo: graba en otra (o usa «Copiar a…») para oírlas seguidas.';
+    if (run) { run.seq = true; renderParts(); say('Desde aquí siguen seguidas. ' + tail, 7000); return; }
+    man.part = f; renderAll();
+    startRun(false, undefined, true);
+    say(tail, 7000);
+  }
+  // ---------- Voz en Manual: una toma de micro encima de una parte en bucle o de todas seguidas ----------
+  const VZ_KEY = 'manual-voz', VZ_MAX = 180;
+  let vz = { raw: null, buf: null, src: null, g: null, end: 0, mic: null, armed: null, mode: 'part', note: '', busy: '' };
+  function vzBuf() {
+    if (vz.buf || !vz.raw || !A.ctx) return vz.buf;
+    const x = new Int16Array(vz.raw.pcm), b = A.ctx.createBuffer(1, x.length, vz.raw.sr), y = b.getChannelData(0);
+    for (let i = 0; i < x.length; i++) y[i] = x[i] / 32767;
+    return (vz.buf = b);
+  }
+  function vzStop() { if (vz.src) { try { vz.src.stop(); } catch (e) { /* ya paró */ } vz.src = null; } }
+  function vzStart(t0) { // la voz, por su volumen, a la salida (entra en «Grabar audio»)
+    if (!man.voz || vz.mic || !vzBuf()) return;
+    vzStop();
+    const ctx = A.ctx, now = ctx.currentTime, late = Math.max(0, now - t0);
+    if (late >= vz.buf.duration) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = vz.buf; g.gain.value = man.voz.vol; src.connect(g).connect(A.master);
+    src.start(Math.max(t0, now), late);
+    src.onended = () => { if (vz.src === src) vz.src = null; };
+    vz.src = src; vz.g = g; vz.end = t0 + vz.buf.duration;
+  }
+  const vzFits = () => !!(run && man.voz && (man.voz.mode === 'seq' ? run.seq && run.part === seqFirst() : !run.seq && run.part === man.voz.part));
+  function vzLap() { // empieza una vuelta: la voz vuelve a entrar con su parte (o con la primera, si va con todas seguidas)
+    if (!vzFits()) return;
+    if (man.voz.mode === 'seq' || !vz.src || vz.end <= run.t0 + 0.05) vzStart(run.t0);
+  }
+  function startRun(rec, at, seq) {
     A.whenRunning(() => {
       if (run) return;
       const P = man.parts[man.part], len = lenOf(P), ctx = A.ctx;
@@ -270,7 +316,8 @@
           for (const e of pk) { const dur = Math.max(e.t === 'c' ? 0.16 : 0.09, e.d * len), vs = sound(e, t0 - (1 - e.p) * len, dur); for (const v of vs) if (v) sounding.push({ v, end: t0 + dur + 0.6 }); }
         }
       }
-      run = { part: man.part, len, bars: barsOf(P), t0, cyc: 0, idx: 0, bi: 0, rec: !!rec, snap: false, next: null };
+      run = { part: man.part, len, bars: barsOf(P), t0, cyc: 0, idx: 0, bi: 0, rec: !!rec, snap: false, next: null, seq: !!seq };
+      vzLap();
       timer = setInterval(tick, 25);
       tick();
       if (!raf) raf = requestAnimationFrame(frame);
@@ -285,6 +332,8 @@
     if (autoHold) autoHold.rec = false; // el dedo sigue en la barra, pero ya no hay vuelta en la que grabar
     run = null;
     autoStop();
+    vzStop();
+    if (vz.mic) vzFinish();
     sounding.forEach(s => A.release(s.v, 0.05)); sounding = [];
     for (const p of man.parts) for (const e of p.ev) { delete e._skip; delete e._gl; }
     if (wasRec) save();
@@ -590,14 +639,24 @@
       + '<div class="opts five"><button class="opt" id="m-bars"><small class="cap">Bucle</small><span></span></button><button class="opt" id="m-metro"><small class="cap">Claqueta</small><span></span></button>'
       + '<button class="opt" id="m-mode"><small class="cap">Modo</small><span></span></button><button class="opt" id="m-q"><small class="cap">Cuantizar</small><span>Notas</span></button><button class="opt" id="m-fx"><small class="cap">Efectos</small><span></span></button></div>'
       + '<div class="m-parts" role="group" aria-label="Partes">' + PARTS.map((p, i) => '<button class="m-part" data-i="' + i + '" aria-pressed="false"><b>' + p + '</b><small></small></button>').join('')
-      + '<button class="m-act" id="m-copy">Copiar a…</button><button class="m-act" id="m-wipe">Vaciar</button><button class="m-act m-save" id="m-lib">Guardar</button></div>'
+      + '<button class="m-act m-seq" id="m-seq" aria-pressed="false">▶ Seguido</button><button class="m-act" id="m-copy">Copiar a…</button><button class="m-act" id="m-wipe">Vaciar</button><button class="m-act m-save" id="m-lib">Guardar</button></div>'
       + '<div class="m-tracks"><div class="m-labs">' + TRACKS.map(t => '<button class="m-lab" data-t="' + t.id + '" aria-pressed="false" style="--c:' + t.color + '"><i></i>' + t.code + '</button>').join('') + '</div>'
       + '<canvas id="m-cv" aria-hidden="true"></canvas>'
       + '<div class="m-side">' + TRACKS.map(t => '<div><button class="m-mute" data-t="' + t.id + '" aria-pressed="false" aria-label="Silenciar ' + t.name + '">M</button><button class="m-solo" data-t="' + t.id + '" aria-pressed="false" aria-label="Oír solo ' + t.name + '">S</button><button class="m-clr" data-t="' + t.id + '" aria-label="Borrar la pista de ' + t.name + '">×</button></div>').join('') + '</div></div>'
       + '<p class="m-hint" id="m-hint" aria-live="polite"></p>'
       + '<div class="opts" id="m-snd"><button class="opt" id="m-key"><small class="cap">Tono</small><span></span></button><button class="opt" id="m-slide"><small class="cap">Transición</small><span></span></button><button class="opt" id="m-sound"><small class="cap"></small><span></span></button><button class="opt" id="m-opt2"><small class="cap"></small><span></span></button><button class="opt" id="m-alt" aria-pressed="false"><small class="cap">Acordes</small><span></span></button></div>'
       + '<div class="pads" id="m-pads"></div>'
-      + '<div class="m-foot"><button class="btn m-audio" id="m-audio"></button><button class="btn m-audio" id="m-nx-open">Pasar a Normal ›</button></div>'
+      + '<div class="m-foot"><button class="btn m-audio" id="m-audio"></button><button class="btn m-audio" id="m-vz-open">Voz</button><button class="btn m-audio" id="m-nx-open">Pasar a Normal ›</button></div>'
+      + '<div class="m-ed-back" id="m-vz-back" hidden></div>'
+      + '<section class="sheet m-key m-vz" id="m-vz-sheet" role="dialog" aria-modal="true" aria-labelledby="m-vz-title" hidden>'
+      + '<header><h2 id="m-vz-title"><small>Manual</small><span>Voz</span></h2><button class="btn" id="m-vz-done">Cerrar</button></header>'
+      + '<p class="m-md-tip" id="m-vz-tip"></p>'
+      + '<div class="m-q-row"><span>Sobre</span><div class="m-q-two" id="m-vz-mode"><button data-m="part" aria-pressed="false"></button><button data-m="seq" aria-pressed="false">Todas seguidas</button></div></div>'
+      + '<button class="m-key-home m-vz-rec" id="m-vz-rec"></button>'
+      + '<label class="m-ed-row" id="m-vz-volrow"><span>Volumen</span><input type="range" id="m-vz-vol" min="0" max="150" step="1" value="100"><b id="m-vz-volv">100 %</b></label>'
+      + '<div class="m-q-two" id="m-vz-acts"><button id="m-vz-play">▶ Oír con la música</button><button id="m-vz-del">Quitar la voz</button></div>'
+      + '<p class="m-ed-info" id="m-vz-info" aria-live="polite"></p>'
+      + '</section>'
       + '</div>'
       + '<div class="m-ed-back" id="m-nx-back" hidden></div>'
       + '<section class="sheet m-key m-nx" id="m-nx" role="dialog" aria-modal="true" aria-labelledby="m-nx-title" hidden>'
@@ -759,6 +818,22 @@
     }
     on('m-lib', openLib); on('m-lib-done', closeLib); on('m-lib-back', closeLib);
     on('m-cp-done', closeCp); on('m-cp-back', closeCp);
+    on('m-seq', onSeq);
+    on('m-vz-open', () => { if (vz.mic) { stopRun(); return; } openVz(); }); on('m-vz-done', closeVz); on('m-vz-back', closeVz);
+    $('m-vz-mode').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; vz.mode = b.dataset.m; renderVz(); });
+    on('m-vz-rec', vzRec);
+    $('m-vz-vol').addEventListener('input', e => { if (!man.voz) return; man.voz.vol = +e.target.value / 100; if (vz.g) vz.g.gain.value = man.voz.vol; $('m-vz-volv').textContent = e.target.value + ' %'; save(); });
+    on('m-vz-play', () => {
+      if (!man.voz) return;
+      if (run) { stopRun(); renderVz(); return; }
+      closeVz();
+      if (man.voz.mode === 'seq') onSeq(); else { man.part = man.voz.part; renderAll(); startRun(false); }
+    });
+    on('m-vz-del', () => {
+      if (!man.voz) return;
+      if (!vz.ask) { vz.ask = true; renderVz(); return; }
+      vz.ask = false; vzStop(); man.voz = null; vz.raw = null; vz.buf = null; A.idb.del(VZ_KEY); save(); vz.note = 'Voz quitada.'; renderVz(); renderAudio();
+    });
     $('m-cp-grid').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b || b.disabled) return; closeCp(); copyPart(+b.dataset.i); });
     on('m-lib-ok', libSave);
     $('m-lib-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); libSave(); } });
@@ -1039,6 +1114,103 @@
     $('m-auto-bar').setAttribute('aria-valuenow', v);
     $('m-auto-bar').classList.toggle('rec', !!(autoHold && autoHold.rec));
     $('m-auto-clr').disabled = !list.length;
+  }
+  function renderVz() {
+    const v = man.voz, i = man.part, where = v ? (v.mode === 'seq' ? 'todas las partes seguidas' : 'la parte ' + PARTS[v.part] + ' en bucle') : '';
+    $('m-vz-tip').textContent = vz.busy || (v ? 'Hay una voz de ' + Math.round(v.dur) + ' s grabada sobre ' + where + '. Suena al dar a ' + (v.mode === 'seq' ? '«Seguido»' : '«Tocar» en esa parte') + ' y entra en «Grabar audio».' + (v.bpm !== man.bpm ? ' Ojo: la grabaste a ' + v.bpm + ' bpm y ahora vas a ' + man.bpm + ', así que no cuadra.' : '')
+      : 'Graba tu voz con el micro encima de lo que suena: un compás de claqueta y entras. Mejor con cascos, para que el micro no coja la música.');
+    root.querySelectorAll('#m-vz-mode button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.m === vz.mode)); if (b.dataset.m === 'part') b.textContent = 'Parte ' + PARTS[i] + ' en bucle'; });
+    const can = vz.mode === 'seq' ? seqFirst() >= 0 : lenOf(man.parts[i]) > 0;
+    $('m-vz-rec').textContent = vz.armed ? '● Empezar a grabar' : v ? '● Grabar otra toma (sustituye a esta)' : '● Grabar la voz';
+    $('m-vz-rec').disabled = !can || !!vz.busy;
+    $('m-vz-volrow').hidden = $('m-vz-acts').hidden = !v;
+    if (v) { $('m-vz-vol').value = Math.round(v.vol * 100); $('m-vz-volv').textContent = Math.round(v.vol * 100) + ' %'; }
+    $('m-vz-play').textContent = run ? '■ Parar' : '▶ Oír con la música';
+    $('m-vz-del').textContent = vz.ask ? '¿Seguro? Toca otra vez' : 'Quitar la voz';
+    $('m-vz-info').textContent = vz.note || (!can ? (vz.mode === 'seq' ? 'Todavía no hay nada grabado en ninguna parte.' : 'La parte ' + PARTS[i] + ' está vacía: graba algo o elige «Todas seguidas».') : 'Una sola toma de voz, de hasta 3 minutos. Se guarda en este dispositivo; no pasa a Normal ni a «Mis melodías».');
+  }
+  function openVz() {
+    if (free || (run && run.rec)) { say('Para de grabar antes de abrir la voz.'); return; }
+    held.forEach((h, id) => padUp(id));
+    vz.note = ''; vz.ask = false;
+    if (man.voz && !vz.armed) vz.mode = man.voz.mode;
+    $('m-vz-back').hidden = false; $('m-vz-sheet').hidden = false;
+    renderVz();
+  }
+  function closeVz() {
+    $('m-vz-back').hidden = true; $('m-vz-sheet').hidden = true;
+    if (vz.armed && !vz.mic) { vz.armed.getTracks().forEach(t => t.stop()); vz.armed = null; A.audioSession(A.baseSession()); }
+  }
+  async function vzRec() {
+    if (vz.mic || vz.busy) return;
+    if (!A.canMic) { vz.note = 'Aquí dentro el micro está cerrado. Abre Tumbao como página o como app y graba desde ahí.'; renderVz(); return; }
+    if (run) stopRun();
+    let stream = vz.armed; vz.armed = null;
+    if (!stream) {
+      vz.note = ''; vz.busy = 'Pidiendo el micro…'; renderVz();
+      try {
+        if (!A.ensureCtx()) throw new Error('sin audio');
+        A.audioSession('play-and-record');
+        stream = await A.micOpen();
+      } catch (e) {
+        A.audioSession(A.baseSession()); vz.busy = '';
+        const name = (e && e.name) || 'Error';
+        vz.note = name === 'NotAllowedError' || name === 'SecurityError' ? 'No hay permiso para el micro. Dáselo a esta página (Ajustes → Safari → Micrófono, o el «aA» de la barra de direcciones) y vuelve a tocar.'
+          : name === 'NotFoundError' ? 'No se encuentra ningún micro en este dispositivo.' : 'No se ha podido abrir el micro (' + name + ').';
+        renderVz(); return;
+      }
+      vz.busy = '';
+    }
+    try { await Promise.race([A.unlock(), new Promise(res => setTimeout(res, 1200))]); } catch (e) { /* se mira abajo */ }
+    const ctx = A.ctx;
+    if (ctx.state !== 'running') { vz.armed = stream; vz.note = 'Micro listo. Toca «Empezar a grabar».'; renderVz(); return; }
+    const mode = vz.mode, part = mode === 'seq' ? seqFirst() : man.part;
+    if (part < 0 || !lenOf(man.parts[part])) { stream.getTracks().forEach(t => t.stop()); A.audioSession(A.baseSession()); renderVz(); return; }
+    const sr = ctx.sampleRate, src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
+    mute.gain.value = 0;
+    const track = stream.getAudioTracks()[0], set = track && track.getSettings ? track.getSettings() : {};
+    const me = { stream, src, node, mute, chunks: [], n: 0, t0: Infinity, s0: 0, max: Math.round(sr * (VZ_MAX + 8)), mode, part, sr,
+      lat: (ctx.outputLatency || 0) + (ctx.baseLatency || 0) + (typeof set.latency === 'number' ? set.latency : 0) };
+    node.onaudioprocess = e => {
+      if (me.n >= me.max) return;
+      const x = e.inputBuffer.getChannelData(0);
+      me.chunks.push(new Float32Array(x)); me.n += x.length;
+      me.t0 = Math.min(me.t0, ctx.currentTime - me.n / sr);
+    };
+    src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+    vz.mic = me; vz.note = '';
+    closeVz();
+    const bd = 60 / man.bpm, tc = ctx.currentTime + 0.2;
+    for (let k = 0; k < 4; k++) A.click(tc + k * bd, k === 0, man.metro ? MV[man.mv] : 1); // un compás de claqueta y entras
+    me.s0 = tc + 4 * bd;
+    man.part = part; renderAll();
+    startRun(false, me.s0, mode === 'seq');
+    if (!run) { vzFinish(); return; }
+    say('Grabando la voz sobre ' + (mode === 'seq' ? 'todas las partes seguidas' : 'la parte ' + PARTS[part]) + ': un compás de claqueta y entras. Toca «Parar» al acabar.', 9000);
+    renderAudio();
+  }
+  function vzFinish() { // se paró: la toma queda como la voz de Manual, cuadrada con el principio
+    const me = vz.mic, sr = me.sr;
+    vz.mic = null;
+    me.node.onaudioprocess = null;
+    try { me.src.disconnect(); me.node.disconnect(); me.mute.disconnect(); } catch (e) { /* ya suelto */ }
+    me.stream.getTracks().forEach(t => t.stop());
+    A.audioSession(A.baseSession());
+    const skip = Math.max(0, Math.round((me.s0 + me.lat - me.t0) * sr)), len = Math.min(me.n - skip, Math.round(sr * VZ_MAX));
+    renderAudio();
+    if (!(len > sr * 0.3)) { say('No ha dado tiempo a grabar nada: la voz entra después de la claqueta.', 6000); return; }
+    const pcm = new Int16Array(len);
+    let pos = -skip, o = 0;
+    for (const c of me.chunks) {
+      for (let k = pos < 0 ? Math.min(c.length, -pos) : 0; k < c.length && o < len; k++) { const v = c[k] < -1 ? -1 : c[k] > 1 ? 1 : c[k]; pcm[o++] = v * 32767; }
+      pos += c.length;
+    }
+    vzStop();
+    const id = Date.now();
+    vz.raw = { sr, pcm: pcm.buffer, id }; vz.buf = null;
+    man.voz = { dur: len / sr, mode: me.mode, part: me.part, bpm: man.bpm, vol: man.voz ? man.voz.vol : 1, id };
+    A.idb.put(VZ_KEY, vz.raw); save();
+    setTimeout(() => say('Voz grabada (' + Math.round(len / sr) + ' s). Suena al dar a ' + (me.mode === 'seq' ? '«Seguido»' : '«Tocar» en la parte ' + PARTS[me.part]) + '. En «Voz» cambias su volumen, repites la toma o la quitas.', 9000), 60);
   }
   // ---------- Nombre de la parte ----------
   const partLabel = i => (man.parts[i].name ? PARTS[i] + ' · ' + man.parts[i].name : 'parte ' + PARTS[i]);
@@ -1686,6 +1858,8 @@
       b.setAttribute('aria-label', 'Parte ' + PARTS[i] + (man.parts[i].name ? ', ' + man.parts[i].name : ''));
       b.classList.toggle('next', !!run && run.next === i);
     });
+    $('m-seq').setAttribute('aria-pressed', run && run.seq ? 'true' : 'false');
+    $('m-seq').textContent = run && run.seq ? '■ Seguido' : '▶ Seguido';
   }
   function renderTracks() {
     root.querySelectorAll('.m-lab').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === man.track ? 'true' : 'false'));
@@ -1731,6 +1905,9 @@
     if (audioBlob) b.textContent = 'Guardar audio';
     else if (audio) { const s = Math.floor((Date.now() - audioT0) / 1000); b.textContent = '■ Parar audio · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
     else b.textContent = '● Grabar audio';
+    const vb = $('m-vz-open');
+    vb.textContent = vz.mic ? '■ Parar voz' : man.voz ? 'Voz ✓' : 'Voz';
+    vb.classList.toggle('on', !!vz.mic);
     b.classList.toggle('on', !!audio); b.classList.toggle('ready', !!audioBlob);
   }
   function renderHint() {
@@ -1816,6 +1993,10 @@
     man = A.state.man = sanitize(A.state.man); // puede haber cambiado al abrir un tema guardado
     fixSounds(); undo = []; css = null; note = '';
     loadSounds(); A.applyFx(man.bpm);
+    if (man.voz && (!vz.raw || vz.raw.id !== man.voz.id)) { // la toma de voz vive en este dispositivo; si no es la de este tema, no hay voz
+      const want = man.voz.id; vz.raw = null; vz.buf = null;
+      A.idb.get(VZ_KEY).then(x => { if (x && x.pcm && x.sr && x.id === want) { vz.raw = x; vz.buf = null; } else if (man.voz && man.voz.id === want) { man.voz = null; save(); } renderAudio(); });
+    }
     renderPads(); renderAll();
     requestAnimationFrame(draw);
   }
@@ -1913,5 +2094,5 @@
     const G = exportGrid([i]);
     return A.openManualGrid(Object.assign(G, { name: partLabel(i) + (reps > 1 ? ' × ' + reps : ''), reps: reps || 1, at: 'end', note: nxNote(G), names: [P.name || ''] }));
   }
-  window.TumbaoManual = { sanitize, init, enter, leave, tut, listParts, bring, build: '20261230-filtro1' };
+  window.TumbaoManual = { sanitize, init, enter, leave, tut, listParts, bring, build: '20261230-seguido1' };
 })();

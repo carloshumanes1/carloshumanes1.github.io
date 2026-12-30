@@ -6793,7 +6793,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     window.scrollTo(0, 0);
   }
   // Cada archivo de la app lleva la misma marca de versión. Si el navegador mezcla archivos de dos versiones (caché), se piden todos de nuevo y se recarga una vez.
-  const BUILD = '20261230-filtro1';
+  const BUILD = '20261230-seguido1';
   const modOk = k => { const M = MODES[k] && MODES[k](); return !!M && !M.broken; };
   function hardReload() {
     const files = [location.href.split('#')[0], 'manual.js', 'learn.js', 'palmas.js', 'pads.js', 'tutorial.js', 'songscan.js', 'autotune.js', 'ownsound.js', 'modes.css'];
@@ -6851,7 +6851,7 @@ small.cap, .stepper small { font-size: 9.5px; font-weight: 700; letter-spacing: 
     get state() { return state; }, get ctx() { return ctx; }, get mode() { return uiMode; }, get playing() { return playing; }, tapTempo, goTab, unlock,
     STEPS, SLOTS, PAD_ORDER, SLOT_COLOR, KITS, KIT_ORDER, PRESETS, SWING, SCALES, SCALE_INFO, MODE_GROUPS, modeOk, modeName, otherMode, fitName, ROMAN, DEG_COLOR, INST, INST_ORDER, MEL_ORDER, BASS_SOUNDS, BASS_ORDER, CPATS, MEL_PATS, SONG_STYLES, SONG_FORMS,
     whenRunning, ensureCtx, loadKit, loadInst, loadBass, chordInfo, voicing, noteName, fold, melMidi, melPat, row16,
-    playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep, applyFx, fxHz, FX_TIMES, fxLive, fxLiveOff,
+    playDrum, bassNote, playVoicing, melNote, click, release, chordStep, bassStep, melStep, applyFx, fxHz, FX_TIMES, fxLive, fxLiveOff, micOpen, audioSession, baseSession, canMic, idb, get master() { return master; },
     note: (inst, midi, t, dur, gain) => instNote(inst, midi, Math.max(t, ctx.currentTime), dur, gain === undefined ? 1 : gain, chordBus, 0.09),
     save, setMode, masterRecorder, saveBlob, palm: palmHit, loadPalmas, ownKit, ownNames, ownClear,
     bend: bendVoices,
